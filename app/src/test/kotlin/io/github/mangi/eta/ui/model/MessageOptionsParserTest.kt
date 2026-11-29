@@ -31,8 +31,9 @@ class MessageOptionsParserTest {
         assertFalse(block.fromFallback)
     }
 
+    /** 显式标了 multi 就按多选；「两项恒单选」只适用于没有标 multi 的情况。 */
     @Test
-    fun twoOptionsStaySingleSelectEvenWithMultiTag() {
+    fun explicitMultiTagWinsEvenWithTwoOptions() {
         val block = MessageOptionsParser.parse(
             """
             [[options:multi]]
@@ -43,7 +44,7 @@ class MessageOptionsParserTest {
             """.trimIndent(),
         )
         assertNotNull(block)
-        assertFalse(block!!.multiSelect)
+        assertTrue(block!!.multiSelect)
     }
 
     @Test
