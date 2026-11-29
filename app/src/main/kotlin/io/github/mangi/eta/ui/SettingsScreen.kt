@@ -82,6 +82,7 @@ import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.data.repository.ProviderRepository
 import io.github.mangi.eta.data.repository.RuntimeConfigRepository
+import io.github.mangi.eta.data.storage.OrphanWorkspaceCleaner
 import io.github.mangi.eta.data.update.AppLatestRelease
 import io.github.mangi.eta.data.update.AppUpdateChecker
 import io.github.mangi.eta.systemizer.GoogleAppSystemizerInstaller
@@ -189,6 +190,38 @@ private fun SettingsPageContent(
     var hasConnectedFramework by remember { mutableStateOf(enhancementHistory.hasConnected) }
     var hasUsedSystemizer by remember { mutableStateOf(enhancementHistory.hasUsedSystemizer) }
     var showSystemizerDialog by remember { mutableStateOf(false) }
+    // 孤立工作区清理：扫描结果先落到这里，确认后才真正删。
+    var orphanReport by remember { mutableStateOf<OrphanWorkspaceCleaner.Report?>(null) }
+    var orphanScanning by remember { mutableStateOf(false) }
+
+    orphanReport?.let { report ->
+        CouiConfirmDialog(
+            visible = true,
+            title = stringResource(R.string.settings_orphan_workspaces_title),
+            message = stringResource(
+                R.string.settings_orphan_workspaces_message,
+                report.count,
+                report.megabytes,
+            ),
+            confirmText = stringResource(R.string.settings_orphan_workspaces_confirm),
+            destructive = true,
+            onConfirm = {
+                val pending = orphanReport
+                orphanReport = null
+                if (pending != null) {
+                    coroutineScope.launch {
+                        val deleted = OrphanWorkspaceCleaner.delete(pending)
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.settings_orphan_workspaces_done, deleted),
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                }
+            },
+            onDismissRequest = { orphanReport = null },
+        )
+    }
     var installingSystemizer by remember { mutableStateOf(false) }
 
     // 悬浮窗权限状态：授权后从系统设置返回时（ON_RESUME）刷新。
@@ -521,6 +554,39 @@ private fun SettingsPageContent(
                             )
                         },
                         onClick = { onNavigate(AppRoute.LinuxEnvironment) },
+                    )
+                    CouiIconDivider()
+                    CouiPreference(
+                        title = stringResource(R.string.settings_orphan_workspaces_title),
+                        summary = if (orphanScanning) {
+                            stringResource(R.string.settings_orphan_workspaces_scanning)
+                        } else {
+                            stringResource(R.string.settings_orphan_workspaces_summary)
+                        },
+                        icon = {
+                            CouiSettingsIcon(
+                                Icons.Rounded.DeleteSweep,
+                                SettingsIconColors.Orange,
+                            )
+                        },
+                        onClick = {
+                            if (!orphanScanning) {
+                                orphanScanning = true
+                                coroutineScope.launch {
+                                    val report = OrphanWorkspaceCleaner.scan(context)
+                                    orphanScanning = false
+                                    if (report.count == 0) {
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(R.string.settings_orphan_workspaces_none),
+                                            Toast.LENGTH_SHORT,
+                                        ).show()
+                                    } else {
+                                        orphanReport = report
+                                    }
+                                }
+                            }
+                        },
                     )
                 }
 
