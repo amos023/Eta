@@ -73,6 +73,9 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.preference.ArrowPreference
+import android.widget.Toast
+import io.github.mangi.eta.data.storage.OrphanWorkspaceCleaner
+import io.github.mangi.eta.ui.components.coui.CouiConfirmDialog
 
 private enum class InstallTarget {
     BASE,
@@ -137,6 +140,62 @@ internal fun LinuxEnvironmentScreen(
     val capabilities = rememberDeviceCapabilities()
     val requestExecutionNotifications = rememberExecutionNotificationRequest()
     val coroutineScope = rememberCoroutineScope()
+    // 孤立工作区清理：只扫会话已删除的工作区目录，确认后才删。
+    var orphanReport by remember { mutableStateOf<OrphanWorkspaceCleaner.Report?>(null) }
+    var orphanScanning by remember { mutableStateOf(false) }
+    val scanOrphanWorkspaces: () -> Unit = {
+        if (!orphanScanning) {
+            orphanScanning = true
+            coroutineScope.launch {
+                val outcome = runCatching { OrphanWorkspaceCleaner.scan(context) }
+                orphanScanning = false
+                val scanned = outcome.getOrNull()
+                if (scanned == null) {
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.settings_orphan_workspaces_failed),
+                        Toast.LENGTH_LONG,
+                    ).show()
+                } else if (scanned.count == 0) {
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.settings_orphan_workspaces_none),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                } else {
+                    orphanReport = scanned
+                }
+            }
+        }
+    }
+    orphanReport?.let { report ->
+        CouiConfirmDialog(
+            visible = true,
+            title = stringResource(R.string.settings_orphan_workspaces_title),
+            message = stringResource(
+                R.string.settings_orphan_workspaces_message,
+                report.count,
+                report.megabytes,
+            ),
+            confirmText = stringResource(R.string.settings_orphan_workspaces_confirm),
+            destructive = true,
+            onConfirm = {
+                val pending = orphanReport
+                orphanReport = null
+                if (pending != null) {
+                    coroutineScope.launch {
+                        val deleted = OrphanWorkspaceCleaner.delete(pending)
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.settings_orphan_workspaces_done, deleted),
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                }
+            },
+            onDismissRequest = { orphanReport = null },
+        )
+    }
     val selectionFlow = remember(appContext) {
         LinuxEnvironmentSettingsRepository.selectedFlow(appContext)
     }
@@ -402,6 +461,16 @@ internal fun LinuxEnvironmentScreen(
                             onClick = { onNavigate(AppRoute.LinuxFiles(selectedDistribution.wireName)) },
                         )
                     }
+                    Divider()
+                    CouiPreference(
+                        title = stringResource(R.string.settings_orphan_workspaces_title),
+                        summary = if (orphanScanning) {
+                            stringResource(R.string.settings_orphan_workspaces_scanning)
+                        } else {
+                            stringResource(R.string.settings_orphan_workspaces_summary)
+                        },
+                        onClick = scanOrphanWorkspaces,
+                    )
                 }
             } else {
                 Card(
@@ -426,6 +495,15 @@ internal fun LinuxEnvironmentScreen(
                             onClick = { onNavigate(AppRoute.LinuxFiles(selectedDistribution.wireName)) },
                         )
                     }
+                    ArrowPreference(
+                        title = stringResource(R.string.settings_orphan_workspaces_title),
+                        summary = if (orphanScanning) {
+                            stringResource(R.string.settings_orphan_workspaces_scanning)
+                        } else {
+                            stringResource(R.string.settings_orphan_workspaces_summary)
+                        },
+                        onClick = scanOrphanWorkspaces,
+                    )
                 }
             }
         }
