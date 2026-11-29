@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -154,17 +155,6 @@ private fun MessageNavContent(
     val colors = CouiPageDefaults.themeColors(CouiTheme.isDark)
     val uiStyle = LocalUiStyle.current
     val rowInteraction = remember { MutableInteractionSource() }
-    // 打开时直接落在最新一条：长会话里最常找的是最近的提问，
-    // 从头开始意味着每次都要先滑到底才能找。
-    val listState = rememberLazyListState()
-    // 索引可能晚于弹层首帧才读回（首次为空），此时 initial 位置已经失效，
-    // 内容到位后再落一次最新一条。
-    LaunchedEffect(filtered.size) {
-        if (filtered.isNotEmpty()) listState.scrollToItem(filtered.lastIndex)
-    }
-    // 列表自身封顶、内部滚动，标题、「跳到最新消息」与底部提示保持固定。
-    // 不给 Column 设高度、也不给列表用 weight：两者都会把容器撑到上限，
-    // 内容不足时下方留下大片空白。
     val keyword = query.trim()
     val filtered = remember(items, keyword) {
         if (keyword.isEmpty()) {
@@ -177,6 +167,17 @@ private fun MessageNavContent(
             }
         }
     }
+    // 打开时直接落在最新一条：长会话里最常找的是最近的提问，
+    // 从头开始意味着每次都要先滑到底才能找。
+    val listState = rememberLazyListState()
+    // 索引可能晚于弹层首帧才读回（首次为空），此时 initial 位置已经失效，
+    // 内容到位后再落一次最新一条。
+    LaunchedEffect(filtered.size) {
+        if (filtered.isNotEmpty()) listState.scrollToItem(filtered.lastIndex)
+    }
+    // 列表自身封顶、内部滚动，标题、「跳到最新消息」与底部提示保持固定。
+    // 不给 Column 设高度、也不给列表用 weight：两者都会把容器撑到上限，
+    // 内容不足时下方留下大片空白。
     Column(modifier = Modifier.fillMaxWidth()) {
         CouiSearchBarBox(
             query = query,
