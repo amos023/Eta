@@ -38,14 +38,13 @@ internal object OrphanWorkspaceCleaner {
         val liveIds = EtaDatabase.get(appContext).conversationDao()
             .conversationIndex()
             .mapTo(mutableSetOf()) { it.id }
-        val root = File(File(appContext.filesDir, "conversations"), "projects")
-        val orphans = root.listFiles()
-            ?.filter { it.isDirectory }
-            ?.filter { directory ->
+        val orphans = workspaceRoots(appContext.filesDir)
+            .flatMap { root -> root.listFiles()?.toList().orEmpty() }
+            .filter { it.isDirectory }
+            .filter { directory ->
                 val id = conversationIdOf(directory.name) ?: return@filter false
                 id !in liveIds
             }
-            .orEmpty()
         Report(directories = orphans, bytes = orphans.sumOf { sizeOf(it) })
     }
 
@@ -61,6 +60,21 @@ internal object OrphanWorkspaceCleaner {
      * 所以要从 `--` 之后整段取，不能从 `--conv-` 之后取——那样会丢掉 `conv-`，
      * 与数据库里的 id 永远对不上，扫描结果恒为「没有孤儿」。
      */
+    /**
+     * 工作区可能落在三个位置，必须都扫：
+     *
+     * - `terminal-user/conversations/projects`：当前普通环境（TerminalPrivateStorage 默认）
+     * - `terminal/conversations/projects`：旧版位置，升级后仍可能残留
+     * - `conversations/projects`：早期版本
+     *
+     * 只扫最后那个会一个都找不到——这正是之前「扫描不出」的原因。
+     */
+    private fun workspaceRoots(filesDir: File): List<File> = listOf(
+        File(File(filesDir, "terminal-user/conversations"), "projects"),
+        File(File(filesDir, "terminal/conversations"), "projects"),
+        File(File(filesDir, "conversations"), "projects"),
+    ).filter { it.isDirectory }
+
     private fun conversationIdOf(directoryName: String): String? {
         val index = directoryName.lastIndexOf("--")
         if (index < 0) return null
