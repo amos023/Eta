@@ -1608,6 +1608,7 @@
   <string name="message_nav_untitled">Untitled turn</string>
   <string name="message_nav_hint">Tap an entry to scroll to that turn.</string>
   <string name="message_nav_search_hint">Search messages</string>
+  <string name="character_no_greeting">This character has no opening line yet. Add one in the character settings before starting.</string>
   <string name="conversation_dock_characters">Characters</string>
   <string name="conversation_empty_hint">Tap the new chat button above to start</string>
   <string name="conversation_model_unconfigured">Not set</string>

@@ -1589,6 +1589,7 @@
   <string name="message_nav_untitled">无标题轮次</string>
   <string name="message_nav_hint">点任意一条即可跳转到该轮对话。</string>
   <string name="message_nav_search_hint">搜索消息</string>
+  <string name="character_no_greeting">这个角色还没有开场白，先在角色里补一条再开始对话</string>
   <string name="conversation_dock_characters">角色</string>
   <string name="conversation_empty_hint">点击右上角按钮即可开始新对话</string>
   <string name="conversation_model_unconfigured">未配置</string>

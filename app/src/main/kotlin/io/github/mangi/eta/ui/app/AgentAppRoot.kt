@@ -594,6 +594,15 @@ fun AgentAppRoot(
                 }
                 CharacterDetailScreen(route.characterId, characterStore, { if (navigator.current() == route) pushRoute(it) }, ::popRoute) { binding, greeting ->
                     if (navigator.current() == route) {
+                        // 开场白为空的角色不建会话：建出来是空的，反而在侧栏留一条废会话。
+                        if (greeting.isBlank()) {
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.character_no_greeting),
+                                Toast.LENGTH_LONG,
+                            ).show()
+                            return@CharacterDetailScreen
+                        }
                         agentState.startCharacterConversation(binding, greeting)
                         conversationPaneOpen = false
                         navigator.popToHome()
