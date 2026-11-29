@@ -574,16 +574,26 @@ private fun SettingsPageContent(
                             if (!orphanScanning) {
                                 orphanScanning = true
                                 coroutineScope.launch {
-                                    val report = OrphanWorkspaceCleaner.scan(context)
+                                    val report = runCatching { OrphanWorkspaceCleaner.scan(context) }
                                     orphanScanning = false
-                                    if (report.count == 0) {
+                                    val failed = report.isFailure
+                                    val scanned = report.getOrNull()
+                                    if (failed || scanned == null) {
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(R.string.settings_orphan_workspaces_failed),
+                                            Toast.LENGTH_LONG,
+                                        ).show()
+                                        return@launch
+                                    }
+                                    if (scanned.count == 0) {
                                         Toast.makeText(
                                             context,
                                             context.getString(R.string.settings_orphan_workspaces_none),
                                             Toast.LENGTH_SHORT,
                                         ).show()
                                     } else {
-                                        orphanReport = report
+                                        orphanReport = scanned
                                     }
                                 }
                             }

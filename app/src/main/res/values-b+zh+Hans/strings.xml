@@ -14,6 +14,7 @@
   <string name="settings_orphan_workspaces_summary">删除会话已不存在的工作区目录</string>
   <string name="settings_orphan_workspaces_scanning">正在扫描…</string>
   <string name="settings_orphan_workspaces_none">没有孤立的工作区</string>
+  <string name="settings_orphan_workspaces_failed">扫描失败，请重试</string>
   <string name="settings_orphan_workspaces_message">发现 %1$d 个孤立工作区，共 %2$d MB。删除后这些文件无法恢复。</string>
   <string name="settings_orphan_workspaces_confirm">删除</string>
   <string name="settings_orphan_workspaces_done">已删除 %1$d 个工作区</string>

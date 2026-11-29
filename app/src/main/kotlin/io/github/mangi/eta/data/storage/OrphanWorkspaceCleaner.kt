@@ -14,7 +14,8 @@ import kotlinx.coroutines.withContext
  * 只在用户明确确认后删除，不做后台自动清理。
  */
 internal object OrphanWorkspaceCleaner {
-    private const val CONVERSATION_MARKER = "--conv-"
+    /** 会话 id 前缀，与 AgentAppState.newConversationId() 保持一致。 */
+    private const val CONVERSATION_ID_PREFIX = "conv-"
 
     /** 一次扫描的结果；[directories] 为空表示没有可清理的目录。 */
     internal data class Report(
@@ -32,9 +33,11 @@ internal object OrphanWorkspaceCleaner {
      */
     suspend fun scan(context: Context): Report = withContext(Dispatchers.IO) {
         val appContext = context.applicationContext
-        val liveIds = runCatching {
-            EtaDatabase.get(appContext).conversationDao().conversationIndex().mapTo(mutableSetOf()) { it.id }
-        }.getOrElse { return@withContext Report(emptyList(), 0L) }
+        // 读不到会话表时直接抛出，由界面提示“扫描失败”。
+        // 之前吞掉异常返回空列表，结果和「没有孤儿」长得一模一样，问题被藏住了。
+        val liveIds = EtaDatabase.get(appContext).conversationDao()
+            .conversationIndex()
+            .mapTo(mutableSetOf()) { it.id }
         val root = File(File(appContext.filesDir, "conversations"), "projects")
         val orphans = root.listFiles()
             ?.filter { it.isDirectory }
@@ -51,10 +54,18 @@ internal object OrphanWorkspaceCleaner {
         report.directories.count { directory -> directory.deleteRecursively() }
     }
 
+    /**
+     * 目录名 → 会话 id。
+     *
+     * 目录名形如 `<标题>--conv-<uuid>`，而会话 id 本身就是 `conv-<uuid>`，
+     * 所以要从 `--` 之后整段取，不能从 `--conv-` 之后取——那样会丢掉 `conv-`，
+     * 与数据库里的 id 永远对不上，扫描结果恒为「没有孤儿」。
+     */
     private fun conversationIdOf(directoryName: String): String? {
-        val index = directoryName.lastIndexOf(CONVERSATION_MARKER)
+        val index = directoryName.lastIndexOf("--")
         if (index < 0) return null
-        return directoryName.substring(index + CONVERSATION_MARKER.length).takeIf { it.isNotBlank() }
+        val id = directoryName.substring(index + 2).trim()
+        return id.takeIf { it.startsWith(CONVERSATION_ID_PREFIX) && it.length > CONVERSATION_ID_PREFIX.length }
     }
 
     private fun sizeOf(file: File): Long = when {

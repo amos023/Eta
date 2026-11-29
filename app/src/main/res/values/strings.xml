@@ -14,6 +14,7 @@
   <string name="settings_orphan_workspaces_summary">Delete workspace folders whose conversation was removed</string>
   <string name="settings_orphan_workspaces_scanning">Scanning…</string>
   <string name="settings_orphan_workspaces_none">No orphaned workspaces</string>
+  <string name="settings_orphan_workspaces_failed">Scan failed, please try again</string>
   <string name="settings_orphan_workspaces_message">Found %1$d orphaned workspaces, %2$d MB in total. Their files cannot be recovered after deletion.</string>
   <string name="settings_orphan_workspaces_confirm">Delete</string>
   <string name="settings_orphan_workspaces_done">Deleted %1$d workspaces</string>
