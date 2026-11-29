@@ -130,9 +130,13 @@ internal fun AgentAttachmentPickerButton(
     )
     val onSelectOption: (Int) -> Unit = { index ->
         when (index) {
-            0 -> photoPicker.launch(
-                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
-            )
+            0 -> {
+                // 刚截的图还没进相册索引，先补扫一次再开选择器，免得要等或重进。
+                MediaScanRefresher.scanRecentScreenshots(context)
+                photoPicker.launch(
+                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                )
+            }
             1 -> filePicker.launch(arrayOf("*/*"))
             2 -> folderPicker.launch(null)
             3 -> {

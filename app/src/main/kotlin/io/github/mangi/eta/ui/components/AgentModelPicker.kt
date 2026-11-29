@@ -514,6 +514,21 @@ private fun ModelSheetContent(
     LaunchedEffect(listState) {
         snapshotFlow { query }.drop(1).collect { listState.scrollToItem(0) }
     }
+    // 当前会话正在用的模型不能被折叠藏住：打开面板时把那组自动展开一次。
+    // 只在首帧做一次，之后用户手动收起不再干预。
+    var autoExpandedSelection by remember { mutableStateOf(false) }
+    LaunchedEffect(groups, state.selectedModel?.id, savedCollapsedProviders) {
+        if (autoExpandedSelection) return@LaunchedEffect
+        if (savedCollapsedProviders == null || groups.isEmpty()) return@LaunchedEffect
+        val selectedProviderId = groups
+            .firstOrNull { group -> group.models.any { it.id == state.selectedModel?.id } }
+            ?.providerId
+            ?: return@LaunchedEffect
+        if (selectedProviderId in collapsedProviders) {
+            SettingsDataStore.setModelPickerCollapsedProviders(collapsedProviders - selectedProviderId)
+        }
+        autoExpandedSelection = true
+    }
     val select = rememberConfirmedSelection(onModelSelected)
     val selectedId = select.pendingId ?: state.selectedModel?.id
     val density = LocalDensity.current
