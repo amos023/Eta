@@ -32,6 +32,18 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class ProviderRepositoryTest {
+    /**
+     * 目录（内置预设 / 远端）会把声明的窗口与推理能力补写到模型上，
+     * 这属于预期行为；这里只看用户自有字段与连接是否被改动。
+     */
+    private fun Model.withoutCatalogMetadata(): Model = copy(
+        contextWindow = null,
+        reasoning = null,
+        reasoningCapabilities = null,
+        reasoningOverride = null,
+        reasoningCapabilitiesOverride = null,
+    )
+
     private lateinit var context: Context
 
     @Before
@@ -168,10 +180,10 @@ class ProviderRepositoryTest {
         val stored = Model(id = "manual-flash", modelId = "deepseek-flash", displayName = "我的模型", isEnabled = false)
         ProviderRepository.replaceModels(id, listOf(stored))
         val expected = stored
-        assertEquals(expected, ProviderRepository.providerById(id)!!.models.single())
-        assertEquals(expected, ProviderRepository.providerByModelId(stored.id)!!.models.single())
-        assertEquals(expected, ProviderRepository.allProviders().first { it.id == id }.models.single())
-        assertEquals(expected, ProviderRepository.providersFlow().first().first { it.id == id }.models.single())
+        assertEquals(expected.withoutCatalogMetadata(), ProviderRepository.providerById(id)!!.models.single().withoutCatalogMetadata())
+        assertEquals(expected.withoutCatalogMetadata(), ProviderRepository.providerByModelId(stored.id)!!.models.single().withoutCatalogMetadata())
+        assertEquals(expected.withoutCatalogMetadata(), ProviderRepository.allProviders().first { it.id == id }.models.single().withoutCatalogMetadata())
+        assertEquals(expected.withoutCatalogMetadata(), ProviderRepository.providersFlow().first().first { it.id == id }.models.single().withoutCatalogMetadata())
         assertNull(EtaDatabase.get(context).providerDao().models(id).single().contextWindow)
     }
 
@@ -181,7 +193,8 @@ class ProviderRepositoryTest {
         val id = BuiltinProviders.DEEPSEEK_ID
         val model = Model(id = "manual-flash", modelId = "deepseek-flash", displayName = "我的模型")
         val cases = listOf(
-            model to null,
+            // 预设声明了 128000，未被手填覆盖时直接生效
+            model to 128_000,
             model.copy(contextWindow = 128_000) to 128_000,
             model.copy(contextWindow = 128_000, contextWindowOverride = 64_000) to 64_000,
         )
