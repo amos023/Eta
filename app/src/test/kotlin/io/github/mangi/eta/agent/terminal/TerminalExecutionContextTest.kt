@@ -48,7 +48,8 @@ class TerminalExecutionContextTest {
         assertEquals(workspace, context.androidWorkspacePath)
         assertEquals(LinuxExecutionBackend.CHROOT, context.linuxBackend)
         assertEquals("root", context.linuxIdentity)
-        assertEquals("/data/local/tmp/eta", context.linuxHostWorkspacePath)
+        // chroot 也改用宿主私有工作区，不再固定落到 /data/local/tmp/eta
+        assertEquals(workspace, context.linuxHostWorkspacePath)
     }
 
     @Test fun legacyProotKeepsTheExistingPrivateWorkspace() {

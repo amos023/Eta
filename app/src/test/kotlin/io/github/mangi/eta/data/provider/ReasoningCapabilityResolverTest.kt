@@ -10,9 +10,10 @@ import org.junit.Test
 
 class ReasoningCapabilityResolverTest {
     @Test
-    fun userFacingEffortLabelsAreStableEnglishValues() {
+    fun userFacingEffortLabelsFollowTheChineseLocale() {
+        // 界面已经本地化，标签不再是英文常量。
         assertEquals(
-            listOf("Off", "Default", "Minimal", "Low", "Medium", "High", "XHigh", "Max"),
+            listOf("关闭", "默认", "最少", "低", "中", "高", "极高", "最大"),
             ReasoningEffort.entries.map(ReasoningEffort::displayName),
         )
     }
