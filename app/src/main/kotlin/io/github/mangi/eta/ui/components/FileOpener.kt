@@ -40,9 +40,8 @@ internal object FileOpener {
             return
         }
         if (file.isDirectory) {
-            // 目录交给文件管理器；ACTION_VIEW 对目录基本没有接收方，退到直接启动该应用。
+            // 目录交给文件管理器；ACTION_VIEW 对目录基本没有接收方。
             if (openWith(context, android.net.Uri.fromFile(file), "*/*", preferredPackage)) return
-            if (launchPackage(context, preferredPackage)) return
             toast(context, "没有可打开该目录的应用")
             return
         }
@@ -66,24 +65,8 @@ internal object FileOpener {
             ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
             ?: "*/*"
         if (openWith(context, uri, mime, preferredPackage)) return
-        // 管理器不一定声明具体 MIME，换 */* 再试一次，避免掉进系统选择框。
-        if (mime != "*/*" && openWith(context, uri, "*/*", preferredPackage)) return
-        // 还是不行就把它整体拉起来，由用户在管理器内部定位，而不是弹选择器。
-        if (launchPackage(context, preferredPackage)) return
+        if (openWith(context, uri, mime, null)) return
         toast(context, "没有可打开该文件的应用")
-    }
-
-    /** 直接拉起指定应用（不指定文件），用于它不接受该 MIME 时兜底。 */
-    private fun launchPackage(context: Context, pkg: String?): Boolean {
-        if (pkg.isNullOrBlank()) return false
-        val intent = context.packageManager.getLaunchIntentForPackage(pkg) ?: return false
-        return try {
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            context.startActivity(intent)
-            true
-        } catch (_: Throwable) {
-            false
-        }
     }
 
     private fun openWith(context: Context, uri: android.net.Uri, mime: String, pkg: String?): Boolean = try {
