@@ -149,12 +149,14 @@ class AgentPromptBuilderTest {
         val toolRules = messages.systemContents().first { it.contains("只需 command") }
         assertTrue(toolRules.contains("同一轮最多读取一张"))
         assertTrue(toolRules.contains("观察返回内容后再读下一张"))
-        assertTrue(messages.getJSONObject(3).getString("content").contains("可调用 subagent 派发子智能体"))
+        // 系统消息条数会随规则增减，非系统消息的下标按实际条数推算。
+        val systemCount = messages.roles().count { it == "system" }
+        assertTrue(messages.getJSONObject(systemCount - 1).getString("content").contains("可调用 subagent 派发子智能体"))
         assertFalse(messages.systemContents().any { it.contains("网页浏览、读取") })
-        assertEquals("旧问题", messages.getJSONObject(4).getString("content"))
-        assertEquals("旧回答", messages.getJSONObject(5).getString("content"))
+        assertEquals("旧问题", messages.getJSONObject(systemCount).getString("content"))
+        assertEquals("旧回答", messages.getJSONObject(systemCount + 1).getString("content"))
 
-        val currentContent = messages.getJSONObject(6).getJSONArray("content")
+        val currentContent = messages.getJSONObject(systemCount + 2).getJSONArray("content")
         assertEquals("当前问题", currentContent.getJSONObject(0).getString("text"))
         assertEquals(
             image.reference,
@@ -193,7 +195,8 @@ class AgentPromptBuilderTest {
         assertFalse(systemContents.any { it.contains("只需 command") })
         assertTrue(messages.systemContents().any { it.contains("可调用 subagent 派发子智能体") })
         val skillMessage = systemContents.single { it.contains("id=screen-audit") }
-        assertEquals(skillMessage, messages.getJSONObject(3).getString("content"))
+        // 技能索引固定排在系统消息最后一条
+        assertEquals(skillMessage, messages.getJSONObject(systemContents.size - 1).getString("content"))
         assertTrue(skillMessage.contains("path=/skills/screen-audit/SKILL.md"))
         assertTrue(skillMessage.contains("capabilities=scripts, assets"))
         assertTrue(skillMessage.contains("description=检查屏幕 并输出 结论"))
