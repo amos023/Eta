@@ -203,7 +203,7 @@ internal fun ImageGenerationSettingsScreen(
             val base = setupBaseUrl.trim()
             val key = setupApiKey.trim()
             if (base.isBlank() || key.isBlank()) {
-                setupMessage = context.getString(R.string.image_provider_required)
+                setupMessage = providerRequiredText
             } else {
                 setupBusy = true
                 setupMessage = null
@@ -225,7 +225,7 @@ internal fun ImageGenerationSettingsScreen(
                         // 拉回来先让用户挑，不要一股脑全写进去。
                         val catalog = RemoteModelFetcher.fetchCatalog(created).getOrElse { throw it }
                         if (catalog.models.isEmpty()) {
-                            setupMessage = context.getString(R.string.image_provider_empty)
+                            setupMessage = providerEmptyText
                         } else {
                             setupName = ""
                             setupBaseUrl = ""
@@ -238,7 +238,7 @@ internal fun ImageGenerationSettingsScreen(
                         }
                     } catch (throwable: Throwable) {
                         setupMessage = throwable.message
-                            ?: context.getString(R.string.image_provider_failed)
+                            ?: providerFailedText
                     } finally {
                         setupBusy = false
                     }
@@ -279,6 +279,11 @@ internal fun ImageGenerationSettingsScreen(
     val baseUrlFieldLabel = stringResource(R.string.image_provider_base_url)
     val apiKeyFieldLabel = stringResource(R.string.image_provider_api_key)
     val confirmLabel = stringResource(R.string.image_provider_confirm)
+    // 同样在协程里用，先取好文案。
+    val providerRequiredText = stringResource(R.string.image_provider_required)
+    val providerEmptyText = stringResource(R.string.image_provider_empty)
+    val providerFailedText = stringResource(R.string.image_provider_failed)
+    val providerAddedTemplate = stringResource(R.string.image_provider_added)
 
     when (LocalUiStyle.current) {
         AppearanceUiStyle.COUI -> {
@@ -329,8 +334,8 @@ internal fun ImageGenerationSettingsScreen(
                                     first?.let { ImageGenerationRepository.selectModel(it.id) }
                                     Toast.makeText(
                                         context,
-                                        context.getString(
-                                            R.string.image_provider_added,
+                                        String.format(
+                                            providerAddedTemplate,
                                             adopted.size,
                                             first?.displayName.orEmpty(),
                                         ),
@@ -339,7 +344,7 @@ internal fun ImageGenerationSettingsScreen(
                                 } catch (throwable: Throwable) {
                                     Toast.makeText(
                                         context,
-                                        throwable.message ?: context.getString(R.string.image_provider_failed),
+                                        throwable.message ?: providerFailedText,
                                         Toast.LENGTH_SHORT,
                                     ).show()
                                 }

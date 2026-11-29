@@ -46,7 +46,7 @@ class FileSpeechLifecycleTest {
             scope = scope,
             automaticEndpoint = true,
             createRecorder = { FakeCapture().also(captures::add) },
-            recognizeStream = { _, _, _, _, _, _, _ -> error("File recognition must not open a stream") },
+            recognizeStream = { _, _, _, _, _, _, _, _ -> error("File recognition must not open a stream") },
             recognizeFile = { _, config, secrets, wav, progress ->
                 val request = FileRequest(config, secrets, wav, progress)
                 requests += request

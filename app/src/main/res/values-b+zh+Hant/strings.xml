@@ -930,6 +930,7 @@
   </plurals>
   <string name="provider_models_endpoint_summary">讀取 %1$s 的 /models 清單</string>
   <string name="provider_models_up_to_date">已是最新，沒有新模型</string>
+  <string name="provider_models_added_plain">已新增 %1$d 個模型</string>
   <string name="provider_context_window_hint">選擇常用大小或手動填寫，用於判斷何時自動壓縮</string>
   <string name="provider_context_window_invalid">請輸入正整數</string>
   <string name="provider_context_window_value">約 %1$s tokens</string>
