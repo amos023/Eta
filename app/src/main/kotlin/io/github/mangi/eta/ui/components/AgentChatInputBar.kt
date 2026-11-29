@@ -133,6 +133,7 @@ import top.yukonga.miuix.kmp.window.WindowListPopup
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.input.pointer.pointerInput
 
 private val SendButtonVisualSize = ChatInputActionIconSize
 private val SendIconSize = 16.dp
