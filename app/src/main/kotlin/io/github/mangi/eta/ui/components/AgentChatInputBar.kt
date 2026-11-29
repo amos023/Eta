@@ -131,9 +131,12 @@ import top.yukonga.miuix.kmp.theme.LocalDismissState
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.window.WindowListPopup
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.draw.shadow
 
 private val SendButtonVisualSize = ChatInputActionIconSize
 private val SendIconSize = 16.dp
@@ -796,7 +799,26 @@ private fun PendingImageStrip(
     // 长按后可左右拖动调整顺序：缩略图固定 64dp + 8dp 间距，按槽位换算落点。
     val slotWidthPx = with(LocalDensity.current) { 72.dp.toPx() }
     var draggingIndex by remember { mutableIntStateOf(-1) }
-    var dragOffsetPx by remember { mutableFloatStateOf(0f) }
+    val dragOffset = remember { Animatable(0f) }
+    val dragScope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
+    // 拿起时放大并抬起阴影，松手回落；跟手位移走 Animatable，避免每帧重建状态。
+    val dragScale by animateFloatAsState(
+        targetValue = if (draggingIndex >= 0) 1.08f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "pending_image_drag_scale",
+    )
+    val dragLift by animateDpAsState(
+        targetValue = if (draggingIndex >= 0) 12.dp else 0.dp,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "pending_image_drag_lift",
+    )
     val itemBounds = remember { HashMap<String, Rect>() }
     var previousCount by remember { mutableIntStateOf(images.size) }
     LaunchedEffect(images.size) {
@@ -834,34 +856,45 @@ private fun PendingImageStrip(
                     .graphicsLayer {
                         alpha = if (imagePreviewer?.isPresenting(PendingImagesGroupKey, index) == true) 0f else 1f
                         if (index == draggingIndex) {
-                            translationX = dragOffsetPx
-                            scaleX = 1.08f
-                            scaleY = 1.08f
+                            translationX = dragOffset.value
+                            scaleX = dragScale
+                            scaleY = dragScale
                         }
                     }
+                    .shadow(dragLift, RoundedCornerShape(12.dp), clip = false)
                     .pointerInput(image.id, images.size) {
                         detectDragGesturesAfterLongPress(
                             onDragStart = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 draggingIndex = index
-                                dragOffsetPx = 0f
+                                dragScope.launch { dragOffset.snapTo(0f) }
                             },
                             onDrag = { change, dragAmount ->
                                 change.consume()
-                                dragOffsetPx += dragAmount.x
+                                dragScope.launch { dragOffset.snapTo(dragOffset.value + dragAmount.x) }
                             },
                             onDragEnd = {
                                 val from = draggingIndex
+                                val travelled = dragOffset.value
+                                draggingIndex = -1
                                 if (from >= 0) {
-                                    val steps = (dragOffsetPx / slotWidthPx).roundToInt()
+                                    val steps = (travelled / slotWidthPx).roundToInt()
                                     val target = (from + steps).coerceIn(0, images.lastIndex)
                                     if (target != from) onMoveImage(from, target)
                                 }
-                                draggingIndex = -1
-                                dragOffsetPx = 0f
+                                dragScope.launch {
+                                    dragOffset.animateTo(
+                                        targetValue = 0f,
+                                        animationSpec = spring(
+                                            dampingRatio = Spring.DampingRatioNoBouncy,
+                                            stiffness = Spring.StiffnessMedium,
+                                        ),
+                                    )
+                                }
                             },
                             onDragCancel = {
                                 draggingIndex = -1
-                                dragOffsetPx = 0f
+                                dragScope.launch { dragOffset.animateTo(0f) }
                             },
                         )
                     }

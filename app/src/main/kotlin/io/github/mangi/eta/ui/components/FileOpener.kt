@@ -54,9 +54,15 @@ internal object FileOpener {
             toast(context, "无法读取该文件")
             return
         }
+        val extension = file.extension.lowercase()
+        // APK 交给系统安装器，不走第三方管理器：指定包名会把它塞进 NP 的界面里。
+        if (extension == "apk") {
+            if (openWith(context, uri, "application/vnd.android.package-archive", null)) return
+            toast(context, "没有可打开安装包的应用")
+            return
+        }
         val mime = context.contentResolver.getType(uri)
-            ?: MimeTypeMap.getSingleton()
-                .getMimeTypeFromExtension(file.extension.lowercase())
+            ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
             ?: "*/*"
         if (openWith(context, uri, mime, preferredPackage)) return
         if (openWith(context, uri, mime, null)) return
@@ -80,9 +86,14 @@ internal object FileOpener {
     }
 }
 
-/** 正文里可点击的绝对路径：共享存储与应用目录两类。 */
+/**
+ * 正文里可点击的绝对路径。
+ *
+ * 字符集要放宽到 `+`、`(` 之类，否则 `Eta-v3.6.4+dbf4c85.apk` 会被截成
+ * `Eta-v3.6.4`，点开就变成「文件不存在」。
+ */
 private val OPENABLE_PATH_PATTERN = Regex(
-    """(?<![\w/])/(?:storage|sdcard|data|mnt|system|vendor)[\w./@\-]*\.[A-Za-z0-9]{1,8}""",
+    """(?<![\w/])/(?:storage|sdcard|data|mnt|system|vendor)[^\s"'<>|*?（）()\[\]{}，。、；：！？]*""",
 )
 
 /** 最多展示几个路径胶囊，再多就该去会话文件里看了。 */
@@ -90,7 +101,9 @@ private const val MAX_PATH_CHIPS = 3
 
 internal fun extractOpenablePaths(content: String): List<String> =
     OPENABLE_PATH_PATTERN.findAll(content)
-        .map { it.value.trimEnd('.', ',', ')', '）', '。') }
+        .map { it.value.trimEnd('.', ',', ';', '；', ')', '）', '。') }
+        // 末段必须像个文件名，避免把 /data/data/xxx 这种目录当成可点文件。
+        .filter { path -> path.substringAfterLast('/').contains('.') }
         .distinct()
         .take(MAX_PATH_CHIPS)
         .toList()
