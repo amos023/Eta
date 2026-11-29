@@ -859,11 +859,12 @@ private fun PendingImageStrip(
                 modifier = Modifier
                     .animateItem(
                         fadeInSpec = null,
+                        // 换位动画放慢一些：实时避让时太跟手会显得跳。
                         placementSpec = spring(
                             dampingRatio = Spring.DampingRatioNoBouncy,
-                            stiffness = Spring.StiffnessMediumLow,
+                            stiffness = Spring.StiffnessLow,
                         ),
-                        fadeOutSpec = tween(durationMillis = 120),
+                        fadeOutSpec = tween(durationMillis = 160),
                     )
                     .attachmentItemEntrance()
                     .size(64.dp)

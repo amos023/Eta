@@ -121,6 +121,9 @@ import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import top.yukonga.miuix.kmp.window.WindowListPopup
 
+/** 角色会话头像加间距的总宽度；普通会话用等宽占位对齐标题。 */
+private val CharacterAvatarLeadingWidth = 30.dp + 11.dp
+
 @Stable
 private class PaneBarInsets {
     var top by mutableStateOf(0.dp)
@@ -783,6 +786,9 @@ private fun ConversationHistoryRow(
                     },
                 )
                 Spacer(Modifier.width(11.dp))
+            } else {
+                // 普通会话没有头像，补等宽占位，避免角色会话的标题看起来被缩进。
+                Spacer(Modifier.width(CharacterAvatarLeadingWidth))
             }
 
             Column(modifier = Modifier.weight(1f)) {
