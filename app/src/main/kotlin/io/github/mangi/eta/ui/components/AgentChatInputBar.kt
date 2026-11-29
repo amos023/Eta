@@ -137,6 +137,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.draw.shadow
+import androidx.compose.runtime.rememberUpdatedState
 
 private val SendButtonVisualSize = ChatInputActionIconSize
 private val SendIconSize = 16.dp
@@ -838,6 +839,7 @@ private fun PendingImageStrip(
             key = { _, item -> item.id },
         ) { index, image ->
             Box(
+                val latestIndex by rememberUpdatedState(index)
                 modifier = Modifier
                     .animateItem(
                         fadeInSpec = null,
@@ -866,7 +868,7 @@ private fun PendingImageStrip(
                         detectDragGesturesAfterLongPress(
                             onDragStart = {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                draggingIndex = index
+                                draggingIndex = latestIndex
                                 dragScope.launch { dragOffset.snapTo(0f) }
                             },
                             onDrag = { change, dragAmount ->
