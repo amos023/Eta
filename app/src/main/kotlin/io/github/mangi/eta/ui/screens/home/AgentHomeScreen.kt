@@ -84,6 +84,7 @@ internal fun AgentHomeScreen(
                     onStop = { onAction(AgentHomeAction.StopRun) },
                     onAttachImage = { uri -> onAction(AgentHomeAction.ImageAttached(uri)) },
                     onRemoveImage = { id -> onAction(AgentHomeAction.RemoveImage(id)) },
+                    onMoveImage = { from, to -> onAction(AgentHomeAction.MoveImage(from, to)) },
                     onAttachFiles = { uris -> onAction(AgentHomeAction.FilesAttached(uris)) },
                     onAttachFolder = { uri -> onAction(AgentHomeAction.FolderAttached(uri)) },
                     onAttachFilePath = { path -> onAction(AgentHomeAction.FilePathAttached(path)) },

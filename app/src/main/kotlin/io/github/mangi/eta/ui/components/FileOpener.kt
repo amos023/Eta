@@ -1,0 +1,128 @@
+package io.github.mangi.eta.ui.components
+
+import android.content.Context
+import android.content.Intent
+import android.webkit.MimeTypeMap
+import android.widget.Toast
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.background
+import androidx.core.content.FileProvider
+import java.io.File
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+/**
+ * 正文里出现的绝对路径打开器。
+ *
+ * 默认交给 NP 管理器（`com.wn.app.np`）；它没装、或者拒收这个 URI 时，
+ * 退回系统默认选择器，再不行才提示。
+ */
+internal object FileOpener {
+    /** 默认外部打开器：NP 管理器。 */
+    const val DEFAULT_PACKAGE = "com.wn.app.np"
+
+    fun open(context: Context, rawPath: String, preferredPackage: String = DEFAULT_PACKAGE) {
+        val path = rawPath.trim().trim('`', '"', '\'')
+        val file = File(path)
+        if (!file.exists()) {
+            toast(context, "文件不存在：${file.name}")
+            return
+        }
+        if (file.isDirectory) {
+            // 目录交给文件管理器；ACTION_VIEW 对目录基本没有接收方。
+            if (openWith(context, android.net.Uri.fromFile(file), "*/*", preferredPackage)) return
+            toast(context, "没有可打开该目录的应用")
+            return
+        }
+        val uri = try {
+            FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        } catch (_: Throwable) {
+            null
+        }
+        if (uri == null) {
+            toast(context, "无法读取该文件")
+            return
+        }
+        val mime = context.contentResolver.getType(uri)
+            ?: MimeTypeMap.getSingleton()
+                .getMimeTypeFromExtension(file.extension.lowercase())
+            ?: "*/*"
+        if (openWith(context, uri, mime, preferredPackage)) return
+        if (openWith(context, uri, mime, null)) return
+        toast(context, "没有可打开该文件的应用")
+    }
+
+    private fun openWith(context: Context, uri: android.net.Uri, mime: String, pkg: String?): Boolean = try {
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, mime)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            if (!pkg.isNullOrBlank()) setPackage(pkg)
+        }
+        context.startActivity(intent)
+        true
+    } catch (_: Throwable) {
+        false
+    }
+
+    private fun toast(context: Context, message: String) {
+        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+    }
+}
+
+/** 正文里可点击的绝对路径：共享存储与应用目录两类。 */
+private val OPENABLE_PATH_PATTERN = Regex(
+    """(?<![\w/])/(?:storage|sdcard|data|mnt|system|vendor)[\w./@\-]*\.[A-Za-z0-9]{1,8}""",
+)
+
+/** 最多展示几个路径胶囊，再多就该去会话文件里看了。 */
+private const val MAX_PATH_CHIPS = 3
+
+internal fun extractOpenablePaths(content: String): List<String> =
+    OPENABLE_PATH_PATTERN.findAll(content)
+        .map { it.value.trimEnd('.', ',', ')', '）', '。') }
+        .distinct()
+        .take(MAX_PATH_CHIPS)
+        .toList()
+
+/** 消息下方的路径胶囊：点一下直接用外部应用打开。 */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun MessagePathChips(
+    paths: List<String>,
+    modifier: Modifier = Modifier,
+) {
+    if (paths.isEmpty()) return
+    val context = LocalContext.current
+    FlowRow(
+        modifier = modifier.padding(top = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        paths.forEach { path ->
+            val name = path.substringAfterLast('/')
+            Text(
+                text = name,
+                style = MiuixTheme.textStyles.footnote2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(MiuixTheme.colorScheme.surfaceContainer)
+                    .clickable { FileOpener.open(context, path) }
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+            )
+        }
+    }
+}

@@ -130,6 +130,9 @@ import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.LocalDismissState
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.window.WindowListPopup
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.zIndex
 
 private val SendButtonVisualSize = ChatInputActionIconSize
 private val SendIconSize = 16.dp
@@ -170,6 +173,7 @@ internal fun AgentChatInputBar(
     onStop: () -> Unit,
     onAttachImage: (String) -> Unit,
     onRemoveImage: (String) -> Unit,
+    onMoveImage: (Int, Int) -> Unit = { _, _ -> },
     onAttachFiles: (List<String>) -> Unit,
     onAttachFolder: (String) -> Unit,
     onAttachFilePath: (String) -> Unit,
@@ -290,6 +294,7 @@ internal fun AgentChatInputBar(
             PendingImageStrip(
                 images = pendingImages,
                 onRemoveImage = onRemoveImage,
+                onMoveImage = onMoveImage,
                 modifier = Modifier.padding(bottom = 8.dp),
             )
         }
@@ -782,10 +787,15 @@ private fun ThinkingEffortChip(
 private fun PendingImageStrip(
     images: List<PendingImageUi>,
     onRemoveImage: (String) -> Unit,
+    onMoveImage: (Int, Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val listState = rememberLazyListState()
     val imagePreviewer = LocalChatImagePreviewer.current
+    // 长按后可左右拖动调整顺序：缩略图固定 64dp + 8dp 间距，按槽位换算落点。
+    val slotWidthPx = with(LocalDensity.current) { 72.dp.toPx() }
+    var draggingIndex by remember { mutableIntStateOf(-1) }
+    var dragOffsetPx by remember { mutableFloatStateOf(0f) }
     val itemBounds = remember { HashMap<String, Rect>() }
     var previousCount by remember { mutableIntStateOf(images.size) }
     LaunchedEffect(images.size) {
@@ -819,8 +829,40 @@ private fun PendingImageStrip(
                     .onGloballyPositioned { coords ->
                         if (coords.isAttached) itemBounds[image.id] = coords.boundsInWindow()
                     }
+                    .zIndex(if (index == draggingIndex) 1f else 0f)
                     .graphicsLayer {
                         alpha = if (imagePreviewer?.isPresenting(PendingImagesGroupKey, index) == true) 0f else 1f
+                        if (index == draggingIndex) {
+                            translationX = dragOffsetPx
+                            scaleX = 1.08f
+                            scaleY = 1.08f
+                        }
+                    }
+                    .pointerInput(image.id, images.size) {
+                        detectDragGesturesAfterLongPress(
+                            onDragStart = {
+                                draggingIndex = index
+                                dragOffsetPx = 0f
+                            },
+                            onDrag = { change, dragAmount ->
+                                change.consume()
+                                dragOffsetPx += dragAmount.x
+                            },
+                            onDragEnd = {
+                                val from = draggingIndex
+                                if (from >= 0) {
+                                    val steps = (dragOffsetPx / slotWidthPx).roundToInt()
+                                    val target = (from + steps).coerceIn(0, images.lastIndex)
+                                    if (target != from) onMoveImage(from, target)
+                                }
+                                draggingIndex = -1
+                                dragOffsetPx = 0f
+                            },
+                            onDragCancel = {
+                                draggingIndex = -1
+                                dragOffsetPx = 0f
+                            },
+                        )
                     }
                     .clip(RoundedCornerShape(12.dp))
                     .background(MiuixTheme.colorScheme.surfaceContainer)

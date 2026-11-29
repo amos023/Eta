@@ -21,6 +21,7 @@ sealed interface AgentHomeAction {
     data object StopRun : AgentHomeAction
     data class ImageAttached(val uri: String) : AgentHomeAction
     data class RemoveImage(val id: String) : AgentHomeAction
+    data class MoveImage(val from: Int, val to: Int) : AgentHomeAction
     data class FilesAttached(val uris: List<String>) : AgentHomeAction
     data class FolderAttached(val uri: String) : AgentHomeAction
     data class FilePathAttached(val path: String) : AgentHomeAction

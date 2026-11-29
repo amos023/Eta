@@ -2224,6 +2224,17 @@ internal class AgentAppState(
         updateCurrentConversation(homeState.copy(pendingImages = homeState.pendingImages.filterNot { it.id == id }))
     }
 
+    /** 调整待发送图片顺序：顺序即发送顺序，也决定模型看到的多图先后。 */
+    fun movePendingImage(from: Int, to: Int) {
+        val images = homeState.pendingImages
+        if (from == to) return
+        if (from !in images.indices || to !in images.indices) return
+        val reordered = images.toMutableList()
+        val moving = reordered.removeAt(from)
+        reordered.add(to, moving)
+        updateCurrentConversation(homeState.copy(pendingImages = reordered))
+    }
+
     fun attachFiles(uris: List<String>) {
         if (uris.isEmpty()) return
         resolveAndAttachFileReferences {

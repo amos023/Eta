@@ -466,6 +466,7 @@ fun AgentAppRoot(
                                 AgentHomeAction.StopRun -> agentState.stopCurrentRun()
                                 is AgentHomeAction.ImageAttached -> agentState.attachImage(action.uri)
                                 is AgentHomeAction.RemoveImage -> agentState.removePendingImage(action.id)
+                                is AgentHomeAction.MoveImage -> agentState.movePendingImage(action.from, action.to)
                                 is AgentHomeAction.FilesAttached -> agentState.attachFiles(action.uris)
                                 is AgentHomeAction.FolderAttached -> agentState.attachFolder(action.uri)
                                 is AgentHomeAction.FilePathAttached -> agentState.attachFilePath(action.path)

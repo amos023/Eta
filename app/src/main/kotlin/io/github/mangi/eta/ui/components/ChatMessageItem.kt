@@ -1072,6 +1072,8 @@ private fun AgentMessageBlock(
                         onSubmit = onOptionSubmit,
                     )
                 }
+                // 正文里出现的绝对路径做成可点胶囊，省得再去文件管理器里找。
+                MessagePathChips(paths = remember(displayContent) { extractOpenablePaths(displayContent) })
             }
             message.content.isNotBlank() -> {
                 SelectionContainer {
