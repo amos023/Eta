@@ -1287,7 +1287,9 @@ internal class AgentAppState(
         )
         if (text.isBlank()) return
         createConversation()
-        val id = newConversationId()
+        // 复用 createConversation 刚建好的那条：它已经落库并占着选中态。
+        // 再调一次 newConversationId() 会多出一条空会话留在侧栏，标题显示「新对话」。
+        val id = selectedConversationId ?: newConversationId()
         val greetingId = "greeting-$id"
         val transcript = listOf(
             AgentModelClient.ConversationMessage(role = "assistant", content = text, messageId = greetingId),
