@@ -17,12 +17,22 @@ internal object OrphanWorkspaceCleaner {
     /** 会话 id 前缀，与 AgentAppState.newConversationId() 保持一致。 */
     private const val CONVERSATION_ID_PREFIX = "conv-"
 
-    /** 一次扫描的结果；[directories] 为空表示没有可清理的目录。 */
-    internal data class Report(
-        val directories: List<File>,
+    /** 一个孤立工作区：目录与它占用的字节数，用于在确认框里逐条列出。 */
+    internal data class Orphan(
+        val directory: File,
         val bytes: Long,
     ) {
-        val count: Int get() = directories.size
+        /** 目录名去掉会话 id 后缀，只留当初的会话标题，便于辨认。 */
+        val label: String get() = directory.name.substringBeforeLast("--").ifBlank { directory.name }
+        val megabytes: Long get() = bytes / (1024L * 1024L)
+    }
+
+    /** 一次扫描的结果；[orphans] 为空表示没有可清理的目录。 */
+    internal data class Report(
+        val orphans: List<Orphan>,
+    ) {
+        val count: Int get() = orphans.size
+        val bytes: Long get() = orphans.sumOf { it.bytes }
         val megabytes: Long get() = bytes / (1024L * 1024L)
     }
 
@@ -45,12 +55,14 @@ internal object OrphanWorkspaceCleaner {
                 val id = conversationIdOf(directory.name) ?: return@filter false
                 id !in liveIds
             }
-        Report(directories = orphans, bytes = orphans.sumOf { sizeOf(it) })
+            .map { directory -> Orphan(directory = directory, bytes = sizeOf(directory)) }
+            .sortedByDescending { it.bytes }
+        Report(orphans = orphans)
     }
 
     /** 删除扫描出来的目录，返回实际删除的个数。 */
     suspend fun delete(report: Report): Int = withContext(Dispatchers.IO) {
-        report.directories.count { directory -> directory.deleteRecursively() }
+        report.orphans.count { orphan -> orphan.directory.deleteRecursively() }
     }
 
     /**

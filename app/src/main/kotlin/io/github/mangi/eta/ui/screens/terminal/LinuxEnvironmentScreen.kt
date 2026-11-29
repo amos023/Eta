@@ -76,6 +76,15 @@ import top.yukonga.miuix.kmp.preference.ArrowPreference
 import android.widget.Toast
 import io.github.mangi.eta.data.storage.OrphanWorkspaceCleaner
 import io.github.mangi.eta.ui.components.coui.CouiConfirmDialog
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.style.TextOverflow
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private enum class InstallTarget {
     BASE,
@@ -173,12 +182,43 @@ internal fun LinuxEnvironmentScreen(
             visible = true,
             title = stringResource(R.string.settings_orphan_workspaces_title),
             message = stringResource(
-                R.string.settings_orphan_workspaces_message,
+                R.string.settings_orphan_workspaces_message_list,
                 report.count,
                 report.megabytes,
             ),
             confirmText = stringResource(R.string.settings_orphan_workspaces_confirm),
             destructive = true,
+            content = {
+                // 逐条列出要删的目录名与占用，正在使用的会话不会出现在这里。
+                LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp)) {
+                    items(report.orphans, key = { it.directory.absolutePath }) { orphan ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = orphan.label,
+                                style = MiuixTheme.textStyles.body2,
+                                color = MiuixTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = stringResource(
+                                    R.string.settings_orphan_workspaces_size,
+                                    orphan.megabytes,
+                                ),
+                                style = MiuixTheme.textStyles.footnote2,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                modifier = Modifier.padding(start = 12.dp),
+                            )
+                        }
+                    }
+                }
+            },
             onConfirm = {
                 val pending = orphanReport
                 orphanReport = null

@@ -14,6 +14,8 @@
   <string name="settings_orphan_workspaces_summary">刪除會話已不存在的工作區目錄</string>
   <string name="settings_orphan_workspaces_scanning">正在掃描…</string>
   <string name="settings_orphan_workspaces_none">沒有孤立的工作區</string>
+  <string name="settings_orphan_workspaces_message_list">共 %1$d 個目錄、%2$d MB。以下目錄對應的會話已經刪除；你還能開啟的會話不會出現在這裡。刪除後無法復原。</string>
+  <string name="settings_orphan_workspaces_size">%1$d MB</string>
   <string name="settings_orphan_workspaces_failed">掃描失敗，請重試</string>
   <string name="settings_orphan_workspaces_message">發現 %1$d 個孤立工作區，共 %2$d MB。刪除後這些檔案無法復原。</string>
   <string name="settings_orphan_workspaces_confirm">刪除</string>
