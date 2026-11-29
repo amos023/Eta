@@ -24,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
@@ -183,6 +184,8 @@ private fun MessageNavContent(
             query = query,
             onQueryChange = onQueryChange,
             placeholder = stringResource(R.string.message_nav_search_hint),
+            // 弹层本身有底色，搜索框跟随透明，否则会多出一块白底。
+            backgroundColor = Color.Transparent,
             modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 8.dp),
         )
         if (filtered.isEmpty()) {

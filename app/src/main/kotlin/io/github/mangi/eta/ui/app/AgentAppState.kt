@@ -1280,14 +1280,16 @@ internal class AgentAppState(
     }
 
     fun startCharacterConversation(binding: RoleplayBinding, greeting: String) {
-        createConversation()
-        val id = newConversationId()
-        val greetingId = "greeting-$id"
+        // 先把开场白展开再决定要不要建会话：展开后为空时建出来是空会话。
         val text = CharacterMacros.expand(
             text = greeting, card = CharacterCardCodec.decodeJson(binding.cardSnapshotJson),
             userName = binding.userName, userDescription = binding.userDescription,
         )
-        val transcript = if (text.isBlank()) emptyList() else listOf(
+        if (text.isBlank()) return
+        createConversation()
+        val id = newConversationId()
+        val greetingId = "greeting-$id"
+        val transcript = listOf(
             AgentModelClient.ConversationMessage(role = "assistant", content = text, messageId = greetingId),
         )
         selectedConversationId = id
@@ -1295,8 +1297,8 @@ internal class AgentAppState(
             roleplay = binding,
             history = transcript,
             journal = transcript,
-            messages = if (text.isBlank()) emptyList() else listOf(AgentMessageUi(greetingId, text, characterEditable = true)),
-            roleplayMessages = RoleplayMessageState(links = if (text.isBlank()) emptyMap() else mapOf(
+            messages = listOf(AgentMessageUi(greetingId, text, characterEditable = true)),
+            roleplayMessages = RoleplayMessageState(links = mapOf(
                 greetingId to RoleplayMessageLink(greetingId),
             )),
         )
