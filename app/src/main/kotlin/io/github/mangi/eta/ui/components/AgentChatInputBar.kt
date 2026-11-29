@@ -838,8 +838,8 @@ private fun PendingImageStrip(
             items = images,
             key = { _, item -> item.id },
         ) { index, image ->
+            val latestIndex by rememberUpdatedState(index)
             Box(
-                val latestIndex by rememberUpdatedState(index)
                 modifier = Modifier
                     .animateItem(
                         fadeInSpec = null,
