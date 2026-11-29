@@ -188,6 +188,12 @@ internal fun ImageGenerationSettingsScreen(
     }
 
     val context = LocalContext.current
+    // 这几个提示在协程/回调里用，提前取好文案，
+    // 避免在回调里通过 LocalContext 取资源（lint: LocalContextGetResourceValueCall）。
+    val providerRequiredText = stringResource(R.string.image_provider_required)
+    val providerEmptyText = stringResource(R.string.image_provider_empty)
+    val providerFailedText = stringResource(R.string.image_provider_failed)
+    val providerAddedTemplate = stringResource(R.string.image_provider_added)
     var showSetup by remember { mutableStateOf(false) }
     var setupName by remember { mutableStateOf("") }
     var setupBaseUrl by remember { mutableStateOf("") }
@@ -279,11 +285,6 @@ internal fun ImageGenerationSettingsScreen(
     val baseUrlFieldLabel = stringResource(R.string.image_provider_base_url)
     val apiKeyFieldLabel = stringResource(R.string.image_provider_api_key)
     val confirmLabel = stringResource(R.string.image_provider_confirm)
-    // 同样在协程里用，先取好文案。
-    val providerRequiredText = stringResource(R.string.image_provider_required)
-    val providerEmptyText = stringResource(R.string.image_provider_empty)
-    val providerFailedText = stringResource(R.string.image_provider_failed)
-    val providerAddedTemplate = stringResource(R.string.image_provider_added)
 
     when (LocalUiStyle.current) {
         AppearanceUiStyle.COUI -> {
