@@ -49,7 +49,7 @@ class SpeechLifecycleTest {
             automaticEndpoint = automaticEndpoint,
             refiner = refiner,
             createRecorder = { FakeStreamSession().also { pending = it; sessions += it } },
-            recognizeStream = { _, _, _, onReady, onPreview, onEndpoint, endpointSilenceMs ->
+            recognizeStream = { _, _, _, _, onReady, onPreview, onEndpoint, endpointSilenceMs ->
                 val session = checkNotNull(pending)
                 pending = null
                 session.attach(onReady, onPreview, onEndpoint, endpointSilenceMs)

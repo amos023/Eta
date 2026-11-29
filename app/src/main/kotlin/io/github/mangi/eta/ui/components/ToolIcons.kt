@@ -85,7 +85,7 @@ internal fun iconForTool(toolId: String): ImageVector = when (toolId) {
     "file_search", "file_search_call", "文件搜索" -> Icons.AutoMirrored.Rounded.ManageSearch
     "code_interpreter", "code_interpreter_call", "代码执行" -> Icons.Rounded.Terminal
     "computer", "computer_call", "计算机操作" -> Icons.Rounded.Computer
-    "image_generation", "image_generation_call", "图像生成" -> Icons.Rounded.Image
+    "image_generation", "image_generation_call", "generate_image", "图像生成" -> Icons.Rounded.Image
     "mcp_call", "MCP 工具" -> Icons.Rounded.Extension
     "memory_get", "memory_write", "character_memory_get", "character_memory_write" ->
         Icons.Rounded.Psychology
@@ -142,6 +142,8 @@ internal fun iconForTool(toolId: String): ImageVector = when (toolId) {
             else -> Icons.Rounded.Smartphone
         }
         toolId.startsWith("mcp_") -> Icons.Rounded.Extension
+        // GitHub 连接器工具（列仓库 / 读文件 / 看 issue）之前都落到默认图标。
+        toolId.startsWith("github_") -> Icons.AutoMirrored.Rounded.Article
         else -> Icons.Rounded.Build
     }
 }

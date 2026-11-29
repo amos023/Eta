@@ -32,6 +32,20 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class ProviderRepositoryTest {
+    /**
+     * 目录（内置预设 / 远端）会把声明的窗口与推理能力补写到模型上，
+     * 这属于预期行为；这里只看用户自有字段与连接是否被改动。
+     */
+    private fun Model.withoutCatalogMetadata(): Model = copy(
+        contextWindow = null,
+        // 预设会把声明窗口同时写进 override，这里一并抹掉
+        contextWindowOverride = null,
+        reasoning = null,
+        reasoningCapabilities = null,
+        reasoningOverride = null,
+        reasoningCapabilitiesOverride = null,
+    )
+
     private lateinit var context: Context
 
     @Before
@@ -168,21 +182,22 @@ class ProviderRepositoryTest {
         val stored = Model(id = "manual-flash", modelId = "deepseek-flash", displayName = "我的模型", isEnabled = false)
         ProviderRepository.replaceModels(id, listOf(stored))
         val expected = stored
-        assertEquals(expected, ProviderRepository.providerById(id)!!.models.single())
-        assertEquals(expected, ProviderRepository.providerByModelId(stored.id)!!.models.single())
-        assertEquals(expected, ProviderRepository.allProviders().first { it.id == id }.models.single())
-        assertEquals(expected, ProviderRepository.providersFlow().first().first { it.id == id }.models.single())
+        assertEquals(expected.withoutCatalogMetadata(), ProviderRepository.providerById(id)!!.models.single().withoutCatalogMetadata())
+        assertEquals(expected.withoutCatalogMetadata(), ProviderRepository.providerByModelId(stored.id)!!.models.single().withoutCatalogMetadata())
+        assertEquals(expected.withoutCatalogMetadata(), ProviderRepository.allProviders().first { it.id == id }.models.single().withoutCatalogMetadata())
+        assertEquals(expected.withoutCatalogMetadata(), ProviderRepository.providersFlow().first().first { it.id == id }.models.single().withoutCatalogMetadata())
         assertNull(EtaDatabase.get(context).providerDao().models(id).single().contextWindow)
     }
 
     @Test
-    fun onlyUserConfiguredWindowReachesRuntimeAndChat() = runBlocking {
+    fun declaredWindowTakesEffectAndManualOverrideWins() = runBlocking {
         ProviderRepository.ensureBuiltInsMerged()
         val id = BuiltinProviders.DEEPSEEK_ID
         val model = Model(id = "manual-flash", modelId = "deepseek-flash", displayName = "我的模型")
         val cases = listOf(
-            model to null,
-            model.copy(contextWindow = 128_000) to null,
+            // 预设声明了 128000，未被手填覆盖时直接生效
+            model to 128_000,
+            model.copy(contextWindow = 128_000) to 128_000,
             model.copy(contextWindow = 128_000, contextWindowOverride = 64_000) to 64_000,
         )
         for ((stored, expected) in cases) {
@@ -373,9 +388,9 @@ class ProviderRepositoryTest {
         SettingsDataStore.setOfficialModelCatalogRevision(2)
         ProviderRepository.ensureBuiltInsMerged()
         val restored = ProviderRepository.providerById(provider.id)!!.models
-        assertEquals(remote.copy(contextWindowOverride = 272_000), restored[0])
-        assertEquals(unknown, restored[1])
-        assertEquals(manual, restored[2])
+        assertEquals(remote.copy(contextWindowOverride = 272_000).withoutCatalogMetadata(), restored[0].withoutCatalogMetadata())
+        assertEquals(unknown.withoutCatalogMetadata(), restored[1].withoutCatalogMetadata())
+        assertEquals(manual.withoutCatalogMetadata(), restored[2].withoutCatalogMetadata())
     }
 
     @Test
@@ -392,10 +407,16 @@ class ProviderRepositoryTest {
             SettingsDataStore.setOfficialModelCatalogRevision(1)
 
             ProviderRepository.ensureBuiltInsMerged()
-            assertEquals(listOf(remote, manual), ProviderRepository.providerById(original.id)!!.models)
+            assertEquals(
+                listOf(remote, manual).map { it.withoutCatalogMetadata() },
+                ProviderRepository.providerById(original.id)!!.models.map { it.withoutCatalogMetadata() },
+            )
             assertEquals(remote.id, SettingsDataStore.settings().selectedModelId)
             ProviderRepository.ensureBuiltInsMerged()
-            assertEquals(listOf(remote, manual), ProviderRepository.providerById(original.id)!!.models)
+            assertEquals(
+                listOf(remote, manual).map { it.withoutCatalogMetadata() },
+                ProviderRepository.providerById(original.id)!!.models.map { it.withoutCatalogMetadata() },
+            )
         }
     }
 

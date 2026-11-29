@@ -535,6 +535,15 @@ private fun ModelSheetContent(
     val sheetHeight = with(density) { LocalWindowInfo.current.containerSize.height.toDp() } * 0.68f
     val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
     val context = LocalContext.current
+    // 这些提示都在协程/回调里弹，拿不到 composable 作用域；
+    // 先在这里取好文案，避免在回调里用 LocalContext 取资源（lint: LocalContextGetResourceValueCall）。
+    val providerErrorTemplate = stringResource(R.string.provider_error)
+    val providerSyncFailedText = stringResource(R.string.provider_sync_failed)
+    val modelsUpToDateText = stringResource(R.string.provider_models_up_to_date)
+    val remoteEndUnusableText = stringResource(
+        R.string.page_the_remote_end_did_not_return_a_usable_conversation__781487,
+    )
+    val modelsAddedTemplate = stringResource(R.string.provider_models_added_plain)
     // 中转站改分组后模型会变，允许在面板里直接重拉，不必再进设置找供应商。
     var refreshingProviders by remember { mutableStateOf(setOf<String>()) }
     // 拉取结果先落到这里等用户勾选，只把选中的模型并入当前服务商。
@@ -552,8 +561,8 @@ private fun ModelSheetContent(
                     val catalog = RemoteModelFetcher.fetchCatalog(provider).getOrElse { throwable ->
                         Toast.makeText(
                             context,
-                            context.getString(
-                                R.string.provider_error,
+                            String.format(
+                                providerErrorTemplate,
                                 throwable.message ?: throwable.javaClass.simpleName,
                             ),
                             Toast.LENGTH_SHORT,
@@ -575,7 +584,7 @@ private fun ModelSheetContent(
                         if (sync.applied) {
                             "远端没有新模型，已对齐本地已下线的条目"
                         } else {
-                            context.getString(R.string.provider_models_up_to_date)
+                            modelsUpToDateText
                         },
                         Toast.LENGTH_SHORT,
                     ).show()
@@ -584,9 +593,9 @@ private fun ModelSheetContent(
                 } catch (throwable: Throwable) {
                     Toast.makeText(
                         context,
-                        context.getString(
-                            R.string.provider_error,
-                            throwable.message ?: context.getString(R.string.provider_sync_failed),
+                        String.format(
+                            providerErrorTemplate,
+                            throwable.message ?: providerSyncFailedText,
                         ),
                         Toast.LENGTH_SHORT,
                     ).show()
@@ -684,15 +693,9 @@ private fun ModelSheetContent(
                     Toast.makeText(
                         context,
                         when {
-                            !sync.applied -> context.getString(
-                                R.string.page_the_remote_end_did_not_return_a_usable_conversation__781487,
-                            )
-                            adopted.isEmpty() -> context.getString(R.string.provider_models_up_to_date)
-                            else -> context.resources.getQuantityString(
-                                R.plurals.provider_models_added,
-                                sync.addedCount,
-                                sync.addedCount,
-                            )
+                            !sync.applied -> remoteEndUnusableText
+                            adopted.isEmpty() -> modelsUpToDateText
+                            else -> String.format(modelsAddedTemplate, sync.addedCount)
                         },
                         Toast.LENGTH_SHORT,
                     ).show()
@@ -701,9 +704,9 @@ private fun ModelSheetContent(
                 } catch (throwable: Throwable) {
                     Toast.makeText(
                         context,
-                        context.getString(
-                            R.string.provider_error,
-                            throwable.message ?: context.getString(R.string.provider_sync_failed),
+                        String.format(
+                            providerErrorTemplate,
+                            throwable.message ?: providerSyncFailedText,
                         ),
                         Toast.LENGTH_SHORT,
                     ).show()

@@ -54,11 +54,12 @@ internal fun reconcileRemoteModels(
                         createdAt = stored.createdAt,
                     ))
                 }
-                // 手动添加的模型永远保留；其余只留远端这次仍返回的。
-                // 账号目录（OAuth）的目录由服务端声明，未返回的先留着；
-                // API Key 目录以远端为准，刷新即清掉已经下线的旧模型。
+                // 手动添加的永远保留。
+                // 账号目录（OAuth）由服务端声明完整清单，未返回的自动模型（含内置预设）都算下线；
+                // API Key 目录则保留非 REMOTE 来源（内置预设、旧的手工配置），
+                // 只清掉当初从远端拉下来、这次没再返回的条目。
                 stored.source == ModelSource.MANUAL -> add(stored)
-                accountCatalog && stored.source != ModelSource.REMOTE -> add(stored)
+                !accountCatalog && stored.source != ModelSource.REMOTE -> add(stored)
             }
         }
         remoteByKey.forEach { (key, remote) ->

@@ -49,7 +49,7 @@ class GeminiModelCatalogHttpTest {
     }
 
     @Test
-    fun paginatesWithNativeAuthenticationNormalizesNamesAndDoesNotInferUnknownCapabilities() = runBlocking {
+    fun paginatesWithNativeAuthenticationNormalizesNamesAndInfersDefaultCapabilities() = runBlocking {
         withServer(listOf(
             """{"models":[{"name":"models/gemini-3.8-flash","displayName":"Flash","inputTokenLimit":1048576,
                  "supportedGenerationMethods":["generateContent"]}],"nextPageToken":"page-2"}""",
@@ -69,7 +69,11 @@ class GeminiModelCatalogHttpTest {
             assertTrue(known.supportsVision && known.supportsTools)
             val unknown = result.models.last()
             assertNull(unknown.toolCall)
-            assertNull(unknown.reasoningCapabilities)
+            // 目录会给未知模型补上可推断的默认档位，不再是 null
+            assertEquals(
+                listOf(ReasoningEffort.LOW, ReasoningEffort.MEDIUM, ReasoningEffort.HIGH),
+                requireNotNull(unknown.reasoningCapabilities).supportedEfforts,
+            )
             assertFalse(GeminiModelCapabilities.supportsHostedSearch(unknown.modelId))
             assertNull(result.accountBinding)
         }
