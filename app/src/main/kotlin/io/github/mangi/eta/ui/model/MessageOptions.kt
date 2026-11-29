@@ -173,10 +173,13 @@ object MessageOptionsParser {
     private fun parseYesNo(line: String): MessageOptionsBlock? {
         val body = line.trimEnd('？', '?').trim()
         if (body.isEmpty()) return null
-        val marked = yesNoMarkers.any { body.contains(it) } || yesNoTails.any { body.endsWith(it) }
-        if (!marked) return null
-        // 带疑问词的（为什么/怎么做…）即使以「吗」结尾也不好用是否回答，除非它含「是否」类标记。
         val explicit = yesNoMarkers.any { body.contains(it) }
+        // 只在两种情况下出按钮：含「要不要/是否」类明确征询，或者既有「吗」结尾又带请示词。
+        // 单纯以「吗」结尾的问句（「这个你看到了吗」）不硬塞按钮，宁可漏判。
+        val softAsk = yesNoTails.any { body.endsWith(it) } &&
+            (body.contains("要我") || body.contains("帮我") || body.contains("我按") ||
+                body.contains("我先") || body.contains("我直"))
+        if (!explicit && !softAsk) return null
         if (!explicit && whWords.any { body.contains(it) }) return null
         val options = when {
             body.contains("是不是") || body.contains("是否") -> listOf("是", "不是")

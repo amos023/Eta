@@ -18,7 +18,9 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -34,6 +36,7 @@ import com.itos.coui.theme.CouiTheme
 import io.github.mangi.eta.R
 import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.ui.app.LocalUiStyle
+import io.github.mangi.eta.ui.components.coui.CouiSearchBarBox
 import io.github.mangi.eta.ui.components.coui.rememberCouiDialogMaterial
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -95,6 +98,7 @@ internal fun MessageNavigatorSheet(
     onJumpToLatest: () -> Unit,
 ) {
     if (!visible) return
+    var query by remember { mutableStateOf("") }
     val dark = CouiTheme.isDark
     when (LocalUiStyle.current) {
         AppearanceUiStyle.COUI -> {
@@ -111,7 +115,13 @@ internal fun MessageNavigatorSheet(
                 material = rememberCouiDialogMaterial(dark),
                 backdrop = rememberCouiWindowBackdrop(),
             ) {
-                MessageNavContent(items = items, onJump = onJump, onJumpToLatest = onJumpToLatest)
+                MessageNavContent(
+                    items = items,
+                    query = query,
+                    onQueryChange = { query = it },
+                    onJump = onJump,
+                    onJumpToLatest = onJumpToLatest,
+                )
             }
         }
         AppearanceUiStyle.MIUIX -> {
@@ -121,7 +131,13 @@ internal fun MessageNavigatorSheet(
                 onDismissRequest = onDismissRequest,
                 insideMargin = DpSize(0.dp, 0.dp),
             ) {
-                MessageNavContent(items = items, onJump = onJump, onJumpToLatest = onJumpToLatest)
+                MessageNavContent(
+                    items = items,
+                    query = query,
+                    onQueryChange = { query = it },
+                    onJump = onJump,
+                    onJumpToLatest = onJumpToLatest,
+                )
             }
         }
     }
@@ -130,6 +146,8 @@ internal fun MessageNavigatorSheet(
 @Composable
 private fun MessageNavContent(
     items: List<MessageNavItem>,
+    query: String,
+    onQueryChange: (String) -> Unit,
     onJump: (MessageNavItem) -> Unit,
     onJumpToLatest: () -> Unit,
 ) {
@@ -138,18 +156,43 @@ private fun MessageNavContent(
     val rowInteraction = remember { MutableInteractionSource() }
     // 打开时直接落在最新一条：长会话里最常找的是最近的提问，
     // 从头开始意味着每次都要先滑到底才能找。
-    val listState = rememberLazyListState(
-        initialFirstVisibleItemIndex = (items.size - 1).coerceAtLeast(0),
-    )
+    val listState = rememberLazyListState()
     // 索引可能晚于弹层首帧才读回（首次为空），此时 initial 位置已经失效，
     // 内容到位后再落一次最新一条。
-    LaunchedEffect(items.size) {
-        if (items.isNotEmpty()) listState.scrollToItem(items.lastIndex)
+    LaunchedEffect(filtered.size) {
+        if (filtered.isNotEmpty()) listState.scrollToItem(filtered.lastIndex)
     }
     // 列表自身封顶、内部滚动，标题、「跳到最新消息」与底部提示保持固定。
     // 不给 Column 设高度、也不给列表用 weight：两者都会把容器撑到上限，
     // 内容不足时下方留下大片空白。
+    val keyword = query.trim()
+    val filtered = remember(items, keyword) {
+        if (keyword.isEmpty()) {
+            items
+        } else {
+            items.filter { item ->
+                item.prompt.contains(keyword, ignoreCase = true) ||
+                    item.title.contains(keyword, ignoreCase = true) ||
+                    item.summary?.contains(keyword, ignoreCase = true) == true
+            }
+        }
+    }
     Column(modifier = Modifier.fillMaxWidth()) {
+        CouiSearchBarBox(
+            query = query,
+            onQueryChange = onQueryChange,
+            placeholder = stringResource(R.string.message_nav_search_hint),
+            modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 8.dp),
+        )
+        if (filtered.isEmpty()) {
+            Text(
+                text = stringResource(R.string.message_nav_empty),
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp),
+            )
+            return@Column
+        }
         if (items.isEmpty()) {
             Text(
                 text = stringResource(R.string.message_nav_empty),
@@ -195,7 +238,7 @@ private fun MessageNavContent(
             contentPadding = PaddingValues(vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            itemsIndexed(items, key = { _, item -> item.messageId }) { position, item ->
+            itemsIndexed(filtered, key = { _, item -> item.messageId }) { position, item ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()

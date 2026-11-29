@@ -138,6 +138,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.draw.shadow
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.foundation.gestures.scrollBy
 
 private val SendButtonVisualSize = ChatInputActionIconSize
 private val SendIconSize = 16.dp
@@ -822,6 +823,21 @@ private fun PendingImageStrip(
     )
     val itemBounds = remember { HashMap<String, Rect>() }
     var previousCount by remember { mutableIntStateOf(images.size) }
+    // 拖到视口边缘时自动滚动，否则图片多于一屏就拖不到头。
+    LaunchedEffect(draggingIndex) {
+        while (draggingIndex >= 0) {
+            kotlinx.coroutines.delay(60)
+            val info = listState.layoutInfo
+            val dragged = info.visibleItemsInfo.firstOrNull { it.index == draggingIndex } ?: continue
+            val center = dragged.offset + dragged.size / 2f + dragOffset.value
+            when {
+                center < info.viewportStartOffset + slotWidthPx ->
+                    listState.scrollBy(-slotWidthPx / 2f)
+                center > info.viewportEndOffset - slotWidthPx ->
+                    listState.scrollBy(slotWidthPx / 2f)
+            }
+        }
+    }
     LaunchedEffect(images.size) {
         if (images.size > previousCount && images.isNotEmpty()) {
             listState.animateScrollToItem(images.lastIndex)
@@ -874,16 +890,24 @@ private fun PendingImageStrip(
                             onDrag = { change, dragAmount ->
                                 change.consume()
                                 dragScope.launch { dragOffset.snapTo(dragOffset.value + dragAmount.x) }
+                                // 越过半个槽位就立刻让位，而不是等松手才重排。
+                                val from = draggingIndex
+                                if (from >= 0) {
+                                    val shift = dragOffset.value
+                                    if (shift > slotWidthPx / 2 && from < images.lastIndex) {
+                                        onMoveImage(from, from + 1)
+                                        draggingIndex = from + 1
+                                        dragScope.launch { dragOffset.snapTo(shift - slotWidthPx) }
+                                    } else if (shift < -slotWidthPx / 2 && from > 0) {
+                                        onMoveImage(from, from - 1)
+                                        draggingIndex = from - 1
+                                        dragScope.launch { dragOffset.snapTo(shift + slotWidthPx) }
+                                    }
+                                }
                             },
                             onDragEnd = {
-                                val from = draggingIndex
-                                val travelled = dragOffset.value
+                                // 让位已经在拖动过程中实时完成，这里只负责收尾。
                                 draggingIndex = -1
-                                if (from >= 0) {
-                                    val steps = (travelled / slotWidthPx).roundToInt()
-                                    val target = (from + steps).coerceIn(0, images.lastIndex)
-                                    if (target != from) onMoveImage(from, target)
-                                }
                                 dragScope.launch {
                                     dragOffset.animateTo(
                                         targetValue = 0f,

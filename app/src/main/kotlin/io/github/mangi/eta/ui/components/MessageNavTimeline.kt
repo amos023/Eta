@@ -94,10 +94,16 @@ private fun stripMarkdown(text: String): String = text
 internal fun assistantFirstSentence(content: String): String {
     val text = stripMarkdown(content)
     if (text.isEmpty()) return ""
-    val firstLine = text.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty()
-    if (firstLine.isEmpty()) return ""
-    val end = firstLine.indexOfFirst { it == '。' || it == '！' || it == '？' || it == '!' || it == '?' }
-    val head = if (end > 0) firstLine.substring(0, end) else firstLine
+    // 取最长的那一段：一轮回复最后常是「好的，我看一下」这类客套话，
+    // 首行往往最没信息量，最长段落更接近实际结论。
+    val line = text.lineSequence()
+        .filter { it.isNotBlank() }
+        .maxByOrNull { it.trim().length }
+        ?.trim()
+        .orEmpty()
+    if (line.isEmpty()) return ""
+    val end = line.indexOfFirst { it == '。' || it == '！' || it == '？' || it == '!' || it == '?' }
+    val head = if (end > 0) line.substring(0, end) else line
     return if (head.length <= SUMMARY_MAX_LENGTH) head else head.take(SUMMARY_MAX_LENGTH) + "…"
 }
 
