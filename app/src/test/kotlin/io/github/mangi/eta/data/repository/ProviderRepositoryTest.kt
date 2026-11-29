@@ -386,9 +386,9 @@ class ProviderRepositoryTest {
         SettingsDataStore.setOfficialModelCatalogRevision(2)
         ProviderRepository.ensureBuiltInsMerged()
         val restored = ProviderRepository.providerById(provider.id)!!.models
-        assertEquals(remote.copy(contextWindowOverride = 272_000), restored[0])
-        assertEquals(unknown, restored[1])
-        assertEquals(manual, restored[2])
+        assertEquals(remote.copy(contextWindowOverride = 272_000).withoutCatalogMetadata(), restored[0].withoutCatalogMetadata())
+        assertEquals(unknown.withoutCatalogMetadata(), restored[1].withoutCatalogMetadata())
+        assertEquals(manual.withoutCatalogMetadata(), restored[2].withoutCatalogMetadata())
     }
 
     @Test
@@ -405,10 +405,16 @@ class ProviderRepositoryTest {
             SettingsDataStore.setOfficialModelCatalogRevision(1)
 
             ProviderRepository.ensureBuiltInsMerged()
-            assertEquals(listOf(remote, manual), ProviderRepository.providerById(original.id)!!.models)
+            assertEquals(
+                listOf(remote, manual).map { it.withoutCatalogMetadata() },
+                ProviderRepository.providerById(original.id)!!.models.map { it.withoutCatalogMetadata() },
+            )
             assertEquals(remote.id, SettingsDataStore.settings().selectedModelId)
             ProviderRepository.ensureBuiltInsMerged()
-            assertEquals(listOf(remote, manual), ProviderRepository.providerById(original.id)!!.models)
+            assertEquals(
+                listOf(remote, manual).map { it.withoutCatalogMetadata() },
+                ProviderRepository.providerById(original.id)!!.models.map { it.withoutCatalogMetadata() },
+            )
         }
     }
 

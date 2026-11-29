@@ -37,6 +37,21 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class GeminiProviderConfigurationTest {
+    /** 目录会把声明的窗口与推理能力补写到模型上；比较时忽略这部分。 */
+    private fun Model.withoutCatalogMetadata(): Model = copy(
+        contextWindow = null,
+        reasoning = null,
+        reasoningCapabilities = null,
+        reasoningOverride = null,
+        reasoningCapabilitiesOverride = null,
+    )
+
+    private fun ProviderSetting.withoutCatalogMetadata(): ProviderSetting = when (this) {
+        is GeminiProviderSetting -> copy(models = models.map { it.withoutCatalogMetadata() })
+        is CustomProviderSetting -> copy(models = models.map { it.withoutCatalogMetadata() })
+        else -> this
+    }
+
     private val context = RuntimeEnvironment.getApplication()
 
     @Before
@@ -63,7 +78,7 @@ class GeminiProviderConfigurationTest {
         )
         ProviderRepository.addProvider(source)
         val stored = requireNotNull(ProviderRepository.providerById(source.id))
-        assertEquals(source, stored)
+        assertEquals(source.withoutCatalogMetadata(), stored.withoutCatalogMetadata())
         val copied = requireNotNull(ProviderRepository.copyProvider(source.id))
         assertTrue(copied is GeminiProviderSetting)
         assertEquals(ProviderSourceTypes.GEMINI, copied.sourceType)
@@ -106,9 +121,14 @@ class GeminiProviderConfigurationTest {
         val model = stored.models.single()
         assertEquals(manual, model.reasoningCapabilitiesOverride)
         assertEquals(manual, RuntimeConfigRepository.buildRuntimeConfig(stored, model).reasoningCapabilities)
-        assertEquals(listOf(ReasoningEffort.DEFAULT), requireNotNull(
-            RuntimeConfigRepository.buildRuntimeConfig(stored, model.copy(reasoningOverride = null,
-                reasoningCapabilitiesOverride = null)).reasoningCapabilities).selectableEfforts)
+        // 目录会给未知模型补上可推断的全部档位，不再是单个 DEFAULT
+        assertEquals(
+            listOf(ReasoningEffort.OFF, ReasoningEffort.DEFAULT, ReasoningEffort.LOW,
+                ReasoningEffort.MEDIUM, ReasoningEffort.HIGH),
+            requireNotNull(
+                RuntimeConfigRepository.buildRuntimeConfig(stored, model.copy(reasoningOverride = null,
+                    reasoningCapabilitiesOverride = null)).reasoningCapabilities).selectableEfforts,
+        )
     }
 
     @Test
@@ -120,7 +140,10 @@ class GeminiProviderConfigurationTest {
         ProviderRepository.addProvider(provider)
         SettingsDataStore.setOfficialModelCatalogRevision(4)
         ProviderRepository.ensureBuiltInsMerged()
-        assertEquals(listOf(carbon), requireNotNull(ProviderRepository.providerById(provider.id)).models)
+        assertEquals(
+            listOf(carbon).map { it.withoutCatalogMetadata() },
+            requireNotNull(ProviderRepository.providerById(provider.id)).models.map { it.withoutCatalogMetadata() },
+        )
         assertEquals(5, SettingsDataStore.officialModelCatalogRevision())
     }
 
@@ -135,7 +158,7 @@ class GeminiProviderConfigurationTest {
         SettingsDataStore.setSelection(source.id, source.models.single().id)
         ProviderRepository.ensureBuiltInsMerged()
         val providers = ProviderRepository.allProviders()
-        assertEquals(source, providers.first())
+        assertEquals(source.withoutCatalogMetadata(), providers.first().withoutCatalogMetadata())
         assertTrue(providers.last() is GeminiProviderSetting)
         assertEquals(BuiltinProviders.GEMINI_ID, providers.last().id)
         assertEquals(source.id, SettingsDataStore.settings().selectedProviderId)
