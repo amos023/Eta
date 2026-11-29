@@ -771,20 +771,8 @@ private fun ConversationHistoryRow(
                 ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (conversation.characterName != null) {
-                CharacterAvatar(
-                    name = conversation.characterName,
-                    avatarPath = conversation.characterAvatarPath,
-                    size = 30.dp,
-                    shape = CircleShape,
-                    modifier = if (selected) {
-                        Modifier.border(1.5.dp, accentColor.copy(alpha = 0.75f), CircleShape)
-                    } else {
-                        Modifier
-                    },
-                )
-                Spacer(Modifier.width(11.dp))
-            }
+            // 侧栏不再显示角色头像：30dp 头像会把标题推右 41dp，
+            // 而列表里只有角色会话有头像，视觉上像是被缩进。
 
             Column(modifier = Modifier.weight(1f)) {
                 val title = conversation.title.ifBlank { conversation.preview }
