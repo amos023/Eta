@@ -15,7 +15,14 @@ class AgentToolRequirementsTest {
     fun everyRegisteredToolHasExactlyOneRequirement() {
         val tools = catalog(root = true).also { CharacterMemoryTools.appendSchemas(it) }
         val executionOnly = setOf("input_text", "replace_text", "clear_text", "paste_text")
-        assertEquals(AgentToolRequirements.toolNames - executionOnly, tools.names())
+        // GitHub 连接器工具只在配置了连接之后才进入目录，默认目录里没有它们。
+        val connectorOnly = setOf(
+            "github_list_my_repositories",
+            "github_get_repository",
+            "github_list_issues",
+            "github_read_file",
+        )
+        assertEquals(AgentToolRequirements.toolNames - executionOnly - connectorOnly, tools.names())
         executionOnly.forEach { name -> assertFalse("$name 仅保留执行兼容，不再向模型暴露", name in tools.names()) }
         assertEquals(tools.length(), tools.names().size)
         assertFalse(tools.toString().contains("rootRequirement"))
