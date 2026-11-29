@@ -38,6 +38,8 @@ class ProviderRepositoryTest {
      */
     private fun Model.withoutCatalogMetadata(): Model = copy(
         contextWindow = null,
+        // 预设会把声明窗口同时写进 override，这里一并抹掉
+        contextWindowOverride = null,
         reasoning = null,
         reasoningCapabilities = null,
         reasoningOverride = null,

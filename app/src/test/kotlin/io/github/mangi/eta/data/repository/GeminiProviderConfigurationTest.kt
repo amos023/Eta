@@ -40,6 +40,8 @@ class GeminiProviderConfigurationTest {
     /** 目录会把声明的窗口与推理能力补写到模型上；比较时忽略这部分。 */
     private fun Model.withoutCatalogMetadata(): Model = copy(
         contextWindow = null,
+        // 预设会把声明窗口同时写进 override，这里一并抹掉
+        contextWindowOverride = null,
         reasoning = null,
         reasoningCapabilities = null,
         reasoningOverride = null,
