@@ -142,6 +142,8 @@ internal fun iconForTool(toolId: String): ImageVector = when (toolId) {
             else -> Icons.Rounded.Smartphone
         }
         toolId.startsWith("mcp_") -> Icons.Rounded.Extension
+        // GitHub 连接器工具（列仓库 / 读文件 / 看 issue）之前都落到默认图标。
+        toolId.startsWith("github_") -> Icons.AutoMirrored.Rounded.Article
         else -> Icons.Rounded.Build
     }
 }
