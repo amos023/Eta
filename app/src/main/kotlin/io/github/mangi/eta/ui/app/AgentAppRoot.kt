@@ -238,6 +238,8 @@ fun AgentAppRoot(
         }
     }
     val focusManager = LocalFocusManager.current
+    // 角色启动回调里要弹提示，提前取好文案（回调中不能用 stringResource）。
+    val characterNoGreetingText = stringResource(R.string.character_no_greeting)
 
     LaunchedEffect(Unit) {
         RuntimeConfigRepository.ensureDefaults(EtaApp.serviceInstance)
@@ -598,7 +600,7 @@ fun AgentAppRoot(
                         if (greeting.isBlank()) {
                             Toast.makeText(
                                 context,
-                                context.getString(R.string.character_no_greeting),
+                                characterNoGreetingText,
                                 Toast.LENGTH_LONG,
                             ).show()
                             return@CharacterDetailScreen
