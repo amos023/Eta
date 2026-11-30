@@ -7,6 +7,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -33,8 +34,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import com.itos.coui.layout.CouiPageDefaults
+import com.itos.coui.text.CouiTextKind
+import com.itos.coui.text.Text as CouiText
+import com.itos.coui.theme.CouiTheme
 import io.github.mangi.eta.data.db.ConversationTodoEntity
 import io.github.mangi.eta.data.db.EtaDatabase
+import io.github.mangi.eta.data.model.AppearanceUiStyle
+import io.github.mangi.eta.ui.app.LocalUiStyle
+import io.github.mangi.eta.ui.components.coui.CouiConfirmDialog
+import io.github.mangi.eta.ui.components.coui.CouiIcon
+import io.github.mangi.eta.ui.components.coui.CouiNoticeDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -75,12 +85,15 @@ internal fun AgentTodoSheet(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val dao = remember(context) { EtaDatabase.get(context).conversationDao() }
-    val todos by remember(dao) { dao.todosFlow() }.collectAsState(initial = emptyList())
+    // null 表示「还没读到库」：首帧不能当成空清单，否则面板会先闪一下
+    // 「还没有待办」再跳成列表。
+    val todos by remember(dao) { dao.todosFlow() }.collectAsState(initial = null)
     var showDone by remember { mutableStateOf(false) }
     var deleteTarget by remember { mutableStateOf<ConversationTodoEntity?>(null) }
 
-    val open = todos.filter { it.status != "done" }
-    val done = todos.filter { it.status == "done" }
+    val loaded = todos
+    val open = loaded.orEmpty().filter { it.status != "done" }
+    val done = loaded.orEmpty().filter { it.status == "done" }
 
     fun toggle(todo: ConversationTodoEntity, completed: Boolean) {
         scope.launch {
@@ -91,143 +104,325 @@ internal fun AgentTodoSheet(
         }
     }
 
-    OverlayBottomSheet(
-        show = true,
-        title = "会话待办",
-        onDismissRequest = onDismissRequest,
-        insideMargin = DpSize(0.dp, 0.dp),
-    ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            if (open.isEmpty() && done.isEmpty()) {
-                TodoEmptyState()
-            } else {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 20.dp, end = 12.dp, top = 2.dp, bottom = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = if (open.isEmpty()) "全部完成" else "${open.size} 项未完成",
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (done.isNotEmpty()) {
-                        Text(
-                            text = if (showDone) "收起已完成" else "已完成 ${done.size}",
-                            style = MiuixTheme.textStyles.footnote1,
-                            color = MiuixTheme.colorScheme.primary,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable { showDone = !showDone }
-                                .padding(horizontal = 8.dp, vertical = 6.dp),
-                        )
-                    }
-                }
-                LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp)) {
-                    items(open, key = { it.id }) { todo ->
-                        TodoRow(
-                            todo = todo,
-                            checked = false,
-                            onToggle = { toggle(todo, completed = true) },
-                            onLongPress = { deleteTarget = todo },
-                        )
-                    }
-                    if (showDone) {
-                        items(done, key = { it.id }) { todo ->
-                            TodoRow(
-                                todo = todo,
-                                checked = true,
-                                onToggle = { toggle(todo, completed = false) },
-                                onLongPress = { deleteTarget = todo },
-                            )
-                        }
-                    }
-                }
-            }
+    if (LocalUiStyle.current == AppearanceUiStyle.COUI) {
+        CouiNoticeDialog(
+            visible = true,
+            title = "会话待办",
+            message = null,
+            confirmText = "关闭",
+            onDismissRequest = onDismissRequest,
+        ) {
+            CouiTodoBody(
+                loaded = loaded,
+                open = open,
+                done = done,
+                showDone = showDone,
+                onToggleShowDone = { showDone = !showDone },
+                onToggle = ::toggle,
+                onLongPress = { deleteTarget = it },
+            )
+        }
+    } else {
+        OverlayBottomSheet(
+            show = true,
+            title = "会话待办",
+            onDismissRequest = onDismissRequest,
+            insideMargin = DpSize(0.dp, 0.dp),
+        ) {
+            MiuixTodoBody(
+                loaded = loaded,
+                open = open,
+                done = done,
+                showDone = showDone,
+                onToggleShowDone = { showDone = !showDone },
+                onToggle = ::toggle,
+                onLongPress = { deleteTarget = it },
+            )
         }
     }
 
     deleteTarget?.let { todo ->
-        Dialog(onDismissRequest = { deleteTarget = null }) {
-            Column(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(MiuixTheme.colorScheme.surface)
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text(text = "删除待办", style = MiuixTheme.textStyles.body1)
-                Text(
-                    text = "「${todo.title}」会从清单里彻底移除。",
-                    style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
+        val remove = {
+            val id = todo.id
+            deleteTarget = null
+            scope.launch { withContext(Dispatchers.IO) { dao.deleteTodo(id) } }
+            Unit
+        }
+        if (LocalUiStyle.current == AppearanceUiStyle.COUI) {
+            CouiConfirmDialog(
+                visible = true,
+                title = "删除待办",
+                message = "「${todo.title}」会从清单里彻底移除。",
+                confirmText = "删除",
+                destructive = true,
+                onConfirm = remove,
+                onDismissRequest = { deleteTarget = null },
+            )
+        } else {
+            Dialog(onDismissRequest = { deleteTarget = null }) {
+                Column(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(MiuixTheme.colorScheme.surface)
+                        .padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                    Text(text = "删除待办", style = MiuixTheme.textStyles.body1)
                     Text(
-                        text = "取消",
+                        text = "「${todo.title}」会从清单里彻底移除。",
                         style = MiuixTheme.textStyles.body2,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable { deleteTarget = null }
-                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
-                    Text(
-                        text = "删除",
-                        style = MiuixTheme.textStyles.body2,
-                        color = MiuixTheme.colorScheme.primary,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable {
-                                val id = todo.id
-                                deleteTarget = null
-                                scope.launch {
-                                    withContext(Dispatchers.IO) { dao.deleteTodo(id) }
-                                }
-                            }
-                            .padding(horizontal = 14.dp, vertical = 8.dp),
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        Text(
+                            text = "取消",
+                            style = MiuixTheme.textStyles.body2,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { deleteTarget = null }
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
+                        )
+                        Text(
+                            text = "删除",
+                            style = MiuixTheme.textStyles.body2,
+                            color = MiuixTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { remove() }
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
+                        )
+                    }
                 }
             }
         }
     }
 }
 
-/** 空状态：图标 + 主副文案居中，避免半屏空白里只有一行灰字。 */
+/* ── COUI 版内容 ─────────────────────────────────────────────────────── */
+
 @Composable
-private fun TodoEmptyState() {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 40.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+private fun CouiTodoBody(
+    loaded: List<ConversationTodoEntity>?,
+    open: List<ConversationTodoEntity>,
+    done: List<ConversationTodoEntity>,
+    showDone: Boolean,
+    onToggleShowDone: () -> Unit,
+    onToggle: (ConversationTodoEntity, Boolean) -> Unit,
+    onLongPress: (ConversationTodoEntity) -> Unit,
+) {
+    val dark = CouiTheme.isDark
+    val colors = CouiPageDefaults.themeColors(dark)
+    if (loaded == null) {
+        Spacer(modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp))
+        return
+    }
+    if (open.isEmpty() && done.isEmpty()) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            CouiIcon(
+                imageVector = Icons.Rounded.RadioButtonUnchecked,
+                contentDescription = null,
+                modifier = Modifier.size(40.dp),
+                tint = colors.summary,
+            )
+            CouiText(text = "还没有待办", kind = CouiTextKind.ItemTitle, color = colors.title)
+            CouiText(
+                text = "跟我说「加入待办」「别忘了」，或点聊天页菜单里的会话待办",
+                kind = CouiTextKind.ItemSummary,
+                color = colors.summary,
+            )
+        }
+        return
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            imageVector = Icons.Rounded.RadioButtonUnchecked,
-            contentDescription = null,
-            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            modifier = Modifier.size(40.dp),
+        CouiText(
+            text = if (open.isEmpty()) "全部完成" else "${open.size} 项未完成",
+            kind = CouiTextKind.ItemSummary,
+            color = colors.summary,
+            modifier = Modifier.weight(1f),
         )
-        Text(
-            text = "还没有待办",
-            style = MiuixTheme.textStyles.body1,
-        )
-        Text(
-            text = "跟我说「加入待办」「别忘了」，或点聊天页菜单里的会话待办",
-            style = MiuixTheme.textStyles.footnote1,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-        )
+        if (done.isNotEmpty()) {
+            CouiText(
+                text = if (showDone) "收起已完成" else "已完成 ${done.size}",
+                kind = CouiTextKind.ItemSummary,
+                color = colors.title,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClick = onToggleShowDone)
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+            )
+        }
+    }
+    LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 460.dp)) {
+        items(open, key = { it.id }) { todo ->
+            CouiTodoRow(
+                todo = todo,
+                checked = false,
+                onToggle = { onToggle(todo, true) },
+                onLongPress = { onLongPress(todo) },
+            )
+        }
+        if (showDone) {
+            items(done, key = { it.id }) { todo ->
+                CouiTodoRow(
+                    todo = todo,
+                    checked = true,
+                    onToggle = { onToggle(todo, false) },
+                    onLongPress = { onLongPress(todo) },
+                )
+            }
+        }
     }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun TodoRow(
+private fun CouiTodoRow(
+    todo: ConversationTodoEntity,
+    checked: Boolean,
+    onToggle: () -> Unit,
+    onLongPress: () -> Unit,
+) {
+    val colors = CouiPageDefaults.themeColors(CouiTheme.isDark)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .combinedClickable(onClick = {}, onLongClick = onLongPress)
+            .padding(vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CouiIcon(
+            imageVector = if (checked) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+            contentDescription = if (checked) "标记未完成" else "标记完成",
+            tint = if (checked) colors.title else colors.summary,
+            modifier = Modifier
+                .size(22.dp)
+                .clip(CircleShape)
+                .clickable(onClick = onToggle),
+        )
+        Column(
+            modifier = Modifier.weight(1f).padding(start = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            CouiText(
+                text = todo.title,
+                kind = CouiTextKind.ItemTitle,
+                color = if (checked) colors.summary else colors.title,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            val meta = listOfNotNull(
+                todo.conversationName.ifBlank { null },
+                todo.detail.ifBlank { null },
+            ).joinToString(" · ")
+            if (meta.isNotBlank()) {
+                CouiText(
+                    text = meta,
+                    kind = CouiTextKind.ItemSummary,
+                    color = colors.summary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+/* ── MIUIX 版内容 ────────────────────────────────────────────────────── */
+
+@Composable
+private fun MiuixTodoBody(
+    loaded: List<ConversationTodoEntity>?,
+    open: List<ConversationTodoEntity>,
+    done: List<ConversationTodoEntity>,
+    showDone: Boolean,
+    onToggleShowDone: () -> Unit,
+    onToggle: (ConversationTodoEntity, Boolean) -> Unit,
+    onLongPress: (ConversationTodoEntity) -> Unit,
+) {
+    if (loaded == null) {
+        Spacer(modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp))
+        return
+    }
+    if (open.isEmpty() && done.isEmpty()) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 40.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.RadioButtonUnchecked,
+                contentDescription = null,
+                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.size(40.dp),
+            )
+            Text(text = "还没有待办", style = MiuixTheme.textStyles.body1)
+            Text(
+                text = "跟我说「加入待办」「别忘了」，或点聊天页菜单里的会话待办",
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+        }
+        return
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 20.dp, end = 12.dp, top = 2.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = if (open.isEmpty()) "全部完成" else "${open.size} 项未完成",
+            style = MiuixTheme.textStyles.footnote1,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            modifier = Modifier.weight(1f),
+        )
+        if (done.isNotEmpty()) {
+            Text(
+                text = if (showDone) "收起已完成" else "已完成 ${done.size}",
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.primary,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClick = onToggleShowDone)
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+            )
+        }
+    }
+    LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp)) {
+        items(open, key = { it.id }) { todo ->
+            MiuixTodoRow(
+                todo = todo,
+                checked = false,
+                onToggle = { onToggle(todo, true) },
+                onLongPress = { onLongPress(todo) },
+            )
+        }
+        if (showDone) {
+            items(done, key = { it.id }) { todo ->
+                MiuixTodoRow(
+                    todo = todo,
+                    checked = true,
+                    onToggle = { onToggle(todo, false) },
+                    onLongPress = { onLongPress(todo) },
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun MiuixTodoRow(
     todo: ConversationTodoEntity,
     checked: Boolean,
     onToggle: () -> Unit,
@@ -250,9 +445,7 @@ private fun TodoRow(
                 .clickable(onClick = onToggle),
         )
         Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(start = 12.dp),
+            modifier = Modifier.weight(1f).padding(start = 12.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
             Text(
