@@ -22,6 +22,7 @@ import io.github.mangi.eta.ui.model.ToolActivityMessageUi
 import io.github.mangi.eta.ui.model.ToolActivityStatusUi
 import io.github.mangi.eta.ui.model.UserMessageUi
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -563,7 +564,7 @@ class AgentConversationStoreTest {
     }
 
     @Test
-    fun creatingConversationKeepsEmptyStateOutOfHistoryAndDatabase() {
+    fun creatingConversationAllocatesPersistentIdButWritesNoMessages() {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         try {
             val state = AgentAppState(context, scope)
@@ -571,13 +572,12 @@ class AgentConversationStoreTest {
             state.createConversation()
             state.createConversation()
 
-            assertEquals(null, state.conversationPaneState.selectedConversationId)
-            assertTrue(state.conversationPaneState.conversations.isEmpty())
-            assertTrue(
-                runBlocking {
-                    EtaDatabase.get(context).conversationDao().conversations().isEmpty()
-                }
-            )
+            // 新建会话会立即分配持久 id 并登记到侧栏（从第一条消息起就有独立工作区），
+            // 但不应产生任何消息记录。
+            val id = state.conversationPaneState.selectedConversationId
+            assertNotNull(id)
+            assertTrue(state.conversationPaneState.conversations.any { it.id == id })
+            assertTrue(runBlocking { AgentConversationStore.loadAllMessages(context, id!!).isEmpty() })
         } finally {
             scope.cancel()
         }
