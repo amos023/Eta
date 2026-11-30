@@ -96,12 +96,6 @@ internal fun AgentTodoSheet(
         else dao.todosForConversationFlow(id)
     }
     val todos by todosFlow.collectAsState(initial = null)
-    val projectFlow = remember(dao, conversationId) {
-        val id = conversationId
-        if (id.isNullOrBlank()) flowOf<List<ConversationTodoEntity>>(emptyList())
-        else dao.projectTodosFlow(id)
-    }
-    val projectTodos by projectFlow.collectAsState(initial = emptyList())
     var showDone by remember { mutableStateOf(false) }
     var deleteTarget by remember { mutableStateOf<ConversationTodoEntity?>(null) }
 
@@ -135,7 +129,6 @@ internal fun AgentTodoSheet(
                 onToggle = ::toggle,
                 onLongPress = { deleteTarget = it },
                 onOpen = { todo -> todo.sourceMessageId.takeIf { it.isNotBlank() }?.let(onOpenMessage) },
-                projectTodos = projectTodos,
             )
         }
     } else {
@@ -154,7 +147,6 @@ internal fun AgentTodoSheet(
                 onToggle = ::toggle,
                 onLongPress = { deleteTarget = it },
                 onOpen = { todo -> todo.sourceMessageId.takeIf { it.isNotBlank() }?.let(onOpenMessage) },
-                projectTodos = projectTodos,
             )
         }
     }
@@ -231,7 +223,6 @@ private fun CouiTodoBody(
     onToggle: (ConversationTodoEntity, Boolean) -> Unit,
     onLongPress: (ConversationTodoEntity) -> Unit,
     onOpen: (ConversationTodoEntity) -> Unit,
-    projectTodos: List<ConversationTodoEntity>,
 ) {
     val dark = CouiTheme.isDark
     val colors = CouiPageDefaults.themeColors(dark)
@@ -283,34 +274,6 @@ private fun CouiTodoBody(
         }
     }
     LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 460.dp)) {
-        if (projectTodos.isNotEmpty()) {
-            item(key = "project_header") {
-                CouiText(
-                    text = "本项目",
-                    kind = CouiTextKind.ItemSummary,
-                    color = colors.summary,
-                    modifier = Modifier.padding(top = 8.dp, bottom = 2.dp),
-                )
-            }
-            items(projectTodos, key = { "project-${it.id}" }) { todo ->
-                CouiTodoRow(
-                    todo = todo,
-                    checked = false,
-                    onToggle = { onToggle(todo, true) },
-                    onLongPress = { onLongPress(todo) },
-                    onClick = { onOpen(todo) },
-                    subtitle = todo.conversationName,
-                )
-            }
-            item(key = "project_gap") {
-                CouiText(
-                    text = "本会话",
-                    kind = CouiTextKind.ItemSummary,
-                    color = colors.summary,
-                    modifier = Modifier.padding(top = 12.dp, bottom = 2.dp),
-                )
-            }
-        }
         items(open, key = { it.id }) { todo ->
             CouiTodoRow(
                 todo = todo,
@@ -348,7 +311,6 @@ private fun CouiTodoRow(
     onToggle: () -> Unit,
     onLongPress: () -> Unit,
     onClick: () -> Unit,
-    subtitle: String? = null,
 ) {
     val colors = CouiPageDefaults.themeColors(CouiTheme.isDark)
     Row(
@@ -367,15 +329,6 @@ private fun CouiTodoRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (!subtitle.isNullOrBlank()) {
-                CouiText(
-                    text = subtitle,
-                    kind = CouiTextKind.ItemSummary,
-                    color = colors.summary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
         }
         CouiIcon(
             imageVector = if (checked) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
@@ -402,7 +355,6 @@ private fun MiuixTodoBody(
     onToggle: (ConversationTodoEntity, Boolean) -> Unit,
     onLongPress: (ConversationTodoEntity) -> Unit,
     onOpen: (ConversationTodoEntity) -> Unit,
-    projectTodos: List<ConversationTodoEntity>,
 ) {
     if (loaded == null) {
         Spacer(modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp))
@@ -454,34 +406,6 @@ private fun MiuixTodoBody(
         }
     }
     LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp)) {
-        if (projectTodos.isNotEmpty()) {
-            item(key = "project_header") {
-                Text(
-                    text = "本项目",
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(top = 8.dp, bottom = 2.dp),
-                )
-            }
-            items(projectTodos, key = { "project-${it.id}" }) { todo ->
-                MiuixTodoRow(
-                    todo = todo,
-                    checked = false,
-                    onToggle = { onToggle(todo, true) },
-                    onLongPress = { onLongPress(todo) },
-                    onClick = { onOpen(todo) },
-                    subtitle = todo.conversationName,
-                )
-            }
-            item(key = "project_gap") {
-                Text(
-                    text = "本会话",
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(top = 12.dp, bottom = 2.dp),
-                )
-            }
-        }
         items(open, key = { it.id }) { todo ->
             MiuixTodoRow(
                 todo = todo,
@@ -519,7 +443,6 @@ private fun MiuixTodoRow(
     onToggle: () -> Unit,
     onLongPress: () -> Unit,
     onClick: () -> Unit,
-    subtitle: String? = null,
 ) {
     Row(
         modifier = Modifier
@@ -536,15 +459,6 @@ private fun MiuixTodoRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (!subtitle.isNullOrBlank()) {
-                Text(
-                    text = subtitle,
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
         }
         Icon(
             imageVector = if (checked) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,

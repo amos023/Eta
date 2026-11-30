@@ -67,16 +67,6 @@ internal interface ConversationDao : ChunkedTextDao {
 
     @Query("SELECT * FROM conversation_todos WHERE conversation_id = :conversationId ORDER BY (status = 'done'), created_at DESC")
     fun todosForConversationFlow(conversationId: String): Flow<List<ConversationTodoEntity>>
-    /** 同项目（分组）内其它会话的未完成待办，用于清单顶部的「本项目」分区。 */
-    @Query(
-        "SELECT t.* FROM conversation_todos t " +
-            "INNER JOIN conversations c ON c.id = t.conversation_id " +
-            "WHERE c.group_id = (SELECT group_id FROM conversations WHERE id = :conversationId) " +
-            "AND c.group_id IS NOT NULL AND c.group_id != '' " +
-            "AND t.conversation_id != :conversationId AND t.status != 'done' " +
-            "ORDER BY t.created_at DESC",
-    )
-    fun projectTodosFlow(conversationId: String): Flow<List<ConversationTodoEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertTodo(todo: ConversationTodoEntity)
