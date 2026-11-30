@@ -12,7 +12,6 @@ import androidx.room.migration.Migration
         AgentTextChunkEntity::class,
         ConversationEntity::class,
         ConversationGroupEntity::class,
-        ConversationGroupFileEntity::class,
         ConversationContextCheckpointEntity::class,
         ConversationMessageEntity::class,
         ConversationStateEntity::class,
@@ -28,7 +27,7 @@ import androidx.room.migration.Migration
         CharacterEntity::class,
         UserPersonaEntity::class,
     ],
-    version = 32,
+    version = 33,
     exportSchema = false,
 )
 internal abstract class EtaDatabase : RoomDatabase() {
@@ -77,6 +76,7 @@ internal abstract class EtaDatabase : RoomDatabase() {
                         MIGRATION_29_30,
                         MIGRATION_30_31,
                         MIGRATION_31_32,
+                        MIGRATION_32_33,
                     )
                     .addCallback(object : Callback() {
                         override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) { createTextChunkCleanup(db) }
@@ -190,6 +190,11 @@ internal abstract class EtaDatabase : RoomDatabase() {
             // SQLite 3.35+ 才支持 DROP COLUMN；不支持时保留列也不影响读写，因此两种情况都不中断迁移。
             runCatching { database.execSQL("ALTER TABLE conversation_groups DROP COLUMN description") }
             runCatching { database.execSQL("ALTER TABLE conversation_groups DROP COLUMN instructions") }
+        }
+
+        /** 项目资料表随「项目详情页」方向一起移除，把升级设备上的空表清掉。 */
+        internal val MIGRATION_32_33 = Migration(32, 33) { database ->
+            database.execSQL("DROP TABLE IF EXISTS `conversation_group_files`")
         }
 
         internal val MIGRATION_30_31 = Migration(30, 31) { database ->
