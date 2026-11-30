@@ -27,6 +27,11 @@ class PrefsDefaultsTest {
                 Prefs.Keys.AGENT_AUTO_COMPACTION_ENABLED to true,
                 Prefs.Keys.AGENT_SUBAGENT_ENABLED to true,
                 Prefs.Keys.AGENT_VIRTUAL_DISPLAY_ENABLED to true,
+                // 任务结束通知的四个开关（通知功能加入时新增）
+                Prefs.Keys.AGENT_NOTIFY_ON_COMPLETE to true,
+                Prefs.Keys.AGENT_NOTIFY_ON_FAILURE to true,
+                Prefs.Keys.AGENT_NOTIFY_ONLY_BACKGROUND to true,
+                Prefs.Keys.AGENT_NOTIFY_SILENT to false,
             ),
             Prefs.Keys.BOOLEAN_DEFAULTS,
         )
@@ -48,6 +53,10 @@ class PrefsDefaultsTest {
                 Prefs.Keys.AGENT_AUTO_COMPACTION_ENABLED,
                 Prefs.Keys.AGENT_SUBAGENT_ENABLED,
                 Prefs.Keys.AGENT_VIRTUAL_DISPLAY_ENABLED,
+                Prefs.Keys.AGENT_NOTIFY_ON_COMPLETE,
+                Prefs.Keys.AGENT_NOTIFY_ON_FAILURE,
+                Prefs.Keys.AGENT_NOTIFY_ONLY_BACKGROUND,
+                Prefs.Keys.AGENT_NOTIFY_SILENT,
             ),
             Prefs.Keys.LOCAL_AGENT_KEYS,
         )
