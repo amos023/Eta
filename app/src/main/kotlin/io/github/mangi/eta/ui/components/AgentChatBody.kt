@@ -86,6 +86,7 @@ import com.itos.coui.text.Text as CouiText
 import com.itos.coui.theme.CouiTheme
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.browser.BrowserSessionSnapshot
+import io.github.mangi.eta.data.db.EtaDatabase
 import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.data.model.ReasoningEffort
 import io.github.mangi.eta.data.repository.ConversationBranchBoundary
@@ -574,6 +575,22 @@ internal fun AgentConversationMessages(
     }
     var showMessageNavigator by remember { mutableStateOf(false) }
     var showConversationFiles by remember { mutableStateOf(false) }
+    var showTodos by remember { mutableStateOf(false) }
+    var todoMentions by remember { mutableStateOf<List<TodoMentionItem>>(emptyList()) }
+    // 会话切换、待办面板关闭（可能刚完成或新增）都重新拉一次 @ 候选项。
+    LaunchedEffect(conversationId, showTodos) {
+        val id = conversationId
+        todoMentions = if (id.isNullOrBlank()) {
+            emptyList()
+        } else {
+            withContext(Dispatchers.IO) {
+                EtaDatabase.get(context).conversationDao()
+                    .todosForConversation(id)
+                    .filter { it.status != "done" }
+                    .map { TodoMentionItem(id = it.id, title = it.title) }
+            }
+        }
+    }
     var pendingRevealMessageId by remember { mutableStateOf<String?>(null) }
     val navScope = rememberCoroutineScope()
 
@@ -616,6 +633,9 @@ internal fun AgentConversationMessages(
     }
     LaunchedEffect(Unit) {
         AgentMessageNavigation.fileOpenRequests.collect { showConversationFiles = true }
+    }
+    LaunchedEffect(Unit) {
+        AgentTodoNavigation.openRequests.collect { showTodos = true }
     }
     // 会话内所有用户消息携带的文件引用汇总，供「会话文件」展示。
     val conversationFiles = remember(visibleMessages) { collectConversationFiles(visibleMessages) }
@@ -1014,6 +1034,10 @@ internal fun AgentConversationMessages(
             pendingRevealMessageId = null
         }
     }
+    AgentTodoSheet(
+        visible = showTodos,
+        onDismissRequest = { showTodos = false },
+    )
     ConversationFilesSheet(
         files = conversationFiles,
         visible = showConversationFiles,
@@ -1280,6 +1304,7 @@ private fun AgentChatBottomBar(
         ) {
             AgentChatInputBar(
                 input = input,
+                todoMentions = todoMentions,
                 isCompacting = isCompacting,
                 contextUsage = contextUsage,
                 showContextUsage = showContextUsage,

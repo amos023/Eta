@@ -46,6 +46,28 @@ internal data class ConversationGroupEntity(
     @ColumnInfo(name = "created_at") val createdAt: Long,
 )
 
+/**
+ * 全局会话待办。一条记录就是「某个会话里要做的一件事」：
+ * title 是标题（@ 只插入它），detail 是可选补充说明，只在面板里展开查看。
+ */
+@Entity(
+    tableName = "conversation_todos",
+    indices = [Index(value = ["status", "created_at"]), Index(value = ["conversation_id"])],
+)
+internal data class ConversationTodoEntity(
+    @PrimaryKey val id: String,
+    val title: String,
+    @ColumnInfo(defaultValue = "''") val detail: String = "",
+    /** open / done。 */
+    val status: String = "open",
+    @ColumnInfo(name = "conversation_id", defaultValue = "''") val conversationId: String = "",
+    /** 会话名快照：会话被删后清单里仍有可读的主标题。 */
+    @ColumnInfo(name = "conversation_name", defaultValue = "''") val conversationName: String = "",
+    @ColumnInfo(name = "source_message_id", defaultValue = "''") val sourceMessageId: String = "",
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+    @ColumnInfo(name = "completed_at", defaultValue = "0") val completedAt: Long = 0,
+)
+
 internal data class ConversationMetadata(
     val id: String,
     val title: String,
