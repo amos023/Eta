@@ -24,9 +24,10 @@ internal class TodoToolExecutor(
         val title = args.optString("title").trim()
         require(title.isNotEmpty()) { "待办标题不能为空" }
         val dao = EtaDatabase.get(context).conversationDao()
-        val conversationName = conversationId.takeIf(String::isNotBlank)
-            ?.let { id -> dao.conversationTitle(id) }
-            ?.orEmpty()
+        val conversationName = (
+            conversationId.takeIf(String::isNotBlank)
+                ?.let { id -> dao.conversationTitle(id) }
+            ).orEmpty()
         val entity = ConversationTodoEntity(
             id = "todo-" + UUID.randomUUID(),
             title = title.take(200),
