@@ -309,10 +309,9 @@ private fun CouiTodoRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 6.dp)
             .clip(RoundedCornerShape(12.dp))
             .combinedClickable(onClick = {}, onLongClick = onLongPress)
-            .padding(horizontal = 6.dp, vertical = 11.dp),
+            .padding(vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CouiIcon(
@@ -332,9 +331,18 @@ private fun CouiTodoRow(
                 text = todo.title,
                 kind = CouiTextKind.ItemTitle,
                 color = if (checked) colors.summary else colors.title,
-                maxLines = 2,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (todo.detail.isNotBlank()) {
+                CouiText(
+                    text = todo.detail,
+                    kind = CouiTextKind.ItemSummary,
+                    color = colors.summary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
@@ -439,10 +447,9 @@ private fun MiuixTodoRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp)
             .clip(RoundedCornerShape(12.dp))
             .combinedClickable(onClick = {}, onLongClick = onLongPress)
-            .padding(horizontal = 6.dp, vertical = 11.dp),
+            .padding(vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
@@ -461,9 +468,18 @@ private fun MiuixTodoRow(
             Text(
                 text = todo.title,
                 style = MiuixTheme.textStyles.body2,
-                maxLines = 2,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (todo.detail.isNotBlank()) {
+                Text(
+                    text = todo.detail,
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }

@@ -26,6 +26,9 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
@@ -54,7 +57,6 @@ import androidx.compose.ui.unit.sp
 import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.layout.Divider
 import com.itos.coui.layout.Group
-import com.itos.coui.scroll.rememberCouiOverscrollEffect
 import io.github.mangi.eta.R
 import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.ui.app.LocalUiStyle
@@ -69,7 +71,7 @@ import io.github.mangi.eta.ui.components.coui.CouiScaffold
 import io.github.mangi.eta.ui.components.coui.CouiSwitchPreference
 import io.github.mangi.eta.ui.components.coui.CouiTopAppBarIconButton
 import io.github.mangi.eta.ui.layout.horizontalCutoutPadding
-import io.github.mangi.eta.ui.markdown.LazyStaticMarkdown
+import io.github.mangi.eta.ui.markdown.StaticMarkdown
 import io.github.mangi.eta.ui.markdown.MarkdownTone
 import io.github.mangi.eta.ui.model.AgentMemoryAction
 import io.github.mangi.eta.ui.model.AgentMemoryUiState
@@ -455,18 +457,78 @@ private fun MemoryPreview(content: String, onStartEditing: () -> Unit) {
         }
         return
     }
-    val overscroll = if (LocalUiStyle.current == AppearanceUiStyle.COUI) {
-        rememberCouiOverscrollEffect()
-    } else {
-        null
-    }
-    LazyStaticMarkdown(
-        content = content,
-        tone = MarkdownTone.Answer,
+    // 整文件铺开会很难找：按 ## 章节折成清单，点标题展开正文。
+    val sections = remember(content) { splitMemorySections(content) }
+    var expanded by remember(content) { mutableStateOf(setOf<Int>()) }
+    val colors = MiuixTheme.colorScheme
+    LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-        overscrollEffect = overscroll,
-    )
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        itemsIndexed(sections) { index, section ->
+            val open = index in expanded
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        expanded = if (open) expanded - index else expanded + index
+                    }
+                    .padding(vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = section.title,
+                    style = MiuixTheme.textStyles.body2,
+                    color = colors.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = "${section.chars} 字",
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = colors.onSurfaceVariantSummary,
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = if (open) "▾" else "▸",
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = colors.onSurfaceVariantSummary,
+                )
+            }
+            AnimatedVisibility(visible = open) {
+                Box(modifier = Modifier.padding(bottom = 10.dp)) {
+                    StaticMarkdown(content = section.body, tone = MarkdownTone.Answer)
+                }
+            }
+        }
+    }
+}
+
+/** 记忆文件里的一个 ## 章节。 */
+private data class MemorySection(val title: String, val body: String, val chars: Int)
+
+/** 只按二级标题切分；一级标题与前言不单独成块。 */
+private fun splitMemorySections(content: String): List<MemorySection> {
+    val sections = mutableListOf<MemorySection>()
+    var title: String? = null
+    val buffer = StringBuilder()
+    fun flush() {
+        val current = title ?: return
+        val body = buffer.toString().trim()
+        sections += MemorySection(current, body, body.length)
+        buffer.clear()
+    }
+    content.lineSequence().forEach { line ->
+        if (line.startsWith("## ")) {
+            flush()
+            title = line.removePrefix("## ").trim()
+        } else if (title != null) {
+            buffer.appendLine(line)
+        }
+    }
+    flush()
+    return sections
 }
 
 @Composable
