@@ -3,9 +3,9 @@
 package io.github.mangi.eta.ui.pages.providers
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -39,8 +39,6 @@ import androidx.compose.ui.unit.dp
 import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.layout.Divider
 import com.itos.coui.layout.Group
-import com.itos.coui.text.CouiTextKind
-import com.itos.coui.text.Text as CouiText
 import io.github.mangi.eta.EtaApp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.data.model.AnthropicProviderSetting
@@ -62,6 +60,7 @@ import io.github.mangi.eta.ui.components.MiuixScaffoldPage
 import io.github.mangi.eta.ui.components.StatusError
 import io.github.mangi.eta.ui.components.StatusSuccess
 import io.github.mangi.eta.ui.components.coui.CouiButton
+import io.github.mangi.eta.ui.components.coui.CouiTopAppBarIconButton
 import io.github.mangi.eta.ui.components.coui.CouiButtonRole
 import io.github.mangi.eta.ui.components.coui.CouiChipTabs
 import io.github.mangi.eta.ui.components.coui.CouiConfirmDialog
@@ -208,24 +207,19 @@ internal fun ModelProviderDetailScreen(
                 compactTitle = true,
                 actions = {
                     topBarActions?.let { bar ->
-                        CouiText(
-                            text = bar.saveText,
-                            kind = CouiTextKind.ItemTitle,
-                            color = CouiPageDefaults.themeColors().title,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable(enabled = bar.saveEnabled, onClick = bar.onSave)
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                        // COUI 的顶栏操作是圆形图标按钮，和返回箭头同一套样式。
+                        CouiTopAppBarIconButton(
+                            icon = Icons.Rounded.Check,
+                            contentDescription = bar.saveText,
+                            enabled = bar.saveEnabled,
+                            onClick = bar.onSave,
                         )
                         if (bar.showRemove) {
-                            CouiText(
-                                text = bar.removeText,
-                                kind = CouiTextKind.ItemTitle,
-                                color = CouiPageDefaults.themeColors().summary,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .clickable(enabled = bar.removeEnabled, onClick = bar.onRemove)
-                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                            CouiTopAppBarIconButton(
+                                icon = Icons.Rounded.DeleteOutline,
+                                contentDescription = bar.removeText,
+                                enabled = bar.removeEnabled,
+                                onClick = bar.onRemove,
                             )
                         }
                     }
