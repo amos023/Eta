@@ -100,6 +100,15 @@ internal class AgentMemoryStore(
         }
     }
 
+    /** 删除一个 ## 章节并立即落盘；预览里长按标题就走到这里。 */
+    fun deleteMemorySection(title: String) {
+        val current = memoryState.draft
+        val next = removeMemorySection(current, title)
+        if (next == current) return
+        updateMemoryDraft(next)
+        saveMemory()
+    }
+
     fun saveMemory() {
         if (!memoryState.canSave) return
         val target = memoryState.draft
@@ -172,4 +181,25 @@ internal class AgentMemoryStore(
     fun dismissMemoryNotice() {
         memoryState = memoryState.copy(notice = null)
     }
+}
+
+/** 从记忆正文里整段移除一个 ## 章节，保留其余内容与原顺序。 */
+private fun removeMemorySection(content: String, title: String): String {
+    val output = mutableListOf<String>()
+    var skipping = false
+    var removed = false
+    content.lines().forEach { line ->
+        if (line.startsWith("## ")) {
+            val current = line.removePrefix("## ").trim()
+            if (!removed && current == title) {
+                skipping = true
+                removed = true
+                return@forEach
+            }
+            skipping = false
+        }
+        if (!skipping) output += line
+    }
+    if (!removed) return content
+    return output.joinToString("\n").replace(Regex("\n{3,}"), "\n\n").trimEnd() + "\n"
 }

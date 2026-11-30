@@ -8,7 +8,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -98,6 +100,8 @@ internal fun AgentMemoryScreen(
     onAction: (AgentMemoryAction) -> Unit,
 ) {
     var showClearDialog by remember { mutableStateOf(false) }
+    // 预览里长按章节标题时记下标题，确认后整段删掉。
+    var deleteSectionTarget by remember { mutableStateOf<String?>(null) }
     var mode by rememberSaveable {
         mutableStateOf(
             if (!state.isLoading && state.savedContent.isBlank()) MemoryViewMode.Edit else MemoryViewMode.Preview,
@@ -260,6 +264,43 @@ internal fun AgentMemoryScreen(
         }
     }
 
+    deleteSectionTarget?.let { target ->
+        val confirmDelete: () -> Unit = {
+            deleteSectionTarget = null
+            onAction(AgentMemoryAction.DeleteSection(target))
+        }
+        when (LocalUiStyle.current) {
+            AppearanceUiStyle.COUI -> {
+                CouiConfirmDialog(
+                    visible = true,
+                    title = "删除这一段记忆",
+                    message = "「$target」会从 MEMORY.md 里整段移除，其余内容保持不变。",
+                    confirmText = "删除",
+                    confirmEnabled = !state.isSaving,
+                    destructive = true,
+                    onConfirm = confirmDelete,
+                    onDismissRequest = { deleteSectionTarget = null },
+                )
+            }
+            AppearanceUiStyle.MIUIX -> {
+                WindowDialog(
+                    show = true,
+                    title = "删除这一段记忆",
+                    summary = "「$target」会从 MEMORY.md 里整段移除，其余内容保持不变。",
+                    onDismissRequest = { deleteSectionTarget = null },
+                ) {
+                    MiuixDialogActions(
+                        confirmText = "删除",
+                        destructive = true,
+                        confirmEnabled = !state.isSaving,
+                        onCancel = { deleteSectionTarget = null },
+                        onConfirm = confirmDelete,
+                    )
+                }
+            }
+        }
+    }
+
     state.notice?.let { notice ->
         when (LocalUiStyle.current) {
             AppearanceUiStyle.COUI -> {
@@ -399,6 +440,7 @@ private fun MemoryDocumentCard(
                         MemoryViewMode.Preview -> MemoryPreview(
                             content = state.draft,
                             onStartEditing = { onModeChange(MemoryViewMode.Edit) },
+                            onLongPressSection = { deleteSectionTarget = it },
                         )
                         MemoryViewMode.Edit -> MemoryEditor(
                             value = state.draft,
@@ -431,8 +473,13 @@ private fun MemoryDocumentCard(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun MemoryPreview(content: String, onStartEditing: () -> Unit) {
+private fun MemoryPreview(
+    content: String,
+    onStartEditing: () -> Unit,
+    onLongPressSection: (String) -> Unit,
+) {
     if (content.isBlank()) {
         Column(
             modifier = Modifier
@@ -470,9 +517,10 @@ private fun MemoryPreview(content: String, onStartEditing: () -> Unit) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable {
-                        expanded = if (open) expanded - index else expanded + index
-                    }
+                    .combinedClickable(
+                        onClick = { expanded = if (open) expanded - index else expanded + index },
+                        onLongClick = { onLongPressSection(section.title) },
+                    )
                     .padding(vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

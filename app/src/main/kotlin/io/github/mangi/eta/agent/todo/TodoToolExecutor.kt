@@ -12,6 +12,8 @@ import org.json.JSONObject
 internal class TodoToolExecutor(
     private val context: Context,
     private val conversationId: String,
+    /** 本轮用户消息 id：待办记下它，清单里点一下就能跳回这句话。 */
+    private val sourceMessageId: String = "",
 ) {
     fun execute(name: String, arguments: JSONObject): String? = when (name) {
         "todo_add" -> add(arguments)
@@ -35,7 +37,7 @@ internal class TodoToolExecutor(
             status = "open",
             conversationId = conversationId,
             conversationName = conversationName,
-            sourceMessageId = args.optString("source_message_id"),
+            sourceMessageId = args.optString("source_message_id").ifBlank { sourceMessageId },
             createdAt = System.currentTimeMillis(),
         )
         dao.upsertTodo(entity)

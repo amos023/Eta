@@ -79,6 +79,8 @@ internal class AgentLocalTools(
     private val conversationWorkspacePath: String? = null,
     /** 当前会话 id：待办、记忆等按会话归属的工具需要它。 */
     private val conversationId: String = "",
+    /** 本轮用户消息 id：待办要记下来源，面板据此跳回原话。 */
+    private val sourceMessageId: String = "",
     private val browserRunId: String = "",
     private val browserToolsEnabled: () -> Boolean = {
         Prefs.isEnabled(Prefs.Keys.AGENT_BROWSER_TOOLS)
@@ -170,7 +172,7 @@ internal class AgentLocalTools(
     )
 
     /** 待办工具复用当前会话身份；按需创建，未用到时不碰数据库。 */
-    private val todoTools by lazy { TodoToolExecutor(context, conversationId) }
+    private val todoTools by lazy { TodoToolExecutor(context, conversationId, sourceMessageId) }
 
     private val publishedObservation = AtomicReference(PublishedObservation())
     private val runAvailableSkillIds = runAvailableSkillIds

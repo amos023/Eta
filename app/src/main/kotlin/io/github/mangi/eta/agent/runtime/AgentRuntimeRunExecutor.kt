@@ -195,6 +195,7 @@ internal class AgentRuntimeRunExecutor(
                 logger = AndroidAgentLogger,
                 conversationWorkspacePath = conversationWorkspacePath,
                 conversationId = conversationId.orEmpty(),
+                sourceMessageId = "user-${request.runId}",
                 browserRunId = request.runId,
                 browserSession = BrowserSessionRegistry.get(browserKey),
                 guiControl = guiRun,

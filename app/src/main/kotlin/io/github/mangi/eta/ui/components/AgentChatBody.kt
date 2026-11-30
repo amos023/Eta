@@ -1041,6 +1041,11 @@ internal fun AgentConversationMessages(
     AgentTodoSheet(
         visible = showTodos,
         conversationId = conversationId,
+        onOpenMessage = { messageId ->
+            showTodos = false
+            pendingRevealMessageId = messageId
+            onRevealHiddenMessage(messageId)
+        },
         onDismissRequest = { showTodos = false },
     )
     ConversationFilesSheet(
