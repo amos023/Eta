@@ -117,7 +117,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
@@ -396,21 +398,21 @@ private fun AgentChatScaffold(
     modifier: Modifier = Modifier,
 ) {
     // @ 候选项：位于 Scaffold 之前，输入栏在 bottomBar 里要立刻拿到最新清单。
+    // 走 Flow：Agent 在别的回合写入待办后，@ 候选项不用重开输入框就能更新。
     val todoContext = LocalContext.current
-    var todoMentions by remember { mutableStateOf<List<TodoMentionItem>>(emptyList()) }
-    LaunchedEffect(conversationId) {
+    val todoMentions by remember(conversationId) {
         val id = conversationId
-        todoMentions = if (id.isNullOrBlank()) {
-            emptyList()
+        if (id.isNullOrBlank()) {
+            flowOf<List<TodoMentionItem>>(emptyList())
         } else {
-            withContext(Dispatchers.IO) {
-                EtaDatabase.get(todoContext).conversationDao()
-                    .todosForConversation(id)
-                    .filter { it.status != "done" }
-                    .map { TodoMentionItem(id = it.id, title = it.title) }
-            }
+            EtaDatabase.get(todoContext).conversationDao()
+                .todosForConversationFlow(id)
+                .map { rows ->
+                    rows.filter { it.status != "done" }
+                        .map { TodoMentionItem(id = it.id, title = it.title) }
+                }
         }
-    }
+    }.collectAsState(initial = emptyList())
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
