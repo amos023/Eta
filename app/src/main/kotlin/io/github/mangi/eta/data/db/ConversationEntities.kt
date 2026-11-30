@@ -47,7 +47,7 @@ internal data class ConversationGroupEntity(
 )
 
 /**
- * 全局会话待办。一条记录就是「某个会话里要做的一件事」：
+ * 待办清单。一条记录就是「某个会话里要做的一件事」：
  * title 是标题（@ 只插入它），detail 是可选补充说明，只在面板里展开查看。
  */
 @Entity(

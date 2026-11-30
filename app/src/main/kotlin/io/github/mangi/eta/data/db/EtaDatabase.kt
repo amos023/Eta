@@ -199,7 +199,7 @@ internal abstract class EtaDatabase : RoomDatabase() {
             database.execSQL("DROP TABLE IF EXISTS `conversation_group_files`")
         }
 
-        /** 全局会话待办。 */
+        /** 待办清单（按会话归属）。 */
         internal val MIGRATION_33_34 = Migration(33, 34) { database ->
             database.execSQL(
                 "CREATE TABLE IF NOT EXISTS `conversation_todos` (" +

@@ -355,7 +355,7 @@ private fun CouiTopBarOverflowMenu(
     )
     val navigateMessageText = stringResource(R.string.message_nav_title)
     val conversationFilesText = stringResource(R.string.conversation_files_title)
-    val todoText = "会话待办"
+    val todoText = "待办清单"
     val menuItems = remember(
         newConversationText,
         openTerminalText,
@@ -604,7 +604,7 @@ private fun TopBarOverflowMenu(
             val launchKimiWebText = kimiWebLabel
             val stopKimiWebText = stringResource(R.string.capability_kimi_stop)
             val openBrowserText = stringResource(R.string.action_open_browser)
-            val todoText = "会话待办"
+            val todoText = "待办清单"
             val autoReadText = stringResource(
                 if (autoReadEnabled) R.string.speech_disable_auto_read else R.string.speech_enable_auto_read,
             )

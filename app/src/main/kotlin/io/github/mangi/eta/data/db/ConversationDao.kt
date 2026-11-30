@@ -52,7 +52,7 @@ internal interface ConversationDao : ChunkedTextDao {
     @Query("SELECT COALESCE(MAX(sort_order), -1) + 1 FROM conversation_groups")
     suspend fun nextGroupSortOrder(): Int
 
-    // ── 会话待办 ────────────────────────────────────────────────────────────
+    // ── 待办清单 ────────────────────────────────────────────────────────────
 
     /** 全局清单：未完成在前，同状态按创建时间从新到旧。 */
     @Query("SELECT * FROM conversation_todos ORDER BY (status = 'done'), created_at DESC")

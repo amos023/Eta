@@ -8,7 +8,7 @@ import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** 会话待办的工具执行：读写全局清单，自动带上当前会话身份。 */
+/** 待办清单的工具执行：默认只在当前会话里读写，工具参数可显式看全部。 */
 internal class TodoToolExecutor(
     private val context: Context,
     private val conversationId: String,
@@ -49,7 +49,7 @@ internal class TodoToolExecutor(
 
     private fun list(args: JSONObject): String = runBlocking {
         val dao = EtaDatabase.get(context).conversationDao()
-        val scope = args.optString("scope", "all")
+        val scope = args.optString("scope", "conversation")
         val includeDone = args.optBoolean("include_done", false)
         val rows = if (scope == "conversation" && conversationId.isNotBlank()) {
             dao.todosForConversation(conversationId)

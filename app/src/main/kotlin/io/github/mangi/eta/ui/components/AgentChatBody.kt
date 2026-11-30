@@ -1040,6 +1040,7 @@ internal fun AgentConversationMessages(
     }
     AgentTodoSheet(
         visible = showTodos,
+        conversationId = conversationId,
         onDismissRequest = { showTodos = false },
     )
     ConversationFilesSheet(

@@ -48,6 +48,7 @@ import io.github.mangi.eta.ui.components.coui.CouiNoticeDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Icon
@@ -71,7 +72,7 @@ internal object AgentTodoNavigation {
 }
 
 /**
- * 会话待办面板：全局一份清单，每条记着来自哪个会话。
+ * 待办清单面板：只显示当前会话的待办，一个会话一份。
  *
  * 点圆点切换完成状态（完成移入折叠区，记录保留），长按删除由二次确认弹窗守住。
  * 清单走 Room 的 Flow，Agent 在别的回合写入待办时这里会自己刷新。
@@ -79,6 +80,7 @@ internal object AgentTodoNavigation {
 @Composable
 internal fun AgentTodoSheet(
     visible: Boolean,
+    conversationId: String?,
     onDismissRequest: () -> Unit,
 ) {
     if (!visible) return
@@ -87,7 +89,12 @@ internal fun AgentTodoSheet(
     val dao = remember(context) { EtaDatabase.get(context).conversationDao() }
     // null 表示「还没读到库」：首帧不能当成空清单，否则面板会先闪一下
     // 「还没有待办」再跳成列表。
-    val todos by remember(dao) { dao.todosFlow() }.collectAsState(initial = null)
+    val todosFlow = remember(dao, conversationId) {
+        val id = conversationId
+        if (id.isNullOrBlank()) flowOf<List<ConversationTodoEntity>>(emptyList())
+        else dao.todosForConversationFlow(id)
+    }
+    val todos by todosFlow.collectAsState(initial = null)
     var showDone by remember { mutableStateOf(false) }
     var deleteTarget by remember { mutableStateOf<ConversationTodoEntity?>(null) }
 
@@ -107,7 +114,7 @@ internal fun AgentTodoSheet(
     if (LocalUiStyle.current == AppearanceUiStyle.COUI) {
         CouiNoticeDialog(
             visible = true,
-            title = "会话待办",
+            title = "待办清单",
             message = null,
             confirmText = "关闭",
             onDismissRequest = onDismissRequest,
@@ -125,7 +132,7 @@ internal fun AgentTodoSheet(
     } else {
         OverlayBottomSheet(
             show = true,
-            title = "会话待办",
+            title = "待办清单",
             onDismissRequest = onDismissRequest,
             insideMargin = DpSize(0.dp, 0.dp),
         ) {
@@ -233,7 +240,7 @@ private fun CouiTodoBody(
             )
             CouiText(text = "还没有待办", kind = CouiTextKind.ItemTitle, color = colors.title)
             CouiText(
-                text = "跟我说「加入待办」「别忘了」，或点聊天页菜单里的会话待办",
+                text = "跟我说「加入待办」「别忘了」，这个会话的待办会记在这里",
                 kind = CouiTextKind.ItemSummary,
                 color = colors.summary,
             )
@@ -282,6 +289,12 @@ private fun CouiTodoBody(
             }
         }
     }
+    CouiText(
+        text = "输入框里打 @ 可以把待办插进当前消息",
+        kind = CouiTextKind.ItemSummary,
+        color = colors.summary,
+        modifier = Modifier.padding(top = 8.dp, start = 2.dp),
+    )
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -296,8 +309,10 @@ private fun CouiTodoRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .padding(horizontal = 6.dp)
+            .clip(RoundedCornerShape(12.dp))
             .combinedClickable(onClick = {}, onLongClick = onLongPress)
-            .padding(vertical = 11.dp),
+            .padding(horizontal = 6.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CouiIcon(
@@ -320,19 +335,6 @@ private fun CouiTodoRow(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            val meta = listOfNotNull(
-                todo.conversationName.ifBlank { null },
-                todo.detail.ifBlank { null },
-            ).joinToString(" · ")
-            if (meta.isNotBlank()) {
-                CouiText(
-                    text = meta,
-                    kind = CouiTextKind.ItemSummary,
-                    color = colors.summary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
         }
     }
 }
@@ -367,7 +369,7 @@ private fun MiuixTodoBody(
             )
             Text(text = "还没有待办", style = MiuixTheme.textStyles.body1)
             Text(
-                text = "跟我说「加入待办」「别忘了」，或点聊天页菜单里的会话待办",
+                text = "跟我说「加入待办」「别忘了」，这个会话的待办会记在这里",
                 style = MiuixTheme.textStyles.footnote1,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
@@ -418,6 +420,12 @@ private fun MiuixTodoBody(
             }
         }
     }
+    Text(
+        text = "输入框里打 @ 可以把待办插进当前消息",
+        style = MiuixTheme.textStyles.footnote1,
+        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        modifier = Modifier.padding(top = 8.dp, start = 2.dp),
+    )
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -431,8 +439,10 @@ private fun MiuixTodoRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .padding(horizontal = 14.dp)
+            .clip(RoundedCornerShape(12.dp))
             .combinedClickable(onClick = {}, onLongClick = onLongPress)
-            .padding(horizontal = 20.dp, vertical = 11.dp),
+            .padding(horizontal = 6.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
@@ -454,19 +464,6 @@ private fun MiuixTodoRow(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            val meta = listOfNotNull(
-                todo.conversationName.ifBlank { null },
-                todo.detail.ifBlank { null },
-            ).joinToString(" · ")
-            if (meta.isNotBlank()) {
-                Text(
-                    text = meta,
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
         }
     }
 }

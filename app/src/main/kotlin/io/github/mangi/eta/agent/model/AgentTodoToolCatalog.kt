@@ -3,7 +3,7 @@ package io.github.mangi.eta.agent.model
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** 会话待办：全局一份清单，每条记录来自哪个会话。 */
+/** 待办清单：每个会话各一份，记录里带会话归属。 */
 internal object AgentTodoToolCatalog {
     const val ADD = "todo_add"
     const val LIST = "todo_list"
@@ -15,7 +15,7 @@ internal object AgentTodoToolCatalog {
         tools.put(
             AgentToolSchema.function(
                 name = ADD,
-                description = "把一件要做的事记进会话待办清单。清单是全局一份，会自动关联当前会话。" +
+                description = "把一件要做的事记进当前会话的待办清单。清单按会话分开，会自动关联当前会话。" +
                     "用户说「加入待办」「记一下这个」「别忘了」时调用。title 只放一句简短的事，" +
                     "detail 放补充说明；输入框 @ 引用时只插入 title。",
                 parameters = JSONObject()
@@ -44,7 +44,7 @@ internal object AgentTodoToolCatalog {
         tools.put(
             AgentToolSchema.function(
                 name = LIST,
-                description = "读取会话待办清单。默认返回全部未完成项；scope=conversation 只看当前会话，" +
+                description = "读取待办清单。默认只返回当前会话的未完成项；scope=all 可看所有会话，" +
                     "include_done=true 时连已完成一起返回。",
                 parameters = JSONObject()
                     .put("type", "object")
@@ -56,7 +56,7 @@ internal object AgentTodoToolCatalog {
                                 JSONObject()
                                     .put("type", "string")
                                     .put("enum", JSONArray().put("all").put("conversation"))
-                                    .put("description", "all=全局清单（默认），conversation=只看当前会话。"),
+                                    .put("description", "conversation=只看当前会话（默认），all=所有会话。"),
                             )
                             .put(
                                 "include_done",
