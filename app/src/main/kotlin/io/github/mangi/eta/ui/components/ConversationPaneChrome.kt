@@ -144,11 +144,6 @@ internal object ConversationPanelMetrics {
     val BrandIconSize = 16.dp
     val NewChatIconSize = 19.dp
 
-    val WorkbenchCornerRadius = 22.dp
-    val WorkbenchRowMinHeight = 46.dp
-    val WorkbenchIconSize = 19.dp
-    val WorkbenchRowHorizontalPadding = 16.dp
-    val WorkbenchIconGap = 12.dp
 
     val FirstSectionTopPadding = 22.dp
     val SectionTopPadding = 20.dp

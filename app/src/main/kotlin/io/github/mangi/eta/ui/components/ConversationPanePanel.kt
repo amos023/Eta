@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,21 +25,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.DriveFileMove
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -57,13 +53,10 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.shadow.Shadow
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -97,25 +90,20 @@ import io.github.mangi.eta.ui.app.LocalUiStyle
 import io.github.mangi.eta.ui.components.coui.CouiConfirmDialog
 import io.github.mangi.eta.ui.components.coui.CouiIcon
 import io.github.mangi.eta.ui.components.coui.CouiInputDialog
-import io.github.mangi.eta.ui.components.coui.CouiIconNext
 import io.github.mangi.eta.ui.components.coui.couiPrimaryDialogAction
 import io.github.mangi.eta.ui.components.coui.rememberCouiDialogMaterial
 import io.github.mangi.eta.ui.model.ConversationGroupUi
 import io.github.mangi.eta.ui.model.ConversationPaneUiState
 import io.github.mangi.eta.ui.model.ConversationSummaryUi
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.DropdownDefaults
 import top.yukonga.miuix.kmp.basic.DropdownImpl
 import top.yukonga.miuix.kmp.basic.DropdownItem
-import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.ListPopupColumn
 import top.yukonga.miuix.kmp.basic.ListPopupDefaults
 import top.yukonga.miuix.kmp.basic.PopupPositionProvider
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.squircle.squircleSurface
-import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -134,7 +122,6 @@ internal fun ConversationPanePanel(
     width: Dp,
     listState: LazyListState,
     isRevealed: Boolean,
-    activeModelLabel: String?,
     hasPermissionAttention: Boolean,
     onSearchChange: (String) -> Unit,
     onNewConversation: () -> Unit,
@@ -382,238 +369,6 @@ internal fun ConversationPanePanel(
         )
     }
 
-}
-
-private data class WorkbenchEntry(
-    val icon: ImageVector,
-    val title: String,
-    val trailingValue: String? = null,
-    val onClick: () -> Unit,
-)
-
-@Composable
-private fun PaneWorkbenchSection(
-    activeModelLabel: String?,
-    onOpenModelProviders: () -> Unit,
-    onOpenCharacters: () -> Unit,
-    onOpenTools: () -> Unit,
-    onOpenSkills: () -> Unit,
-) {
-    val modelSummary = activeModelLabel?.takeIf { it.isNotBlank() }
-        ?: stringResource(R.string.conversation_model_unconfigured)
-    val entries = listOf(
-        WorkbenchEntry(
-            icon = ConversationPaneIcons.Model,
-            title = stringResource(R.string.conversation_dock_models),
-            trailingValue = modelSummary,
-            onClick = onOpenModelProviders,
-        ),
-        WorkbenchEntry(
-            icon = ConversationPaneIcons.Character,
-            title = stringResource(R.string.conversation_dock_characters),
-            onClick = onOpenCharacters,
-        ),
-        WorkbenchEntry(
-            icon = ConversationPaneIcons.Tools,
-            title = stringResource(R.string.route_tools),
-            onClick = onOpenTools,
-        ),
-        WorkbenchEntry(
-            icon = ConversationPaneIcons.Skills,
-            title = stringResource(R.string.route_skills),
-            onClick = onOpenSkills,
-        ),
-    )
-
-    val cardColor = conversationPaneCardColor()
-    val dividerIndent = ConversationPanelMetrics.WorkbenchRowHorizontalPadding +
-        ConversationPanelMetrics.WorkbenchIconSize +
-        ConversationPanelMetrics.WorkbenchIconGap
-
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
-            val shape = remember { CouiShape(ConversationPanelMetrics.WorkbenchCornerRadius, 2.5f) }
-            val dark = CouiTheme.isDark
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = ConversationPanelMetrics.PaneHorizontalPadding)
-                    .then(
-                        if (!dark) {
-                            Modifier.dropShadow(
-                                shape = shape,
-                                shadow = Shadow(
-                                    radius = 10.dp,
-                                    color = Color.Black,
-                                    alpha = 0.025f,
-                                ),
-                            )
-                        } else {
-                            Modifier
-                        },
-                    )
-                    .clip(shape)
-                    .background(cardColor, shape)
-                    .then(
-                        if (!dark) {
-                            Modifier.border(0.5.dp, Color(0x0A000000), shape)
-                        } else {
-                            Modifier.border(0.5.dp, Color(0x12FFFFFF), shape)
-                        },
-                    ),
-            ) {
-                entries.forEachIndexed { index, entry ->
-                    CouiWorkbenchRow(entry = entry, dark = dark)
-                    if (index < entries.lastIndex) {
-                        CouiDivider(
-                            startIndent = dividerIndent,
-                            endIndent = ConversationPanelMetrics.WorkbenchRowHorizontalPadding,
-                        )
-                    }
-                }
-            }
-        }
-        AppearanceUiStyle.MIUIX -> {
-            val colors = MiuixTheme.colorScheme
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = ConversationPanelMetrics.PaneHorizontalPadding),
-                colors = CardDefaults.defaultColors(color = cardColor),
-            ) {
-                entries.forEachIndexed { index, entry ->
-                    MiuixWorkbenchRow(entry = entry)
-                    if (index < entries.lastIndex) {
-                        HorizontalDivider(
-                            modifier = Modifier.padding(
-                                start = dividerIndent,
-                                end = ConversationPanelMetrics.WorkbenchRowHorizontalPadding,
-                            ),
-                            thickness = 0.5.dp,
-                            color = colors.dividerLine.copy(alpha = 0.45f),
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CouiWorkbenchRow(
-    entry: WorkbenchEntry,
-    dark: Boolean,
-) {
-    val colors = CouiPageDefaults.themeColors(dark)
-    val source = remember { MutableInteractionSource() }
-    val chevronTint = Color(if (dark) 0x4DFFFFFF else 0x42000000)
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .defaultMinSize(minHeight = ConversationPanelMetrics.WorkbenchRowMinHeight)
-            .couiButtonFeedback(dark, source, enabled = true, list = true)
-            .clickable(
-                interactionSource = source,
-                indication = null,
-                role = Role.Button,
-                onClick = entry.onClick,
-            )
-            .padding(
-                horizontal = ConversationPanelMetrics.WorkbenchRowHorizontalPadding,
-                vertical = 11.dp,
-            ),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        CouiIcon(
-            imageVector = entry.icon,
-            contentDescription = null,
-            modifier = Modifier.size(ConversationPanelMetrics.WorkbenchIconSize),
-            tint = colors.title.copy(alpha = 0.86f),
-        )
-        Spacer(Modifier.width(ConversationPanelMetrics.WorkbenchIconGap))
-        CouiText(
-            text = entry.title,
-            kind = CouiTextKind.ItemTitle,
-            color = colors.title,
-            modifier = Modifier.weight(1f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (!entry.trailingValue.isNullOrEmpty()) {
-            CouiText(
-                text = entry.trailingValue,
-                kind = CouiTextKind.ItemValue,
-                color = colors.summary,
-                modifier = Modifier
-                    .widthIn(max = 136.dp)
-                    .padding(start = 8.dp),
-                textAlign = TextAlign.End,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        CouiIcon(
-            imageVector = CouiIconNext,
-            contentDescription = null,
-            modifier = Modifier
-                .padding(start = 4.dp)
-                .size(width = 12.dp, height = 24.dp),
-            tint = chevronTint,
-        )
-    }
-}
-
-@Composable
-private fun MiuixWorkbenchRow(entry: WorkbenchEntry) {
-    val colors = MiuixTheme.colorScheme
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .defaultMinSize(minHeight = ConversationPanelMetrics.WorkbenchRowMinHeight)
-            .clickable(role = Role.Button, onClick = entry.onClick)
-            .padding(
-                horizontal = ConversationPanelMetrics.WorkbenchRowHorizontalPadding,
-                vertical = 11.dp,
-            ),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = entry.icon,
-            contentDescription = null,
-            modifier = Modifier.size(ConversationPanelMetrics.WorkbenchIconSize),
-            tint = colors.onSurface.copy(alpha = 0.85f),
-        )
-        Spacer(Modifier.width(ConversationPanelMetrics.WorkbenchIconGap))
-        Text(
-            text = entry.title,
-            style = MiuixTheme.textStyles.body1.copy(fontSize = 15.sp),
-            color = colors.onSurface,
-            modifier = Modifier.weight(1f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (!entry.trailingValue.isNullOrEmpty()) {
-            Text(
-                text = entry.trailingValue,
-                style = MiuixTheme.textStyles.footnote1,
-                color = colors.onSurfaceVariantSummary,
-                modifier = Modifier
-                    .widthIn(max = 136.dp)
-                    .padding(start = 8.dp),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Icon(
-            imageVector = ConversationPaneIcons.ChevronRight,
-            contentDescription = null,
-            modifier = Modifier
-                .padding(start = 4.dp)
-                .size(14.dp),
-            tint = colors.onSurfaceVariantActions,
-        )
-    }
 }
 
 @Composable
