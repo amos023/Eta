@@ -50,7 +50,8 @@ class ShellProcessSupervisorTest {
         assertTrue(payload.contains("unshare -m --propagation private"))
         assertTrue(payload.contains("mount -t proc"))
         assertTrue(payload.contains("eta_mount_required /data/local/tmp"))
-        assertTrue(payload.contains("eta_mount_required /data/local/tmp/eta"))
+        // workspace 由 eta_workspace 变量承载（普通环境是私有目录，不再固定 /data/local/tmp/eta）
+        assertTrue(payload.contains("eta_mount_required \"\$eta_workspace\""))
         assertTrue(payload.contains("eta_rootfs/workspace"))
         assertTrue(payload.contains("chroot"))
         assertTrue(payload.contains(AlpineEnvironmentPaths.READY_MARKER))
