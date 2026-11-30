@@ -155,6 +155,7 @@ internal fun AgentMemoryScreen(
                         mode = currentMode,
                         onModeChange = { mode = it },
                         onDraftChange = { onAction(AgentMemoryAction.DraftChanged(it)) },
+                        onDeleteSection = { deleteSectionTarget = it },
                         modifier = Modifier
                             .weight(1f)
                             .padding(top = CouiPageDefaults.groupSpacing)
@@ -212,6 +213,7 @@ internal fun AgentMemoryScreen(
                         mode = currentMode,
                         onModeChange = { mode = it },
                         onDraftChange = { onAction(AgentMemoryAction.DraftChanged(it)) },
+                        onDeleteSection = { deleteSectionTarget = it },
                         modifier = Modifier
                             .weight(1f)
                             .padding(horizontal = 12.dp),
@@ -381,6 +383,7 @@ private fun MemoryDocumentCard(
     mode: MemoryViewMode,
     onModeChange: (MemoryViewMode) -> Unit,
     onDraftChange: (String) -> Unit,
+    onDeleteSection: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = MiuixTheme.colorScheme
@@ -440,7 +443,7 @@ private fun MemoryDocumentCard(
                         MemoryViewMode.Preview -> MemoryPreview(
                             content = state.draft,
                             onStartEditing = { onModeChange(MemoryViewMode.Edit) },
-                            onLongPressSection = { deleteSectionTarget = it },
+                            onLongPressSection = onDeleteSection,
                         )
                         MemoryViewMode.Edit -> MemoryEditor(
                             value = state.draft,
