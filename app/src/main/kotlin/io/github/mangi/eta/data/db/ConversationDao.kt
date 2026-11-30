@@ -51,17 +51,6 @@ internal interface ConversationDao : ChunkedTextDao {
     @Query("SELECT COALESCE(MAX(sort_order), -1) + 1 FROM conversation_groups")
     suspend fun nextGroupSortOrder(): Int
 
-    // ── 项目资料 ────────────────────────────────────────────────────────────
-
-    @Query("SELECT * FROM conversation_group_files WHERE group_id = :groupId ORDER BY created_at ASC")
-    suspend fun groupFiles(groupId: String): List<ConversationGroupFileEntity>
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsertGroupFile(file: ConversationGroupFileEntity)
-
-    @Query("DELETE FROM conversation_group_files WHERE id = :fileId")
-    suspend fun deleteGroupFile(fileId: String)
-
     @Query("UPDATE conversations SET title = :title, updated_at = :updatedAt, is_pinned = :isPinned WHERE id = :conversationId")
     suspend fun updateConversationTitle(conversationId: String, title: String, updatedAt: Long, isPinned: Boolean = false)
 

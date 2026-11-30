@@ -328,7 +328,7 @@ internal fun ImageGenerationSettingsScreen(
                             pendingImport = null
                             scope.launch {
                                 try {
-                                    ModelRepository.syncRemoteCatalog(pending.catalog, adopted)
+                                    val sync = ModelRepository.syncRemoteCatalog(pending.catalog, adopted)
                                     val fresh = ProviderRepository.providerById(pending.catalog.connection.id)
                                     val first = fresh?.models?.firstOrNull { it.id in adopted }
                                         ?: fresh?.models?.firstOrNull()
@@ -339,7 +339,11 @@ internal fun ImageGenerationSettingsScreen(
                                             providerAddedTemplate,
                                             adopted.size,
                                             first?.displayName.orEmpty(),
-                                        ),
+                                        ) + if (sync.removedCount > 0) {
+                                            "，移除 ${sync.removedCount} 个下线模型"
+                                        } else {
+                                            ""
+                                        },
                                         Toast.LENGTH_SHORT,
                                     ).show()
                                 } catch (throwable: Throwable) {
