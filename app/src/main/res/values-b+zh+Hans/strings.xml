@@ -311,7 +311,6 @@
   <string name="time_now">现在</string>
   <string name="conversation_section_pinned">置顶</string>
   <string name="conversation_section_today">今天</string>
-  <string name="conversation_dock_models">模型</string>
   <string name="conversation_preview_reasoning">Eta 正在思考</string>
   <string name="conversation_preview_tool_call">调用工具：%1$s</string>
   <string name="conversation_preview_empty">直接输入问题，必要时 Eta 会操作手机</string>
@@ -1601,9 +1600,7 @@
   <string name="message_nav_hint">点任意一条即可跳转到该轮对话。</string>
   <string name="message_nav_search_hint">搜索消息</string>
   <string name="character_no_greeting">这个角色还没有开场白，先在角色里补一条再开始对话</string>
-  <string name="conversation_dock_characters">角色</string>
   <string name="conversation_empty_hint">点击右上角按钮即可开始新对话</string>
-  <string name="conversation_model_unconfigured">未配置</string>
   <string name="conversation_permission_attention">权限待处理</string>
   <string name="conversation_title_settings_title">自动生成对话标题</string>
   <string name="conversation_title_settings_group">通用与模型</string>

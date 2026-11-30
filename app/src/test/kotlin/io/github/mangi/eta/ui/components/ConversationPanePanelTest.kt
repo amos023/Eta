@@ -162,7 +162,6 @@ class ConversationPanePanelTest {
                         onOpenSkills = { skillsClicks++ },
                         onOpenCharacters = { charactersClicks++ },
                         onOpenPermissions = { permissionsClicks++ },
-                        activeModelLabel = "claude-sonnet-4",
                         hasPermissionAttention = hasPermissionAttention,
                     ) {
                         Box(Modifier.fillMaxSize())

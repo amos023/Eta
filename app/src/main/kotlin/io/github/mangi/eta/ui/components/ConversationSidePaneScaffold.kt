@@ -90,7 +90,6 @@ fun ConversationSidePaneScaffold(
     onOpenCharacters: () -> Unit,
     onOpenPermissions: () -> Unit,
     modifier: Modifier = Modifier,
-    activeModelLabel: String? = null,
     hasPermissionAttention: Boolean = false,
     content: @Composable () -> Unit,
 ) {
@@ -233,7 +232,6 @@ fun ConversationSidePaneScaffold(
                         width = paneWidth,
                         listState = panelListState,
                         isRevealed = isRevealed,
-                        activeModelLabel = activeModelLabel,
                         hasPermissionAttention = hasPermissionAttention,
                         onSearchChange = onSearchChange,
                         onNewConversation = onNewConversation,
