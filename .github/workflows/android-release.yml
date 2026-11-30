@@ -191,38 +191,3 @@ jobs:
           retention-days: 14
 
   # Release APK 仅上传到 Actions Artifacts；GitHub Release 由维护者手动发布。
-
-  # 标签构建成功后再生成 Release 草稿：
-  # 说明由 .github/scripts/release-notes.py 按提交类型归类，维护者改完再发布。
-  # 只在推标签时跑，且串在打包之后——构建失败就不该出现发版草稿。
-  draft-release:
-    name: 生成 Release 草稿
-    if: github.ref_type == 'tag'
-    needs: build-apks
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: write
-
-    steps:
-      - name: 检出代码
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: 生成说明
-        env:
-          TAG: ${{ github.ref_name }}
-        run: python3 .github/scripts/release-notes.py > release-notes.md
-
-      - name: 创建草稿 Release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "Release $TAG 已存在，跳过创建。"
-            exit 0
-          fi
-          gh release create "$TAG" --draft --title "$TAG" --notes-file release-notes.md
