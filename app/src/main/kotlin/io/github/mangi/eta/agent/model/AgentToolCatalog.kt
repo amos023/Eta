@@ -40,6 +40,7 @@ internal object AgentToolCatalog {
                 githubInstall = skillGitHubInstall,
             )
             if (memoryTools) AgentMemoryToolCatalog.appendTo(tools, writable = memoryWritable)
+            AgentTodoToolCatalog.appendTo(tools)
             AgentImageGenerationToolCatalog.appendTo(tools, enabled = true)
             if (terminalTools) {
                 AgentFileVisionToolCatalog.appendTo(tools)

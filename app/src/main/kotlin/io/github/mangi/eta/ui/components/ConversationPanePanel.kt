@@ -150,6 +150,8 @@ internal fun ConversationPanePanel(
     }
     // 长按菜单「移动到项目」的当前目标会话。
     var moveTarget by remember { mutableStateOf<ConversationSummaryUi?>(null) }
+    // 「新建分组」等用户填名字的目标会话：确认后才真正建组并把会话放进去。
+    var createGroupTarget by remember { mutableStateOf<ConversationSummaryUi?>(null) }
     // 分组长按菜单的当前目标项目。
     var renameGroupTarget by remember { mutableStateOf<ConversationDrawerSection.Project?>(null) }
     var deleteGroupTarget by remember { mutableStateOf<ConversationDrawerSection.Project?>(null) }
@@ -329,14 +331,28 @@ internal fun ConversationPanePanel(
             moveTarget = null
         },
         onCreate = {
-            val conversation = moveTarget
+            createGroupTarget = moveTarget
             moveTarget = null
-            if (conversation != null) {
-                onConversationCreateGroup(conversation, "新分组 ${state.groups.size + 1}")
-            }
         },
     )
 
+    createGroupTarget?.let { conversation ->
+        var nameInput by remember(conversation.id) { mutableStateOf("") }
+        CouiInputDialog(
+            visible = true,
+            title = "新建分组",
+            value = nameInput,
+            onValueChange = { nameInput = it },
+            placeholder = "分组名称",
+            confirmText = "创建",
+            confirmEnabled = nameInput.isNotBlank(),
+            onConfirm = {
+                onConversationCreateGroup(conversation, nameInput.trim())
+                createGroupTarget = null
+            },
+            onDismissRequest = { createGroupTarget = null },
+        )
+    }
     renameGroupTarget?.let { project ->
         var nameInput by remember(project.groupId) { mutableStateOf(project.name) }
         CouiInputDialog(
