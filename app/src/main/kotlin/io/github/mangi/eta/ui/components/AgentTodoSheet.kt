@@ -314,36 +314,24 @@ private fun CouiTodoRow(
             .padding(vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        CouiText(
+            text = todo.title,
+            kind = CouiTextKind.ItemTitle,
+            color = if (checked) colors.summary else colors.title,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
         CouiIcon(
             imageVector = if (checked) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
             contentDescription = if (checked) "标记未完成" else "标记完成",
             tint = if (checked) colors.title else colors.summary,
             modifier = Modifier
+                .padding(start = 12.dp)
                 .size(22.dp)
                 .clip(CircleShape)
                 .clickable(onClick = onToggle),
         )
-        Column(
-            modifier = Modifier.weight(1f).padding(start = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp),
-        ) {
-            CouiText(
-                text = todo.title,
-                kind = CouiTextKind.ItemTitle,
-                color = if (checked) colors.summary else colors.title,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (todo.detail.isNotBlank()) {
-                CouiText(
-                    text = todo.detail,
-                    kind = CouiTextKind.ItemSummary,
-                    color = colors.summary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
     }
 }
 
@@ -452,34 +440,22 @@ private fun MiuixTodoRow(
             .padding(vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        Text(
+            text = todo.title,
+            style = MiuixTheme.textStyles.body2,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
         Icon(
             imageVector = if (checked) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
             contentDescription = if (checked) "标记未完成" else "标记完成",
             tint = if (checked) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceVariantSummary,
             modifier = Modifier
+                .padding(start = 12.dp)
                 .size(22.dp)
                 .clip(CircleShape)
                 .clickable(onClick = onToggle),
         )
-        Column(
-            modifier = Modifier.weight(1f).padding(start = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp),
-        ) {
-            Text(
-                text = todo.title,
-                style = MiuixTheme.textStyles.body2,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (todo.detail.isNotBlank()) {
-                Text(
-                    text = todo.detail,
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
     }
 }
