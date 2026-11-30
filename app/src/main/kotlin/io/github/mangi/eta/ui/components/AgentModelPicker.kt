@@ -544,6 +544,8 @@ private fun ModelSheetContent(
         R.string.page_the_remote_end_did_not_return_a_usable_conversation__781487,
     )
     val modelsAddedTemplate = stringResource(R.string.provider_models_added_plain)
+    val modelsRemovedTemplate = stringResource(R.string.provider_models_removed)
+    val modelsAddedAndRemovedTemplate = stringResource(R.string.provider_models_added_and_removed)
     // 中转站改分组后模型会变，允许在面板里直接重拉，不必再进设置找供应商。
     var refreshingProviders by remember { mutableStateOf(setOf<String>()) }
     // 拉取结果先落到这里等用户勾选，只把选中的模型并入当前服务商。
@@ -581,10 +583,11 @@ private fun ModelSheetContent(
                     }
                     Toast.makeText(
                         context,
-                        if (sync.applied) {
-                            "远端没有新模型，已对齐本地已下线的条目"
-                        } else {
-                            modelsUpToDateText
+                        when {
+                            // 账号目录会淘汰远端不再返回的模型，这一步是静默删除，必须把条数报出来。
+                            sync.removedCount > 0 -> String.format(modelsRemovedTemplate, sync.removedCount)
+                            sync.applied -> "远端没有新模型，已对齐本地已下线的条目"
+                            else -> modelsUpToDateText
                         },
                         Toast.LENGTH_SHORT,
                     ).show()
@@ -694,8 +697,11 @@ private fun ModelSheetContent(
                         context,
                         when {
                             !sync.applied -> remoteEndUnusableText
-                            adopted.isEmpty() -> modelsUpToDateText
-                            else -> String.format(modelsAddedTemplate, sync.addedCount)
+                            sync.addedCount > 0 && sync.removedCount > 0 ->
+                                String.format(modelsAddedAndRemovedTemplate, sync.addedCount, sync.removedCount)
+                            sync.addedCount > 0 -> String.format(modelsAddedTemplate, sync.addedCount)
+                            sync.removedCount > 0 -> String.format(modelsRemovedTemplate, sync.removedCount)
+                            else -> modelsUpToDateText
                         },
                         Toast.LENGTH_SHORT,
                     ).show()

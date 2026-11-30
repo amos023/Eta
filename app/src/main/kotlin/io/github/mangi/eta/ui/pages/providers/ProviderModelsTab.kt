@@ -259,7 +259,11 @@ internal fun ProviderModelsTab(
                 if (!isNew && ProviderAuthModes.isOAuth(provider.authMode)) {
                     val sync = ModelRepository.syncRemoteCatalog(catalog)
                     RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
-                    message = "已同步 ${sync.fetchedCount} 个远端模型"
+                    message = buildString {
+                        append("已同步 ${sync.fetchedCount} 个远端模型")
+                        // 账号目录会静默淘汰远端不再返回的模型，条数要报出来。
+                        if (sync.removedCount > 0) append("，移除 ${sync.removedCount} 个下线模型")
+                    }
                     return@launch
                 }
                 val candidates = if (isNew) {
@@ -280,10 +284,11 @@ internal fun ProviderModelsTab(
                 if (sync.applied) {
                     RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
                 }
-                message = if (sync.applied) {
-                    context.getString(R.string.provider_models_up_to_date)
-                } else {
-                    context.getString(R.string.page_the_remote_end_did_not_return_a_usable_conversation__781487)
+                message = when {
+                    sync.removedCount > 0 ->
+                        context.getString(R.string.provider_models_removed, sync.removedCount)
+                    sync.applied -> context.getString(R.string.provider_models_up_to_date)
+                    else -> context.getString(R.string.page_the_remote_end_did_not_return_a_usable_conversation__781487)
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -775,12 +780,19 @@ internal fun ProviderModelsTab(
                     }
                     message = when {
                         !sync.applied -> context.getString(R.string.page_the_remote_end_did_not_return_a_usable_conversation__781487)
-                        adopted.isEmpty() -> context.getString(R.string.provider_models_up_to_date)
-                        else -> context.resources.getQuantityString(
+                        sync.addedCount > 0 && sync.removedCount > 0 -> context.getString(
+                            R.string.provider_models_added_and_removed,
+                            sync.addedCount,
+                            sync.removedCount,
+                        )
+                        sync.addedCount > 0 -> context.resources.getQuantityString(
                             R.plurals.provider_models_added,
                             sync.addedCount,
                             sync.addedCount,
                         )
+                        sync.removedCount > 0 ->
+                            context.getString(R.string.provider_models_removed, sync.removedCount)
+                        else -> context.getString(R.string.provider_models_up_to_date)
                     }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
