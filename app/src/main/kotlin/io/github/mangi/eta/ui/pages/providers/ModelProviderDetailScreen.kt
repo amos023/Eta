@@ -352,7 +352,6 @@ internal fun ModelProviderDetailScreen(
     }
 }
 
-@Composable
 /** 顶栏右侧的保存与删除入口；状态由配置页上报，按钮由外层 Scaffold 渲染。 */
 private data class ProviderTopBarActions(
     val saveText: String,
@@ -364,6 +363,7 @@ private data class ProviderTopBarActions(
     val onRemove: () -> Unit,
 )
 
+@Composable
 private fun ProviderConfigTab(
     provider: ProviderSetting,
     draft: ProviderConfigDraft,
