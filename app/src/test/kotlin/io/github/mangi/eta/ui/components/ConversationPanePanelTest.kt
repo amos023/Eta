@@ -53,7 +53,7 @@ import org.robolectric.annotation.LooperMode
 import org.robolectric.shadows.ShadowLooper
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [36])
+@Config(application = Application::class, sdk = [36], qualifiers = "w411dp-h891dp")
 @LooperMode(LooperMode.Mode.PAUSED)
 class ConversationPanePanelTest {
 

@@ -115,20 +115,22 @@ class AgentConversationBranchPersistenceTest {
 
     @Test
     fun queuedOldSnapshotsPreserveCommittedBranchUntilPublicationThenAllowDeletion() = runBlocking {
-        val initial = snapshot(conversation(100))
+        // 是否还有更早消息取决于载入窗口，按常量推导轮数，避免页面大小调整后失效。
+        val turns = AgentConversationStore.MESSAGE_LOAD_PAGE_SIZE / 2 + 10
+        val initial = snapshot(conversation(turns))
         val persistence = AgentConversationPersistence()
         persistence.save(context, initial)
-        val child = persistence.branch(context, "source", "assistant-99-0", "child", "分支", 2L)
+        val child = persistence.branch(context, "source", "assistant-${turns - 1}-0", "child", "分支", 2L)
         assertTrue(child.hasEarlierMessages)
         repeat(2) { persistence.save(context, initial) }
-        assertEquals(200, dao.messageCount("child"))
+        assertEquals(turns * 2, dao.messageCount("child"))
 
         val published = initial.copy(conversationsById = initial.conversationsById + ("child" to child),
             titles = initial.titles + ("child" to "分支"), updatedAt = initial.updatedAt + ("child" to 2L))
         persistence.save(context, published)
         persistence.save(context, initial)
         assertNull(dao.conversation("child"))
-        assertEquals(200, dao.messageCount("source"))
+        assertEquals(turns * 2, dao.messageCount("source"))
     }
 
     @Test
