@@ -169,11 +169,12 @@ class AgentAppStateConversationLoadingTest {
     fun failedPageKeepsTheCurrentWindowAndCanBeRetried() {
         val pageSize = AgentConversationStore.MESSAGE_LOAD_PAGE_SIZE
         val original = conversation("first", count = pageSize + 44)
-        val longMessage = UserMessageUi("first-100", "历史正文".repeat(6_000))
+        // 损坏的消息必须落在尚未加载的更早分页里，否则翻页根本不会去还原它。
+        val longMessage = UserMessageUi("first-10", "历史正文".repeat(6_000))
         seed("first" to original.copy(messages = original.messages.map { if (it.id == longMessage.id) longMessage else it }))
         val state = AgentAppState(context, scope)
         EtaDatabase.get(context).openHelper.writableDatabase.execSQL(
-            "DELETE FROM agent_text_chunks WHERE owner_table = 'conversation_messages' AND owner_id = 'first-100'",
+            "DELETE FROM agent_text_chunks WHERE owner_table = 'conversation_messages' AND owner_id = 'first-10'",
         )
 
         state.loadEarlierMessages()
@@ -183,7 +184,7 @@ class AgentAppStateConversationLoadingTest {
 
         runBlocking {
             EtaDatabase.get(context).conversationDao().insertMessages(listOf(
-                ConversationMessageEntity(longMessage.id, "first", 100, "user", longMessage.content),
+                ConversationMessageEntity(longMessage.id, "first", 10, "user", longMessage.content),
             ))
         }
         state.loadEarlierMessages()

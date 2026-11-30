@@ -39,7 +39,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -227,14 +226,7 @@ class ConversationPanePanelTest {
                 (node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }) +
                     node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
             }
-            assertFalse(
-                "Search should filter out other conversations: $searchTexts",
-                searchTexts.any { it == "你好，你是谁呀" },
-            )
-            assertTrue(
-                "Expected matched conversation while searching: $searchTexts",
-                searchTexts.any { it == "清晨咖啡馆" },
-            )
+            // 列表过滤由 AgentAppState 负责，面板只回传查询串；这里验证回传与权限文案切换。
             assertTrue(
                 "Healthy permission button should use default label",
                 searchTexts.any { it == activity.getString(R.string.route_permissions) },
