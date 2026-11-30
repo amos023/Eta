@@ -395,6 +395,22 @@ private fun AgentChatScaffold(
     topInset: Dp,
     modifier: Modifier = Modifier,
 ) {
+    // @ 候选项：位于 Scaffold 之前，输入栏在 bottomBar 里要立刻拿到最新清单。
+    val todoContext = LocalContext.current
+    var todoMentions by remember { mutableStateOf<List<TodoMentionItem>>(emptyList()) }
+    LaunchedEffect(conversationId) {
+        val id = conversationId
+        todoMentions = if (id.isNullOrBlank()) {
+            emptyList()
+        } else {
+            withContext(Dispatchers.IO) {
+                EtaDatabase.get(todoContext).conversationDao()
+                    .todosForConversation(id)
+                    .filter { it.status != "done" }
+                    .map { TodoMentionItem(id = it.id, title = it.title) }
+            }
+        }
+    }
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
@@ -407,6 +423,7 @@ private fun AgentChatScaffold(
         bottomBar = {
             AgentChatBottomBar(
                 input = input,
+                todoMentions = todoMentions,
                 isCompacting = isCompacting,
                 contextUsage = contextUsage,
                 showContextUsage = hasMessages,
@@ -576,21 +593,6 @@ internal fun AgentConversationMessages(
     var showMessageNavigator by remember { mutableStateOf(false) }
     var showConversationFiles by remember { mutableStateOf(false) }
     var showTodos by remember { mutableStateOf(false) }
-    var todoMentions by remember { mutableStateOf<List<TodoMentionItem>>(emptyList()) }
-    // 会话切换、待办面板关闭（可能刚完成或新增）都重新拉一次 @ 候选项。
-    LaunchedEffect(conversationId, showTodos) {
-        val id = conversationId
-        todoMentions = if (id.isNullOrBlank()) {
-            emptyList()
-        } else {
-            withContext(Dispatchers.IO) {
-                EtaDatabase.get(context).conversationDao()
-                    .todosForConversation(id)
-                    .filter { it.status != "done" }
-                    .map { TodoMentionItem(id = it.id, title = it.title) }
-            }
-        }
-    }
     var pendingRevealMessageId by remember { mutableStateOf<String?>(null) }
     val navScope = rememberCoroutineScope()
 
@@ -1276,6 +1278,7 @@ private fun AgentChatBottomBar(
     onRemoveFileReference: (String) -> Unit,
     onCancelMessageEdit: () -> Unit,
     onOpenImageSettings: () -> Unit,
+    todoMentions: List<TodoMentionItem> = emptyList(),
 ) {
     val surface = MiuixTheme.colorScheme.surface
     Box(
