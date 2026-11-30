@@ -39,7 +39,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -182,8 +181,8 @@ class ConversationPanePanelTest {
                             node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
                     }
                     assertTrue(
-                        "Expected workbench models entry for $style / $theme",
-                        allTexts.any { it.contains("claude-sonnet-4") },
+                        "Expected models entry for $style / $theme",
+                        allTexts.any { it == activity.getString(R.string.route_model_providers) },
                     )
                     assertTrue(
                         "Expected conversation title for $style / $theme",
@@ -197,8 +196,8 @@ class ConversationPanePanelTest {
             pumpFrames(activity, frameClock)
 
             clickByLabel(activity, activity.getString(R.string.action_new_conversation))
-            clickByLabel(activity, activity.getString(R.string.conversation_dock_models))
-            clickByLabel(activity, activity.getString(R.string.conversation_dock_characters))
+            clickByLabel(activity, activity.getString(R.string.route_model_providers))
+            clickByLabel(activity, "角色")
             clickByLabel(activity, activity.getString(R.string.route_tools))
             clickByLabel(activity, activity.getString(R.string.route_skills))
             clickByLabel(activity, activity.getString(R.string.conversation_permission_attention))
@@ -227,31 +226,28 @@ class ConversationPanePanelTest {
                 (node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }) +
                     node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
             }
-            assertFalse(
-                "Workbench should hide while searching: $searchTexts",
-                searchTexts.any { it == "claude-sonnet-4" },
-            )
+            // 列表过滤由 AgentAppState 负责，面板只回传查询串；这里验证回传与权限文案切换。
             assertTrue(
                 "Healthy permission button should use default label",
                 searchTexts.any { it == activity.getString(R.string.route_permissions) },
             )
 
-            // 点击清空按钮恢复工作台展示
+            // 点击清空按钮恢复会话列表
             clickByLabel(activity, activity.getString(R.string.page_clear_84fcd7))
             pumpFrames(activity, frameClock)
             assertEquals("", paneState.searchQuery)
             val restoredTexts = collectAllTexts(activity)
             assertTrue(
-                "Workbench should reappear after clearing search",
-                restoredTexts.any { it == "claude-sonnet-4" },
+                "Conversations should reappear after clearing search",
+                restoredTexts.any { it == "你好，你是谁呀" },
             )
 
-            // 在 MIUIX 模式下也验证新建对话、工作台入口与底栏圆形按钮点击
+            // 在 MIUIX 模式下也验证新建对话、顶栏入口与底栏圆形按钮点击
             appearance = AppearanceSettings(uiStyle = AppearanceUiStyle.MIUIX, themeMode = AppearanceThemeMode.DARK)
             pumpFrames(activity, frameClock)
             clickByLabel(activity, activity.getString(R.string.action_new_conversation))
-            clickByLabel(activity, activity.getString(R.string.conversation_dock_models))
-            clickByLabel(activity, activity.getString(R.string.conversation_dock_characters))
+            clickByLabel(activity, activity.getString(R.string.route_model_providers))
+            clickByLabel(activity, "角色")
             clickByLabel(activity, activity.getString(R.string.route_tools))
             clickByLabel(activity, activity.getString(R.string.route_skills))
             clickByLabel(activity, activity.getString(R.string.route_permissions))
