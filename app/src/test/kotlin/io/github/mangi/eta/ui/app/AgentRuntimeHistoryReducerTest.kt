@@ -12,7 +12,7 @@ class AgentRuntimeHistoryReducerTest {
         val original = AgentModelClient.ConversationMessage("user", "不能丢失的旧约束")
         val first = AgentModelClient.ConversationMessage("assistant", "快照前已执行")
         val later = AgentModelClient.ConversationMessage("assistant", "快照后已执行")
-        val summary = AgentModelClient.ConversationMessage("assistant", "摘要", contextSummary = true)
+        val summary = AgentModelClient.ConversationMessage("assistant", "摘要", contextSummary = true, compactedUserTurns = 1)
         val state = AgentChatUiState(emptyList(), history = listOf(original), journal = listOf(original),
             input = "", isStreaming = false, thinkingEnabled = false)
         val snapshot = io.github.mangi.eta.agent.model.AgentContextSnapshot(operationId = "run", messages = listOf(summary),

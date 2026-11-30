@@ -143,8 +143,8 @@ internal class AgentContextSession(
         return AgentConversationCodec.transcript(durable, 0, sensitiveIds())
     }
 
-    private companion object {
+    internal companion object {
         /** 上下文占用达到这个比例就自动压缩；0.80 给摘要与后续几轮留出余量。 */
-        const val TRIGGER_RATIO = 0.80
+        internal const val TRIGGER_RATIO = 0.80
     }
 }

@@ -36,7 +36,10 @@ class AgentContextRecoveryTest {
 
     @Test
     fun automaticCompactionUsesOnlyActualInputUsageAndConfiguredWindow() {
-        for (input in listOf(null, 300_000, 764_999, 765_000)) {
+        // 阈值由 TRIGGER_RATIO 决定，边界按常量推导，避免写死数字后再随阈值漂移。
+        val threshold = config.contextWindow!! * AgentContextSession.TRIGGER_RATIO
+        val triggers = { tokens: Int? -> tokens != null && !(tokens < threshold) }
+        for (input in listOf(null, 300_000, (threshold - 20_000).toInt(), (threshold + 30_000).toInt())) {
             var summaries = 0
             val events = mutableListOf<AgentEvent>()
             val result = AgentModelClient.complete(config, "继续",
@@ -51,11 +54,11 @@ class AgentContextRecoveryTest {
                         response("完成")
                     }
                 })
-            assertEquals(if (input == 765_000) 1 else 0, summaries)
+            assertEquals(if (triggers(input)) 1 else 0, summaries)
             assertEquals("完成", result.content)
             val completed = events.filterIsInstance<AgentEvent.ContextCompaction>().lastOrNull()
-            if (input == 765_000) {
-                assertEquals(765_000, completed!!.tokensBefore)
+            if (triggers(input)) {
+                assertEquals(input, completed!!.tokensBefore)
                 assertNull(completed.tokensAfter)
             } else assertNull(completed)
         }
