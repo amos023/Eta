@@ -37,13 +37,15 @@ internal object SpeechSettingsRepository {
                 cipher.doFinal(bytes, 12, bytes.size - 12).toString(Charsets.UTF_8),
             )
         } catch (_: Exception) {
-            // 密钥已作废或密文损坏：丢弃旧密文并返回空凭据，让用户可以重新填写后保存，
-            // 而不是让整个语音设置页因为读不出旧凭据而无法保存。
+            // 密钥已作废或密文损坏：先清掉旧密文，再明确抛出。
+            // 以前这里静默返回空凭据，结果是用户以为从没配过、识别时又拿空凭据去请求，
+            // 只能看到「认证失败」。设置页、识别与播报三处都已捕获
+            // SpeechCredentialsUnavailable 并给出「请重新填写」的提示。
             runCatching {
                 context.getSharedPreferences("eta_speech_secrets", Context.MODE_PRIVATE)
                     .edit().remove("credentials").apply()
             }
-            SpeechCredentials()
+            throw SpeechCredentialsUnavailable()
         }
     }
 

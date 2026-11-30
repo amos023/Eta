@@ -47,7 +47,9 @@ internal class SpeechOssUpload(
     suspend fun retryPending(context: Context) {
         val pending = synchronized(LOCK) { preferences.getStringSet("pending", emptySet())!!.toList() }
         if (pending.isEmpty()) return
-        retryPending(SpeechSettingsRepository.credentials(context))
+        // 凭据读不出来（密钥作废/密文损坏）时放弃这一轮补传，等用户重新填写后再重试。
+        val secrets = runCatching { SpeechSettingsRepository.credentials(context) }.getOrNull() ?: return
+        retryPending(secrets)
     }
 
     suspend fun retryPending(secrets: SpeechCredentials) {
