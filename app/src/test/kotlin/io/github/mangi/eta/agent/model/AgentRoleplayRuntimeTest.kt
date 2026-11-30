@@ -31,14 +31,15 @@ class AgentRoleplayRuntimeTest {
     }
 
     @Test
-    fun characterReplacesIdentityButKeepsAgentToolsAndRealMemoryReadOnly() {
+    fun characterKeepsProviderPromptAndAgentToolsWhilePersonaLeadsVoiceAndMemoryStaysReadOnly() {
         val context = roleplay()
         val provider = provider { request ->
             val text = request.messages.toString()
             assertTrue(text.contains("林舟"))
             assertTrue(text.contains("工具合同"))
+            // Provider 提示词照常注入，角色身份与语气由后续人物设定决定。
+            assertTrue(text.contains("PROVIDER_IDENTITY"))
             assertFalse(text.contains("你是 Eta。"))
-            assertFalse(text.contains("PROVIDER_IDENTITY"))
             assertFalse(text.contains("现实工具操作仍由 Eta 完成"))
             assertTrue(text.contains("执行现实任务时也保持角色的身份和语气"))
             val names = (0 until request.tools.length()).map {
