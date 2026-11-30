@@ -7,6 +7,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 internal interface ConversationDao : ChunkedTextDao {
@@ -59,6 +60,13 @@ internal interface ConversationDao : ChunkedTextDao {
 
     @Query("SELECT * FROM conversation_todos WHERE conversation_id = :conversationId ORDER BY (status = 'done'), created_at DESC")
     suspend fun todosForConversation(conversationId: String): List<ConversationTodoEntity>
+
+    /** 面板与 @ 候选项都用 Flow：工具写入后界面立刻更新，不用手动重读。 */
+    @Query("SELECT * FROM conversation_todos ORDER BY (status = 'done'), created_at DESC")
+    fun todosFlow(): Flow<List<ConversationTodoEntity>>
+
+    @Query("SELECT * FROM conversation_todos WHERE conversation_id = :conversationId ORDER BY (status = 'done'), created_at DESC")
+    fun todosForConversationFlow(conversationId: String): Flow<List<ConversationTodoEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertTodo(todo: ConversationTodoEntity)

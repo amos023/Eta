@@ -19,7 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,7 +50,9 @@ internal data class TodoMentionItem(val id: String, val title: String)
 
 /** 顶栏菜单与聊天页之间的打开请求通道。 */
 internal object AgentTodoNavigation {
+
     private val requests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
     val openRequests = requests.asSharedFlow()
 
     fun requestOpen() {
@@ -62,6 +64,7 @@ internal object AgentTodoNavigation {
  * 会话待办面板：全局一份清单，每条记着来自哪个会话。
  *
  * 点圆点切换完成状态（完成移入折叠区，记录保留），长按删除由二次确认弹窗守住。
+ * 清单走 Room 的 Flow，Agent 在别的回合写入待办时这里会自己刷新。
  */
 @Composable
 internal fun AgentTodoSheet(
@@ -71,20 +74,22 @@ internal fun AgentTodoSheet(
     if (!visible) return
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var todos by remember { mutableStateOf<List<ConversationTodoEntity>>(emptyList()) }
+    val dao = remember(context) { EtaDatabase.get(context).conversationDao() }
+    val todos by remember(dao) { dao.todosFlow() }.collectAsState(initial = emptyList())
     var showDone by remember { mutableStateOf(false) }
     var deleteTarget by remember { mutableStateOf<ConversationTodoEntity?>(null) }
 
-    suspend fun reload() {
-        todos = withContext(Dispatchers.IO) {
-            EtaDatabase.get(context).conversationDao().todos()
-        }
-    }
-
-    LaunchedEffect(visible) { if (visible) reload() }
-
     val open = todos.filter { it.status != "done" }
     val done = todos.filter { it.status == "done" }
+
+    fun toggle(todo: ConversationTodoEntity, completed: Boolean) {
+        scope.launch {
+            withContext(Dispatchers.IO) {
+                if (completed) dao.completeTodo(todo.id, System.currentTimeMillis())
+                else dao.reopenTodo(todo.id)
+            }
+        }
+    }
 
     OverlayBottomSheet(
         show = true,
@@ -92,64 +97,52 @@ internal fun AgentTodoSheet(
         onDismissRequest = onDismissRequest,
         insideMargin = DpSize(0.dp, 0.dp),
     ) {
-        LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp)) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             if (open.isEmpty() && done.isEmpty()) {
-                item {
+                TodoEmptyState()
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 20.dp, end = 12.dp, top = 2.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Text(
-                        text = "还没有待办。跟我说「加入待办」，就会记在这里。",
+                        text = if (open.isEmpty()) "全部完成" else "${open.size} 项未完成",
                         style = MiuixTheme.textStyles.footnote1,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 24.dp),
+                        modifier = Modifier.weight(1f),
                     )
-                }
-            }
-            items(open, key = { it.id }) { todo ->
-                TodoRow(
-                    todo = todo,
-                    checked = false,
-                    onToggle = {
-                        scope.launch {
-                            withContext(Dispatchers.IO) {
-                                EtaDatabase.get(context).conversationDao()
-                                    .completeTodo(todo.id, System.currentTimeMillis())
-                            }
-                            reload()
-                        }
-                    },
-                    onLongPress = { deleteTarget = todo },
-                )
-            }
-            if (done.isNotEmpty()) {
-                item {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { showDone = !showDone }
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
+                    if (done.isNotEmpty()) {
                         Text(
-                            text = if (showDone) "已完成 ${done.size}（点此收起）" else "已完成 ${done.size}（点此展开）",
+                            text = if (showDone) "收起已完成" else "已完成 ${done.size}",
                             style = MiuixTheme.textStyles.footnote1,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            color = MiuixTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { showDone = !showDone }
+                                .padding(horizontal = 8.dp, vertical = 6.dp),
                         )
                     }
                 }
-                if (showDone) {
-                    items(done, key = { it.id }) { todo ->
+                LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp)) {
+                    items(open, key = { it.id }) { todo ->
                         TodoRow(
                             todo = todo,
-                            checked = true,
-                            onToggle = {
-                                scope.launch {
-                                    withContext(Dispatchers.IO) {
-                                        EtaDatabase.get(context).conversationDao().reopenTodo(todo.id)
-                                    }
-                                    reload()
-                                }
-                            },
+                            checked = false,
+                            onToggle = { toggle(todo, completed = true) },
                             onLongPress = { deleteTarget = todo },
                         )
+                    }
+                    if (showDone) {
+                        items(done, key = { it.id }) { todo ->
+                            TodoRow(
+                                todo = todo,
+                                checked = true,
+                                onToggle = { toggle(todo, completed = false) },
+                                onLongPress = { deleteTarget = todo },
+                            )
+                        }
                     }
                 }
             }
@@ -193,10 +186,7 @@ internal fun AgentTodoSheet(
                                 val id = todo.id
                                 deleteTarget = null
                                 scope.launch {
-                                    withContext(Dispatchers.IO) {
-                                        EtaDatabase.get(context).conversationDao().deleteTodo(id)
-                                    }
-                                    reload()
+                                    withContext(Dispatchers.IO) { dao.deleteTodo(id) }
                                 }
                             }
                             .padding(horizontal = 14.dp, vertical = 8.dp),
@@ -204,6 +194,34 @@ internal fun AgentTodoSheet(
                 }
             }
         }
+    }
+}
+
+/** 空状态：图标 + 主副文案居中，避免半屏空白里只有一行灰字。 */
+@Composable
+private fun TodoEmptyState() {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp, vertical = 40.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.RadioButtonUnchecked,
+            contentDescription = null,
+            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            modifier = Modifier.size(40.dp),
+        )
+        Text(
+            text = "还没有待办",
+            style = MiuixTheme.textStyles.body1,
+        )
+        Text(
+            text = "跟我说「加入待办」「别忘了」，或点聊天页菜单里的会话待办",
+            style = MiuixTheme.textStyles.footnote1,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        )
     }
 }
 
@@ -219,9 +237,8 @@ private fun TodoRow(
         modifier = Modifier
             .fillMaxWidth()
             .combinedClickable(onClick = {}, onLongClick = onLongPress)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 20.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Icon(
             imageVector = if (checked) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
@@ -232,23 +249,25 @@ private fun TodoRow(
                 .clip(CircleShape)
                 .clickable(onClick = onToggle),
         )
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = todo.conversationName.ifBlank { "未知会话" },
-                style = MiuixTheme.textStyles.footnote1,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
             Text(
                 text = todo.title,
                 style = MiuixTheme.textStyles.body2,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (todo.detail.isNotBlank()) {
+            val meta = listOfNotNull(
+                todo.conversationName.ifBlank { null },
+                todo.detail.ifBlank { null },
+            ).joinToString(" · ")
+            if (meta.isNotBlank()) {
                 Text(
-                    text = todo.detail,
+                    text = meta,
                     style = MiuixTheme.textStyles.footnote1,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     maxLines = 1,
