@@ -37,6 +37,7 @@ import io.github.mangi.eta.data.db.ConversationTodoEntity
 import io.github.mangi.eta.data.db.EtaDatabase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Icon
