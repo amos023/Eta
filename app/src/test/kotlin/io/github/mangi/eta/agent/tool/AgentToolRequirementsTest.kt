@@ -22,7 +22,12 @@ class AgentToolRequirementsTest {
             "github_list_issues",
             "github_read_file",
         )
-        assertEquals(AgentToolRequirements.toolNames - executionOnly - connectorOnly, tools.names())
+        // conversation_history 由运行时按 includeHistoryTool 单独注入，不在默认目录里。
+        val runtimeOnly = setOf("conversation_history")
+        assertEquals(
+            AgentToolRequirements.toolNames - executionOnly - connectorOnly - runtimeOnly,
+            tools.names(),
+        )
         executionOnly.forEach { name -> assertFalse("$name 仅保留执行兼容，不再向模型暴露", name in tools.names()) }
         assertEquals(tools.length(), tools.names().size)
         assertFalse(tools.toString().contains("rootRequirement"))
