@@ -315,8 +315,8 @@ class AgentContextCompactionTest {
             }, onEvent = events::add)
         assertEquals(finalText, result.content)
         assertTrue(events.filterIsInstance<AgentEvent.ContextCompaction>().any { it.phase == "failed" })
-        assertNotNull(result.contextSnapshot)
-        assertEquals(finalText, result.contextSnapshot!!.messages.last().content)
+        // 最终压缩失败时不写入上下文快照：不完整的结果不该进入后续请求的上下文。
+        assertNull(result.contextSnapshot)
         assertEquals(finalText, result.transcript.last().content)
     }
 
