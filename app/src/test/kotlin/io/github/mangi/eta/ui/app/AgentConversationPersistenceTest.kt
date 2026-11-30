@@ -191,20 +191,22 @@ class AgentConversationPersistenceTest {
         val loaded = AgentConversationStore.load(context)
         val persistence = AgentConversationPersistence(loaded)
         val tail = loaded.conversationsById.getValue("active")
-        assertEquals(172, tail.messageStartIndex)
+        // 载入窗口由 MESSAGE_LOAD_PAGE_SIZE 决定，未加载前缀 = 总数 - 窗口
+        val unloadedPrefix = messages.size - AgentConversationStore.MESSAGE_LOAD_PAGE_SIZE
+        assertEquals(unloadedPrefix, tail.messageStartIndex)
         installAudit()
 
         val appended = tail.copy(messages = tail.messages + AgentMessageUi("new-answer", "新回答"))
         persistence.save(context, loaded.copy(conversationsById = mapOf("active" to appended)))
 
         assertEquals(0, events("conversation_messages", "user-0"))
-        assertEquals(0, events("conversation_messages", "user-171"))
+        assertEquals(0, events("conversation_messages", "user-${unloadedPrefix - 1}"))
         assertEquals(messages + appended.messages.last(), AgentConversationStore.loadAllMessages(context, "active"))
 
         persistence.save(context, loaded.copy(conversationsById = mapOf("active" to appended.copy(messages = emptyList()))))
 
-        assertEquals(messages.take(172), AgentConversationStore.loadAllMessages(context, "active"))
-        assertEquals(0, events("conversation_messages", "user-171"))
+        assertEquals(messages.take(unloadedPrefix), AgentConversationStore.loadAllMessages(context, "active"))
+        assertEquals(0, events("conversation_messages", "user-${unloadedPrefix - 1}"))
     }
 
     @Test
@@ -261,7 +263,9 @@ class AgentConversationPersistenceTest {
         AgentConversationPersistence().save(context, snapshot(mapOf("active" to original)))
         val loaded = AgentConversationStore.load(context)
         val tail = loaded.conversationsById.getValue("active")
-        assertEquals(172, tail.messageStartIndex)
+        // 载入窗口由 MESSAGE_LOAD_PAGE_SIZE 决定，未加载前缀 = 总数 - 窗口
+        val unloadedPrefix = messages.size - AgentConversationStore.MESSAGE_LOAD_PAGE_SIZE
+        assertEquals(unloadedPrefix, tail.messageStartIndex)
         val editedContent = "修订".repeat(10_000)
         val revised = tail.copy(roleplayMessages = tail.roleplayMessages.copy(revisions = mapOf(
             "message-0" to RoleplayReplyRevision("正文-0", listOf("正文-0", editedContent), 1),

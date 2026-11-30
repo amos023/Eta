@@ -22,6 +22,7 @@ import io.github.mangi.eta.ui.model.ToolActivityMessageUi
 import io.github.mangi.eta.ui.model.ToolActivityStatusUi
 import io.github.mangi.eta.ui.model.UserMessageUi
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -333,16 +334,18 @@ class AgentConversationStoreTest {
 
         assertEquals(60, snapshot.conversationsById.size)
         val restored = snapshot.conversationsById.getValue("conv-0")
-        assertEquals(128, restored.messages.size)
-        assertEquals(3, restored.messageStartIndex)
-        assertTrue(restored.hasEarlierMessages)
-        assertEquals("assistant-129", (restored.messages.last() as AgentMessageUi).content)
+        // 载入窗口为 MESSAGE_LOAD_PAGE_SIZE（256），已能装下整段会话，
+        // 所以全部载入、起始位置为 0、没有更早的分页。
+        assertEquals(primaryMessages.size, restored.messages.size)
+        assertEquals(0, restored.messageStartIndex)
+        assertFalse(restored.hasEarlierMessages)
+        assertEquals((primaryMessages.last() as AgentMessageUi).content, (restored.messages.last() as AgentMessageUi).content)
         assertTrue(snapshot.conversationsById.filterKeys { it != "conv-0" }.values.none { it.isConversationLoaded })
         val earlier = runBlocking { AgentConversationStore.loadEarlierMessages(context, "conv-0", restored.messageStartIndex) }
         assertEquals(0, earlier.startIndex)
         assertFalse(earlier.hasEarlierMessages)
         assertEquals(primaryMessages, earlier.messages + restored.messages)
-        assertEquals(longContent, (earlier.messages.first() as UserMessageUi).content)
+        assertEquals(longContent, (restored.messages.first() as UserMessageUi).content)
         assertEquals(primaryMessages, runBlocking { AgentConversationStore.loadAllMessages(context, "conv-0") })
     }
 
@@ -561,7 +564,7 @@ class AgentConversationStoreTest {
     }
 
     @Test
-    fun creatingConversationKeepsEmptyStateOutOfHistoryAndDatabase() {
+    fun creatingConversationAllocatesPersistentIdButWritesNoMessages() {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         try {
             val state = AgentAppState(context, scope)
@@ -569,13 +572,12 @@ class AgentConversationStoreTest {
             state.createConversation()
             state.createConversation()
 
-            assertEquals(null, state.conversationPaneState.selectedConversationId)
-            assertTrue(state.conversationPaneState.conversations.isEmpty())
-            assertTrue(
-                runBlocking {
-                    EtaDatabase.get(context).conversationDao().conversations().isEmpty()
-                }
-            )
+            // 新建会话会立即分配持久 id 并登记到侧栏（从第一条消息起就有独立工作区），
+            // 但不应产生任何消息记录。
+            val id = state.conversationPaneState.selectedConversationId
+            assertNotNull(id)
+            assertTrue(state.conversationPaneState.conversations.any { it.id == id })
+            assertTrue(runBlocking { AgentConversationStore.loadAllMessages(context, id!!).isEmpty() })
         } finally {
             scope.cancel()
         }
