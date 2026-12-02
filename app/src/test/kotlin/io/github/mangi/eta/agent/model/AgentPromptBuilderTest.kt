@@ -117,9 +117,9 @@ class AgentPromptBuilderTest {
         // 系统消息条数会随规则增减变化（选项块规则已移除），这里只锁定「system 全在前、
         // 历史与当前输入在后」这个结构，避免每加一条规则就要改数字。
         val roles = messages.roles()
-        val systemCount = roles.count { it == "system" }
-        assertEquals(systemCount, roles.takeWhile { it == "system" }.size)
-        assertEquals(listOf("user", "assistant", "user"), roles.drop(systemCount))
+        val leadingSystemCount = roles.count { it == "system" }
+        assertEquals(leadingSystemCount, roles.takeWhile { it == "system" }.size)
+        assertEquals(listOf("user", "assistant", "user"), roles.drop(leadingSystemCount))
         assertTrue(messages.systemContents().any { it.contains("自定义系统约束") })
         assertTrue(messages.systemContents().any { it.contains("只有系统保护后端可用时才会请求有限重绑") })
         assertTrue(messages.systemContents().any { it.contains("不要改用坐标或 Shell 重放") })
