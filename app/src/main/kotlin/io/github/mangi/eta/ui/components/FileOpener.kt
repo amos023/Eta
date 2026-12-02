@@ -5,6 +5,30 @@ import android.content.Intent
 import android.webkit.MimeTypeMap
 import android.widget.Toast
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.border
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.InsertDriveFile
+import androidx.compose.material.icons.rounded.PictureAsPdf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import io.github.mangi.eta.data.model.AppearanceUiStyle
+import io.github.mangi.eta.ui.app.LocalUiStyle
+import io.github.mangi.eta.ui.components.coui.CouiIcon
+import com.itos.coui.layout.CouiPageDefaults
+import com.itos.coui.text.CouiTextKind
+import com.itos.coui.text.Text as CouiText
+import com.itos.coui.theme.CouiTheme
+import top.yukonga.miuix.kmp.basic.Icon
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -101,15 +125,24 @@ private const val MAX_PATH_CHIPS = 3
 
 internal fun extractOpenablePaths(content: String): List<String> =
     OPENABLE_PATH_PATTERN.findAll(content)
-        .map { it.value.trimEnd('.', ',', ';', '；', ')', '）', '。') }
+        .map { it.value.trimEnd('.', ',', ';', '；', ')', '）', '。', '`', '"', '\'') }
         // 末段必须像个文件名，避免把 /data/data/xxx 这种目录当成可点文件。
         .filter { path -> path.substringAfterLast('/').contains('.') }
         .distinct()
         .take(MAX_PATH_CHIPS)
         .toList()
 
-/** 消息下方的路径胶囊：点一下直接用外部应用打开。 */
-@OptIn(ExperimentalLayoutApi::class)
+/** 按扩展名挑一个能一眼认出的图标。 */
+private fun pathIcon(name: String): ImageVector = when (name.substringAfterLast('.', "").lowercase()) {
+    "html", "htm", "md", "json", "kt", "java", "py", "js", "ts", "css", "xml", "yml", "yaml", "sh", "txt" ->
+        Icons.Rounded.Code
+    "png", "jpg", "jpeg", "webp", "gif", "svg", "heic" -> Icons.Rounded.Image
+    "pdf" -> Icons.Rounded.PictureAsPdf
+    else -> Icons.Rounded.InsertDriveFile
+}
+
+/** 消息下方的路径胶囊：点一下打开文件，长按复制完整路径。 */
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 internal fun MessagePathChips(
     paths: List<String>,
@@ -117,6 +150,10 @@ internal fun MessagePathChips(
 ) {
     if (paths.isEmpty()) return
     val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
+    val couiColors = CouiPageDefaults.themeColors(CouiTheme.isDark)
+    val shape = RoundedCornerShape(10.dp)
     FlowRow(
         modifier = modifier.padding(top = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -124,18 +161,57 @@ internal fun MessagePathChips(
     ) {
         paths.forEach { path ->
             val name = path.substringAfterLast('/')
-            Text(
-                text = name,
-                style = MiuixTheme.textStyles.footnote2,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(MiuixTheme.colorScheme.surfaceContainer)
-                    .clickable { FileOpener.open(context, path) }
-                    .padding(horizontal = 10.dp, vertical = 5.dp),
-            )
+            val pill = Modifier
+                .clip(shape)
+                .background(MiuixTheme.colorScheme.surfaceContainer)
+                .border(0.5.dp, MiuixTheme.colorScheme.dividerLine, shape)
+                .combinedClickable(
+                    onClick = { FileOpener.open(context, path) },
+                    onLongClick = {
+                        clipboard.setText(AnnotatedString(path))
+                        Toast.makeText(context, "已复制路径", Toast.LENGTH_SHORT).show()
+                    },
+                )
+                .padding(start = 8.dp, end = 10.dp, top = 6.dp, bottom = 6.dp)
+            Row(
+                modifier = pill,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val tint = MiuixTheme.colorScheme.primary
+                if (isCoui) {
+                    CouiIcon(
+                        imageVector = pathIcon(name),
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp),
+                        tint = tint,
+                    )
+                } else {
+                    Icon(
+                        imageVector = pathIcon(name),
+                        contentDescription = null,
+                        tint = tint,
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
+                Spacer(Modifier.width(6.dp))
+                if (isCoui) {
+                    CouiText(
+                        text = name,
+                        kind = CouiTextKind.ItemSummary,
+                        color = couiColors.title,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                } else {
+                    Text(
+                        text = name,
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = MiuixTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
     }
 }
