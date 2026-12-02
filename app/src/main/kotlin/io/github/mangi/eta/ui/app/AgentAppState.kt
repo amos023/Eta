@@ -2609,6 +2609,12 @@ internal class AgentAppState(
                 runMessageProjector.finalizeRun(runId, messages),
                 if (result.ok) "上下文压缩完成" else result.error ?: "上下文压缩已停止")
         }
+        if (result.optionsJson.isNotBlank()) {
+            // present_options 可能在正文之前调用，事件到达时助手消息还没建；结果回来时补一次。
+            updateRunTrace(runId) { messages ->
+                runMessageProjector.attachOptions(runId, result.optionsJson, messages)
+            }
+        }
         if (result.contextSnapshotRef.isBlank()) {
             applyConversationHistoryResult(runId, result.transcript, result.contextSnapshot, !result.ok || result.contextSnapshot != null)
         }

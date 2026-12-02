@@ -266,6 +266,8 @@ internal object AgentRuntimeWire {
         val contextSnapshotRef: String = "",
         val operation: String = OP_CHAT,
         val rewriteTargetMessageId: String? = null,
+        /** 本轮模型用 present_options 交回的选项；空表示这轮没有选项。 */
+        val optionsJson: String = "",
     )
 
     data class EntryHandoff(

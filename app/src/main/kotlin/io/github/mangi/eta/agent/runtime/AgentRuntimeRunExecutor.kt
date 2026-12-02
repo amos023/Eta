@@ -190,6 +190,7 @@ internal class AgentRuntimeRunExecutor(
                     entrySurfaceGuard, checkpointRecorder,
                 )
             }
+            val pendingOptions = java.util.concurrent.atomic.AtomicReference<String?>(null)
             val executor = AgentLocalTools(
                 context = appContext,
                 logger = AndroidAgentLogger,
@@ -197,6 +198,7 @@ internal class AgentRuntimeRunExecutor(
                 conversationId = conversationId.orEmpty(),
                 sourceMessageId = "user-${request.runId}",
                 onPresentOptions = { optionsJson ->
+                    pendingOptions.set(optionsJson)
                     acceptEvent(
                         session,
                         AgentEvent.OptionsPresented(request.runId, optionsJson),
@@ -418,6 +420,7 @@ internal class AgentRuntimeRunExecutor(
                 content = completedResponse.content,
                 reasoningContent = completedResponse.reasoningContent,
                 transcript = completedResponse.transcript,
+                optionsJson = pendingOptions.get().orEmpty(),
                 contextSnapshot = completedResponse.contextSnapshot?.copy(operationId = request.runId),
                 operation = request.operation,
                 rewriteTargetMessageId = request.rewriteTargetMessageId,
