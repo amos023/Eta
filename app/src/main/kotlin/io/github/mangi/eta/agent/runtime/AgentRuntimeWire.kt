@@ -731,6 +731,11 @@ internal object AgentRuntimeWire {
                 putString(KEY_TYPE, "gui_control_changed")
                 putString("status", event.status.wireValue)
             }
+            is AgentEvent.OptionsPresented -> {
+                putString(KEY_TYPE, "options_presented")
+                putString("run_id", event.runId)
+                putString("options_json", event.optionsJson)
+            }
             is AgentEvent.RunStarted -> {
                 putString(KEY_TYPE, "run_started")
                 putInt("initial_images", event.initialImages)
@@ -908,6 +913,10 @@ internal object AgentRuntimeWire {
     fun eventFromBundle(bundle: Bundle): AgentEvent? = when (bundle.getString(KEY_TYPE)) {
         "gui_control_changed" -> GuiControlStatus.fromWireValue(bundle.getString("status").orEmpty())
             ?.let { AgentEvent.GuiControlChanged(it) }
+        "options_presented" -> AgentEvent.OptionsPresented(
+            runId = bundle.getString("run_id").orEmpty(),
+            optionsJson = bundle.getString("options_json").orEmpty(),
+        )
         "run_started" -> AgentEvent.RunStarted(
             initialImages = bundle.getInt("initial_images"),
             initialImageBytes = bundle.getInt("initial_image_bytes"),

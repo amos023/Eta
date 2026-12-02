@@ -50,6 +50,7 @@ private fun AgentOverlayState.projectEvent(event: AgentEvent): AgentOverlayState
         GuiControlStatus.Acquired -> copy(phase = AgentOverlayPhase.RUNNING, status = AgentOverlayStatus.Continuing)
         GuiControlStatus.Waiting, GuiControlStatus.Released -> this
     }
+    is AgentEvent.OptionsPresented -> this
     is AgentEvent.RunStarted -> copy(phase = AgentOverlayPhase.RUNNING, status = AgentOverlayStatus.Reasoning, detailText = "")
     is AgentEvent.RoundStarted -> copy(round = event.round).thinkingUnlessWorking()
     is AgentEvent.ProviderRequestStarted -> copy(round = event.round).thinkingUnlessWorking()
