@@ -43,12 +43,18 @@ object MessageOptionsParser {
     private val startRegex = Regex("""\[\[options(:multi)?\]\]""", RegexOption.IGNORE_CASE)
     private const val END_TAG = "[[/options]]"
 
-    /** 解析正文中的第一个选项块；没有或格式不完整时返回 null。 */
+    /** 选项块体量上限：超过这个长度基本是把正文吞进来了。 */
+    private const val MAX_BLOCK_CHARS = 1_500
+
+    /**
+     * 解析正文中的选项块；没有或格式不完整时返回 null。
+     *
+     * 从后往前找，并且要求 `[[options]]` 独占行首——正文里提到这个字面量（比如讨论解析规则）
+     * 时不会被当成块起点，否则会把中间整段正文吞成选项。
+     */
     fun parse(content: String): MessageOptionsBlock? {
-        val start = startRegex.find(content) ?: return null
-        val endIndex = content.indexOf(END_TAG, start.range.last + 1)
-        if (endIndex < 0) return null
-        val body = content.substring(start.range.last + 1, endIndex)
+        val span = locateBlock(content) ?: return null
+        val body = content.substring(span.start.range.last + 1, span.endIndex)
         var question: String? = null
         val options = mutableListOf<String>()
         body.lineSequence().forEach { raw ->
@@ -71,7 +77,7 @@ object MessageOptionsParser {
             options = cleaned,
             // 显式标了 [[options:multi]] 就多选；否则按项数走：
             // 两项严格单选（两项还多选没有意义），两项以上按多选。
-            multiSelect = start.groupValues[1].isNotEmpty() ||
+            multiSelect = span.start.groupValues[1].isNotEmpty() ||
                 cleaned.size > SINGLE_SELECT_MAX,
         )
     }
@@ -94,6 +100,8 @@ object MessageOptionsParser {
             i--
         }
         if (collected.size !in 2..6) return null
+        // 长句罗列不是选项，通常是把正文的编号段落误吞了。
+        if (collected.any { it.length > 60 }) return null
         var j = i
         while (j >= 0 && lines[j].isBlank()) j--
         if (j < 0) return null
@@ -211,11 +219,36 @@ object MessageOptionsParser {
     }
 
     /** 去掉选项块，正文只保留叙述部分，避免同一段内容出现两次。 */
+    private data class BlockSpan(val start: MatchResult, val endIndex: Int)
+
+    /** 从后往前定位真正的块：行首起始、块体不过长、正文里没有 Markdown 标题。 */
+    private fun locateBlock(content: String): BlockSpan? {
+        startRegex.findAll(content).toList().asReversed().forEach { match ->
+            if (!isAtLineStart(content, match.range.first)) return@forEach
+            val endIndex = content.indexOf(END_TAG, match.range.last + 1)
+            if (endIndex < 0) return@forEach
+            val body = content.substring(match.range.last + 1, endIndex)
+            if (body.length > MAX_BLOCK_CHARS) return@forEach
+            if (body.lineSequence().any { it.trimStart().startsWith("#") }) return@forEach
+            return BlockSpan(match, endIndex)
+        }
+        return null
+    }
+
+    private fun isAtLineStart(content: String, index: Int): Boolean {
+        var i = index - 1
+        while (i >= 0) {
+            val c = content[i]
+            if (c == '\n') return true
+            if (!c.isWhitespace()) return false
+            i--
+        }
+        return true
+    }
+
     fun stripBlock(content: String): String {
-        val start = startRegex.find(content) ?: return content
-        val endIndex = content.indexOf(END_TAG, start.range.last + 1)
-        if (endIndex < 0) return content
-        return (content.removeRange(start.range.first, endIndex + END_TAG.length))
+        val span = locateBlock(content) ?: return content
+        return (content.removeRange(span.start.range.first, span.endIndex + END_TAG.length))
             .trim()
             .replace(Regex("\n{3,}"), "\n\n")
     }

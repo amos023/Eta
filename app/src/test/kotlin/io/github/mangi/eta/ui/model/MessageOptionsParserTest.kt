@@ -14,6 +14,30 @@ import org.junit.Test
  */
 class MessageOptionsParserTest {
     @Test
+    fun mentionsOfTheTagInsideProseDoNotSwallowTheBody() {
+        // 正文里讨论这个标记本身时，不能把中间整段文字吞成选项。
+        val content = """
+            解析规则里提到 `[[options]]` 是客户端的专用标记。
+            1. 第一条正文列表
+            2. 第二条正文列表
+            [[options]]
+            问题：选哪个
+            - 甲
+            - 乙
+            [[/options]]
+        """.trimIndent()
+
+        val block = MessageOptionsParser.parse(content)
+        assertNotNull(block)
+        assertEquals(listOf("甲", "乙"), block!!.options)
+        assertEquals("选哪个", block.question)
+
+        val stripped = MessageOptionsParser.stripBlock(content)
+        assertTrue(stripped.contains("第一条正文列表"))
+        assertFalse(stripped.contains("[[options]]"))
+    }
+
+    @Test
     fun parsesExplicitBlock() {
         val block = MessageOptionsParser.parse(
             """
