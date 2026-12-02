@@ -56,6 +56,14 @@ internal object FileOpener {
     /** 默认外部打开器：NP 管理器。 */
     const val DEFAULT_PACKAGE = "com.wn.app.np"
 
+    /** 已知类型直接交给 NP 的专用预览页，省掉系统「打开方式」选择器。 */
+    private val directComponents = mapOf(
+        "html" to android.content.ComponentName(DEFAULT_PACKAGE, "player.normal.np.activity.HtmlPreviewActivity"),
+        "htm" to android.content.ComponentName(DEFAULT_PACKAGE, "player.normal.np.activity.HtmlPreviewActivity"),
+        "md" to android.content.ComponentName(DEFAULT_PACKAGE, "player.normal.np.activity.MarkdownPreviewActivity"),
+        "markdown" to android.content.ComponentName(DEFAULT_PACKAGE, "player.normal.np.activity.MarkdownPreviewActivity"),
+    )
+
     fun open(context: Context, rawPath: String, preferredPackage: String = DEFAULT_PACKAGE) {
         val path = rawPath.trim().trim('`', '"', '\'')
         val file = File(path)
@@ -88,9 +96,28 @@ internal object FileOpener {
         val mime = context.contentResolver.getType(uri)
             ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
             ?: "*/*"
+        // html / markdown 直接进 NP 的预览页：用户点一次就该看到内容，不该再挑一次应用。
+        directComponents[extension]?.let { component ->
+            if (openComponent(context, uri, mime, component)) return
+        }
         if (openWith(context, uri, mime, preferredPackage)) return
         if (openWith(context, uri, mime, null)) return
         toast(context, "没有可打开该文件的应用")
+    }
+
+    /** 指定组件的打开；组件不存在或拒收时返回 false，交回通用流程。 */
+    private fun openComponent(
+        context: Context,
+        uri: android.net.Uri,
+        mime: String,
+        component: android.content.ComponentName,
+    ): Boolean {
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, mime)
+            this.component = component
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        return runCatching { context.startActivity(intent) }.isSuccess
     }
 
     private fun openWith(context: Context, uri: android.net.Uri, mime: String, pkg: String?): Boolean = try {
