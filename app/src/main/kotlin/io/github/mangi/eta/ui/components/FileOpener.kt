@@ -96,13 +96,45 @@ internal object FileOpener {
         val mime = context.contentResolver.getType(uri)
             ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
             ?: "*/*"
-        // html / markdown 直接进 NP 的预览页：用户点一次就该看到内容，不该再挑一次应用。
+        // 优先 NP 的专用预览页（html / markdown）。
         directComponents[extension]?.let { component ->
             if (openComponent(context, uri, mime, component)) return
         }
+        // 其余类型也直接打开：自己挑一个匹配的 activity，不再让系统弹「打开方式」。
+        if (openDirect(context, uri, mime)) return
         if (openWith(context, uri, mime, preferredPackage)) return
         if (openWith(context, uri, mime, null)) return
+        if (locateInManager(context, file)) return
         toast(context, "没有可打开该文件的应用")
+    }
+
+    /** 最后一档：打开不了就让 NP 定位到文件所在位置，而不是只弹一句提示。 */
+    private fun locateInManager(context: Context, file: File): Boolean {
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            component = android.content.ComponentName(DEFAULT_PACKAGE, "player.normal.np.activity.NPLocateActivity")
+            setDataAndType(android.net.Uri.fromFile(file), "*/*")
+            putExtra("path", file.absolutePath)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return runCatching { context.startActivity(intent) }.isSuccess
+    }
+
+    /** 直接打开：在匹配的 activity 里优先选 NP，其次任意一个，跳过系统选择器。 */
+    private fun openDirect(context: Context, uri: android.net.Uri, mime: String): Boolean {
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, mime)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        val resolved = runCatching {
+            context.packageManager.queryIntentActivities(intent, 0)
+        }.getOrNull().orEmpty()
+        val target = resolved.firstOrNull { it.activityInfo.packageName == DEFAULT_PACKAGE }
+            ?: resolved.firstOrNull()
+            ?: return false
+        val explicit = Intent(intent).apply {
+            component = android.content.ComponentName(target.activityInfo.packageName, target.activityInfo.name)
+        }
+        return runCatching { context.startActivity(explicit) }.isSuccess
     }
 
     /** 指定组件的打开；组件不存在或拒收时返回 false，交回通用流程。 */
