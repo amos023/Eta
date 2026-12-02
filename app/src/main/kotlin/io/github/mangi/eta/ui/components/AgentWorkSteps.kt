@@ -45,7 +45,8 @@ internal fun List<AgentChatMessageUi>.toWorkSteps(): List<AgentWorkStep> = build
     // 里面的 ThinkingRow 若自行返回，就会留下一个只有图标没有文字的空节点。
     // 占位态（仍在流式且尚无内容）要保留，否则等待动画没有落点。
     val visible = this@toWorkSteps.filterNot { message ->
-        message is ThinkingMessageUi && message.content.isBlank() && !message.isStreaming
+        (message is ThinkingMessageUi && message.content.isBlank() && !message.isStreaming) ||
+            (message is ToolActivityMessageUi && message.toolName in HIDDEN_TOOLS)
     }
 
     visible.forEach { message ->
@@ -65,6 +66,12 @@ internal fun List<AgentChatMessageUi>.toWorkSteps(): List<AgentWorkStep> = build
 
 private val UNGROUPED_TOOLS = setOf("browser_use", "subagent")
 
+/**
+ * 不进入工作过程时间线的工具：present_options 的结果就是正文下面的按钮，
+ * 「调用 1 个工具」这行没有额外信息，留着只会把按钮和正文隔开。
+ */
+internal val HIDDEN_TOOLS = setOf("present_options")
+
 /** 折叠后的工作过程摘要所需计数。 */
 internal data class AgentWorkSummary(
     val thinkingCount: Int,
@@ -72,11 +79,14 @@ internal data class AgentWorkSummary(
     val failedCount: Int,
 )
 
-internal fun List<AgentChatMessageUi>.workSummary(): AgentWorkSummary = AgentWorkSummary(
-    thinkingCount = count { it is ThinkingMessageUi && (it.content.isNotBlank() || it.isStreaming) },
-    toolCount = count { it is ToolActivityMessageUi },
-    failedCount = count { it is ToolActivityMessageUi && it.status == ToolActivityStatusUi.Failed },
-)
+internal fun List<AgentChatMessageUi>.workSummary(): AgentWorkSummary {
+    val tools = filterIsInstance<ToolActivityMessageUi>().filter { it.toolName !in HIDDEN_TOOLS }
+    return AgentWorkSummary(
+        thinkingCount = count { it is ThinkingMessageUi && (it.content.isNotBlank() || it.isStreaming) },
+        toolCount = tools.size,
+        failedCount = tools.count { it.status == ToolActivityStatusUi.Failed },
+    )
+}
 
 /**
  * 折叠行下方的一行结果。成功的常态结果（如“完成”）不占行；终端输出取最后一行，

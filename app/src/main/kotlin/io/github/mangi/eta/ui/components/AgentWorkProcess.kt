@@ -95,7 +95,9 @@ internal fun AgentWorkProcess(
 ) {
     val running = messages.any { message ->
         (message is ThinkingMessageUi && message.isStreaming) ||
-            (message is ToolActivityMessageUi && message.status == ToolActivityStatusUi.Running)
+            (message is ToolActivityMessageUi &&
+                message.toolName !in HIDDEN_TOOLS &&
+                message.status == ToolActivityStatusUi.Running)
     }
     val steps = remember(messages) { messages.toWorkSteps() }
     // null 表示自动模式；用户点过之后只认手动选择。
@@ -157,7 +159,9 @@ private fun AgentWorkHeader(
     onClick: () -> Unit,
 ) {
     val runningTool = messages.lastOrNull { message ->
-        message is ToolActivityMessageUi && message.status == ToolActivityStatusUi.Running
+        message is ToolActivityMessageUi &&
+            message.toolName !in HIDDEN_TOOLS &&
+            message.status == ToolActivityStatusUi.Running
     } as? ToolActivityMessageUi
     val summary = remember(messages) { messages.workSummary() }
     val text = when {

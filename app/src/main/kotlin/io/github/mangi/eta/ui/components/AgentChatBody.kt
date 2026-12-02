@@ -1207,11 +1207,14 @@ internal fun List<AgentChatMessageUi>.toTimelineEntries(
     }
 
     this@toTimelineEntries.forEach { message ->
-        if (message.isWorkProcessMessage()) {
-            workMessages += message
-        } else {
-            flushWorkProcess(atTail = false)
-            add(AgentTimelineEntry.Message(message))
+        when {
+            // present_options 只留正文下面的按钮，工具行本身不占时间线位置。
+            message is ToolActivityMessageUi && message.toolName in HIDDEN_TOOLS -> Unit
+            message.isWorkProcessMessage() -> workMessages += message
+            else -> {
+                flushWorkProcess(atTail = false)
+                add(AgentTimelineEntry.Message(message))
+            }
         }
     }
     flushWorkProcess(atTail = true)
