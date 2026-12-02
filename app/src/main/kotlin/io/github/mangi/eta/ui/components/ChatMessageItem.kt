@@ -1733,10 +1733,13 @@ private fun MessageOptionsButtons(
                         shape = RoundedCornerShape(12.dp),
                     )
                     .clickable(enabled = active) {
-                        selected = if (!payload.multi) {
-                            if (isSelected) emptySet() else setOf(option)
+                        if (!payload.multi) {
+                            // 单选点一下就是拍板，不再让用户多按一次确认。
+                            selected = setOf(option)
+                            submitted = true
+                            onSubmit(option)
                         } else {
-                            if (isSelected) selected - option else selected + option
+                            selected = if (isSelected) selected - option else selected + option
                         }
                     }
                     .padding(horizontal = 14.dp, vertical = 12.dp),
@@ -1766,7 +1769,7 @@ private fun MessageOptionsButtons(
                 style = MiuixTheme.textStyles.footnote1,
                 color = colors.onSurfaceVariantSummary,
             )
-        } else {
+        } else if (payload.multi) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
