@@ -978,8 +978,11 @@ private fun AgentMessageBlock(
     val keepStreamingMarkdown = remember(message.id) { message.isStreaming }
     // 历史遗留的选项块与是否渲染 Markdown 无关：先无条件剥掉，
     // 否则 renderMarkdown=false 的那批消息会把 [[options]] 原样露出来。
-    val displayContent = remember(message.content) {
-        MessageOptionsParser.stripBlock(message.content)
+    // 消息带工具选项时，正文里模型自己写的同一份列表也要去掉，只留按钮。
+    val displayContent = remember(message.content, message.optionsJson) {
+        val stripped = MessageOptionsParser.stripBlock(message.content)
+        if (message.optionsJson.isBlank()) stripped
+        else trimDuplicatedOptions(stripped, message.optionsJson)
     }
     DisposableEffect(retainedStreamingState) {
         retainedStreamingState?.attachContent()
@@ -1673,6 +1676,47 @@ private fun SuggestionChipsRow(
             }
         }
     }
+}
+
+/** 正文末尾如果又抄了一遍与工具选项相同的列表，连同它前面的那句问话一起删掉。 */
+private fun trimDuplicatedOptions(content: String, optionsJson: String): String {
+    val payload = parseOptionsPayload(optionsJson) ?: return content
+    val optionSet = payload.options.map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+    if (optionSet.isEmpty()) return content
+
+    val lines = content.lines().toMutableList()
+    var end = lines.lastIndex
+    while (end >= 0 && lines[end].isBlank()) end--
+    if (end < 0) return content
+
+    val numbered = Regex("""^\d{1,2}[.、)]\s*(.+)$""")
+    var index = end
+    val removed = mutableListOf<String>()
+    while (index >= 0) {
+        val text = lines[index].trim()
+        val bullet = when {
+            text.startsWith("- ") -> text.removePrefix("- ")
+            text.startsWith("* ") -> text.removePrefix("* ")
+            else -> numbered.find(text)?.groupValues?.get(1)
+        }
+        if (bullet == null) break
+        removed += bullet.trim()
+        index--
+    }
+    if (removed.isEmpty() || removed.none { it in optionSet }) return content
+
+    var cut = index + 1
+    var probe = index
+    while (probe >= 0 && lines[probe].isBlank()) probe--
+    if (probe >= 0) {
+        val question = lines[probe].trim()
+        if (question.endsWith("？") || question.endsWith("?") ||
+            question.contains("选定") || question.contains("选哪个") || question.contains("哪个")
+        ) {
+            cut = probe
+        }
+    }
+    return lines.subList(0, cut).joinToString("\n").trimEnd()
 }
 
 private data class OptionsPayload(

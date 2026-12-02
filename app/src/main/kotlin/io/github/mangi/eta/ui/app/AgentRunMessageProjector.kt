@@ -292,9 +292,14 @@ internal class AgentRunMessageProjector(
         if (optionsJson.isBlank()) return messages
         val index = messages.indexOfLast { it is AgentMessageUi && isAssistantMessageForRun(it.id, runId) }
         if (index < 0) return messages
-        return messages.toMutableList().also { list ->
-            val message = list[index] as AgentMessageUi
-            list[index] = message.copy(optionsJson = optionsJson)
+        // 同一轮可能先有事件、后有结果兜底；只保留最后一条上的选项，避免同一条回复出现两组按钮。
+        return messages.mapIndexed { position, message ->
+            if (message !is AgentMessageUi) return@mapIndexed message
+            when {
+                position == index -> message.copy(optionsJson = optionsJson)
+                message.optionsJson.isNotEmpty() -> message.copy(optionsJson = "")
+                else -> message
+            }
         }
     }
 
