@@ -133,6 +133,15 @@ internal interface ConversationDao : ChunkedTextDao {
         restoreText("conversations", conversationId, "roleplay", it)
     }
 
+    /** 一次性清理历史正文用：把清理后的文本按分片规则写回。 */
+    @Query("UPDATE conversation_messages SET content = :content WHERE id = :id")
+    suspend fun updateMessageContentRaw(id: String, content: String)
+
+    @Transaction
+    suspend fun replaceMessageContent(id: String, text: String) {
+        updateMessageContentRaw(id, storeText("conversation_messages", id, "content", text))
+    }
+
     @Query("SELECT * FROM conversation_messages ORDER BY conversation_id ASC, sort_index ASC")
     suspend fun messageRows(): List<ConversationMessageEntity>
 

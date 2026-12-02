@@ -1,5 +1,6 @@
 package io.github.mangi.eta
 
+import io.github.mangi.eta.ui.app.LegacyOptionBlockPurge
 import io.github.mangi.eta.agent.voice.SpeechOssUpload
 import android.app.Activity
 import android.app.Application
@@ -57,6 +58,7 @@ class EtaApp : Application(), XposedServiceHelper.OnServiceListener {
         TerminalRuntime.initialize(this)
         RootAccess.initialize(this)
         applicationScope.launch { TerminalRuntime.backgroundJobs(this@EtaApp).resume() }
+        applicationScope.launch { LegacyOptionBlockPurge.runIfNeeded(this@EtaApp) }
         SettingsDataStore.init(this)
         // 不能在这里 runBlocking 读 DataStore：Application.onCreate 在 UI 线程上，
         // 同步等磁盘会让首帧整体推迟数百毫秒。改为后台读取、回到主线程再应用，
