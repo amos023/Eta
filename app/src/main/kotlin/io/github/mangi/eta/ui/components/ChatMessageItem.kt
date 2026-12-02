@@ -111,6 +111,7 @@ import io.github.mangi.eta.ui.app.LocalUiStyle
 import io.github.mangi.eta.ui.markdown.EditorialLineHeightStyle
 import io.github.mangi.eta.ui.markdown.MarkdownTone
 import io.github.mangi.eta.ui.model.MessageOptionsParser
+import org.json.JSONObject
 import io.github.mangi.eta.ui.markdown.StaticMarkdown
 import io.github.mangi.eta.ui.markdown.StreamingMarkdown
 import io.github.mangi.eta.ui.markdown.StreamingMarkdownState
@@ -1053,6 +1054,14 @@ private fun AgentMessageBlock(
                 }
                 // 正文里出现的绝对路径做成可点胶囊，省得再去文件管理器里找。
                 MessagePathChips(paths = remember(displayContent) { extractOpenablePaths(displayContent) })
+                // 选项来自 present_options 工具写入的字段，不再解析正文。
+                message.optionsJson.takeIf { it.isNotBlank() }?.let { payload ->
+                    MessageOptionsButtons(
+                        json = payload,
+                        enabled = messageActionsEnabled,
+                        onSubmit = onOptionSubmit,
+                    )
+                }
             }
             message.content.isNotBlank() -> {
                 SelectionContainer {
@@ -1663,6 +1672,126 @@ private fun SuggestionChipsRow(
                     text = prompt,
                     style = MiuixTheme.textStyles.footnote1,
                     color = MiuixTheme.colorScheme.onSurface,
+                )
+            }
+        }
+    }
+}
+
+private data class OptionsPayload(
+    val question: String,
+    val options: List<String>,
+    val multi: Boolean,
+)
+
+private fun parseOptionsPayload(json: String): OptionsPayload? = runCatching {
+    val obj = JSONObject(json)
+    val array = obj.optJSONArray("options") ?: return@runCatching null
+    val options = (0 until array.length())
+        .mapNotNull { index -> array.optString(index).trim().takeIf { it.isNotEmpty() } }
+    if (options.isEmpty()) return@runCatching null
+    OptionsPayload(
+        question = obj.optString("question").trim(),
+        options = options,
+        multi = obj.optBoolean("multi", false),
+    )
+}.getOrNull()
+
+/** 选项按钮：数据来自消息字段，勾选后拼成一条用户消息发出去。 */
+@Composable
+private fun MessageOptionsButtons(
+    json: String,
+    enabled: Boolean,
+    onSubmit: (String) -> Unit,
+) {
+    val payload = remember(json) { parseOptionsPayload(json) } ?: return
+    val colors = MiuixTheme.colorScheme
+    var selected by remember(json) { mutableStateOf<Set<String>>(emptySet()) }
+    var submitted by remember(json) { mutableStateOf(false) }
+    val active = enabled && !submitted
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (payload.question.isNotBlank()) {
+            Text(
+                text = payload.question,
+                style = MiuixTheme.textStyles.footnote1,
+                color = colors.onSurfaceVariantSummary,
+            )
+        }
+        payload.options.forEach { option ->
+            val isSelected = option in selected
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (isSelected) colors.primary.copy(alpha = 0.12f) else colors.surface)
+                    .border(
+                        width = 0.5.dp,
+                        color = if (isSelected) colors.primary.copy(alpha = 0.7f) else colors.dividerLine,
+                        shape = RoundedCornerShape(12.dp),
+                    )
+                    .clickable(enabled = active) {
+                        selected = if (!payload.multi) {
+                            if (isSelected) emptySet() else setOf(option)
+                        } else {
+                            if (isSelected) selected - option else selected + option
+                        }
+                    }
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = option,
+                    style = MiuixTheme.textStyles.body2,
+                    color = if (active || isSelected) colors.onSurface else colors.onSurfaceVariantSummary,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (isSelected) {
+                    Icon(
+                        imageVector = Icons.Rounded.Check,
+                        contentDescription = null,
+                        tint = colors.primary,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+        }
+        if (submitted) {
+            Text(
+                text = "已选择：${selected.joinToString("、")}",
+                style = MiuixTheme.textStyles.footnote1,
+                color = colors.onSurfaceVariantSummary,
+            )
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(colors.primary.copy(alpha = if (selected.isEmpty()) 0.2f else 0.9f))
+                    .clickable(enabled = selected.isNotEmpty() && active) {
+                        submitted = true
+                        onSubmit(selected.joinToString("、"))
+                    }
+                    .padding(vertical = 11.dp),
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    text = when {
+                        selected.isEmpty() -> "选择一个或多个选项"
+                        selected.size == 1 -> "确认：${selected.first()}"
+                        else -> "确认（${selected.size}）"
+                    },
+                    style = MiuixTheme.textStyles.body2,
+                    color = if (selected.isEmpty()) colors.onSurfaceVariantSummary else Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }

@@ -23,6 +23,7 @@ import io.github.mangi.eta.agent.web.WebHttpTransport
 import io.github.mangi.eta.agent.model.AgentScreenObservationContract
 import io.github.mangi.eta.agent.model.AgentSensitiveToolPolicy
 import io.github.mangi.eta.agent.model.AgentTerminalToolCatalog
+import io.github.mangi.eta.agent.model.AgentOptionsToolCatalog
 import io.github.mangi.eta.agent.model.AgentTodoToolCatalog
 import io.github.mangi.eta.agent.model.AgentFileToolCatalog
 import io.github.mangi.eta.agent.overlay.AgentHapticFeedback
@@ -81,6 +82,8 @@ internal class AgentLocalTools(
     private val conversationId: String = "",
     /** 本轮用户消息 id：待办要记下来源，面板据此跳回原话。 */
     private val sourceMessageId: String = "",
+    /** 模型通过 present_options 交回选项时回调，由运行时挂到本轮消息上。 */
+    private val onPresentOptions: (String) -> Unit = {},
     private val browserRunId: String = "",
     private val browserToolsEnabled: () -> Boolean = {
         Prefs.isEnabled(Prefs.Keys.AGENT_BROWSER_TOOLS)
@@ -173,6 +176,24 @@ internal class AgentLocalTools(
 
     /** 待办工具复用当前会话身份；按需创建，未用到时不碰数据库。 */
     private val todoTools by lazy { TodoToolExecutor(context, conversationId, sourceMessageId) }
+
+    /** 把模型交回的选项记到本轮消息上；正文里不再出现任何标记。 */
+    private fun presentOptions(args: JSONObject): String {
+        val question = args.optString("question").trim().take(200)
+        val raw = args.optJSONArray("options") ?: JSONArray()
+        val options = (0 until raw.length())
+            .mapNotNull { index -> raw.optString(index).trim().takeIf { it.isNotEmpty() }?.take(60) }
+            .take(6)
+        require(options.size >= 2) { "至少需要两个选项" }
+        onPresentOptions(
+            JSONObject()
+                .put("question", question)
+                .put("options", JSONArray(options))
+                .put("multi", args.optBoolean("multi", false))
+                .toString(),
+        )
+        return JSONObject().put("ok", true).put("shown", options.size).toString()
+    }
 
     private val publishedObservation = AtomicReference(PublishedObservation())
     private val runAvailableSkillIds = runAvailableSkillIds
@@ -318,6 +339,7 @@ internal class AgentLocalTools(
                     todoTools.execute(toolCall.name, args)
                         ?: errorResult("UNKNOWN_TOOL", "未知待办工具"),
                 )
+                AgentOptionsToolCatalog.PRESENT -> textResult(presentOptions(args))
                 "skills_list" -> textResult(skillsList(args))
                 "skills_read" -> textResult(skillsRead(args))
                 "skills_read_resource" -> textResult(skillsReadResource(args))

@@ -47,6 +47,7 @@ internal object AgentToolRequirements {
             "github_list_my_repositories", "github_get_repository", "github_list_issues",
             "github_read_file",
             "todo_add", "todo_list", "todo_complete",
+            "present_options",
             "conversation_history",
         )
         register(

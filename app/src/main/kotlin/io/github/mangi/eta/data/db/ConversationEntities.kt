@@ -174,6 +174,8 @@ internal data class ConversationMessageEntity(
     @ColumnInfo(name = "cached_tokens") val cachedTokens: Int? = null,
     @ColumnInfo(name = "cache_write_tokens") val cacheWriteTokens: Int? = null,
     @ColumnInfo(name = "compaction_archive_id") val compactionArchiveId: String? = null,
+    /** 该条消息的选项按钮（JSON），由 present_options 工具写入。 */
+    @ColumnInfo(name = "options_json", defaultValue = "''") val optionsJson: String = "",
     @ColumnInfo(name = "step_count") val stepCount: Int? = null,
     @ColumnInfo(name = "llm_ms") val llmMs: Long? = null,
     @ColumnInfo(name = "tool_ms") val toolMs: Long? = null,

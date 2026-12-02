@@ -161,6 +161,14 @@ internal sealed interface AgentEvent {
                 "tools=${toolNames.take(MAX_LOGGED_TOOL_NAMES).map { it.toSafeLogToken() }}"
     }
 
+    /** 模型通过 present_options 交回选项，挂到当前 run 的助手消息上。 */
+    data class OptionsPresented(
+        val runId: String,
+        val optionsJson: String,
+    ) : AgentEvent {
+        override fun toLogLine(): String = "options presented: run=$runId"
+    }
+
     data class UsageReceived(
         val round: Int,
         val usage: AgentTokenUsage

@@ -28,7 +28,7 @@ import androidx.room.migration.Migration
         CharacterEntity::class,
         UserPersonaEntity::class,
     ],
-    version = 34,
+    version = 35,
     exportSchema = false,
 )
 internal abstract class EtaDatabase : RoomDatabase() {
@@ -79,6 +79,7 @@ internal abstract class EtaDatabase : RoomDatabase() {
                         MIGRATION_31_32,
                         MIGRATION_32_33,
                         MIGRATION_33_34,
+                        MIGRATION_34_35,
                     )
                     .addCallback(object : Callback() {
                         override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) { createTextChunkCleanup(db) }
@@ -192,6 +193,11 @@ internal abstract class EtaDatabase : RoomDatabase() {
             // SQLite 3.35+ 才支持 DROP COLUMN；不支持时保留列也不影响读写，因此两种情况都不中断迁移。
             runCatching { database.execSQL("ALTER TABLE conversation_groups DROP COLUMN description") }
             runCatching { database.execSQL("ALTER TABLE conversation_groups DROP COLUMN instructions") }
+        }
+
+        /** 选项按钮改由 present_options 工具写入，消息需要自带字段。 */
+        internal val MIGRATION_34_35 = Migration(34, 35) { database ->
+            database.addColumnIfMissing("conversation_messages", "options_json", "TEXT NOT NULL DEFAULT ''")
         }
 
         /** 项目资料表随「项目详情页」方向一起移除，把升级设备上的空表清掉。 */

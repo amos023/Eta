@@ -367,6 +367,8 @@ internal object AgentModelClient {
         val summaryThroughUserTurn: Int = 0,
         val messageId: String = "",
         val compactionArchiveId: String = "",
+        /** 本条的选项按钮，JSON：{"question":..,"options":[..],"multi":false}；空表示没有。 */
+        val optionsJson: String = "",
     )
 
     fun interface ToolExecutor {

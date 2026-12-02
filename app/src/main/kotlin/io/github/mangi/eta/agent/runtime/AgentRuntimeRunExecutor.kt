@@ -196,6 +196,15 @@ internal class AgentRuntimeRunExecutor(
                 conversationWorkspacePath = conversationWorkspacePath,
                 conversationId = conversationId.orEmpty(),
                 sourceMessageId = "user-${request.runId}",
+                onPresentOptions = { optionsJson ->
+                    acceptEvent(
+                        session,
+                        AgentEvent.OptionsPresented(request.runId, optionsJson),
+                        archivedEvents,
+                        entrySurfaceGuard,
+                        checkpointRecorder,
+                    )
+                },
                 browserRunId = request.runId,
                 browserSession = BrowserSessionRegistry.get(browserKey),
                 guiControl = guiRun,

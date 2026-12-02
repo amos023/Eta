@@ -55,6 +55,7 @@ internal class AgentRunMessageProjector(
         }
         is AgentEvent.SearchSuggestions -> attachSearchSuggestions(runId, event, messages)
         is AgentEvent.UsageReceived -> attachUsage(runId, event.round, event.usage.toUi(), messages)
+        is AgentEvent.OptionsPresented -> attachOptions(event.runId, event.optionsJson, messages)
         is AgentEvent.ToolStarted ->
             startTool(runId, event, finalizeTextRound(runId, event.round, finalizeThinkingRound(runId, event.round, messages)))
         is AgentEvent.ToolFinished -> finishTool(runId, event, messages)
@@ -280,6 +281,21 @@ internal class AgentRunMessageProjector(
             isStreaming = true,
             renderMarkdown = false,
         )
+    }
+
+    /** 把模型交回的选项写到本轮最后一条助手消息上；没正文块时也会新建。 */
+    fun attachOptions(
+        runId: String,
+        optionsJson: String,
+        messages: List<AgentChatMessageUi>,
+    ): List<AgentChatMessageUi> {
+        if (optionsJson.isBlank()) return messages
+        val index = messages.indexOfLast { it is AgentMessageUi && isAssistantMessageForRun(it.id, runId) }
+        if (index < 0) return messages
+        return messages.toMutableList().also { list ->
+            val message = list[index] as AgentMessageUi
+            list[index] = message.copy(optionsJson = optionsJson)
+        }
     }
 
     fun appendReasoningDelta(

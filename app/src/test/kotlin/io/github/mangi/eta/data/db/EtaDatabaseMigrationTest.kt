@@ -70,6 +70,8 @@ class EtaDatabaseMigrationTest {
                 EtaDatabase.MIGRATION_31_32,
                 EtaDatabase.MIGRATION_32_33,
                 EtaDatabase.MIGRATION_33_34,
+                EtaDatabase.MIGRATION_34_35,
+                EtaDatabase.MIGRATION_33_34,
             )
             .build()
         try {

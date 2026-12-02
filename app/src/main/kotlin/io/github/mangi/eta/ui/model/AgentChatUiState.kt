@@ -71,6 +71,8 @@ data class AgentMessageUi(
     val selectedCandidate: Int = 0,
     /** 仅当前内存会话展示，不进入消息存储、归档与导出。 */
     val searchSuggestionsHtml: List<String> = emptyList(),
+    /** 本条的选项按钮（JSON，来自 present_options 工具）；空表示没有。 */
+    val optionsJson: String = "",
 ) : AgentChatMessageUi
 
 enum class SystemNoticeCode(val wireValue: String) {

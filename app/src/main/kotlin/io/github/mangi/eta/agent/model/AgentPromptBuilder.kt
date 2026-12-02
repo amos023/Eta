@@ -45,7 +45,14 @@ internal object AgentPromptBuilder {
         executionContext: TerminalExecutionContext? = null,
     ): JSONArray {
         val messages = JSONArray()
-        // 选项块协议已停用：需要拍板时直接用文字提问，用户会自己回答。
+        // 需要拍板时把选项作为工具参数交回，正文里不再出现任何标记。
+        systemMessage(
+            "需要用户在几个方案中选择、或需要确认下一步时，正文照常把判断说完，" +
+                "然后调用 present_options；不要在正文里罗列选项，也不要写「A 还是 B」这类问句。" +
+                "选项要短、能直接当作回答；两项就是单选，只有确实可以同时选多个时才把 multi 设成 true。\n" +
+                "正例：用户问「设置页要不要改成两栏？」——正文写「两栏能把常用和高级分开，手机上更好扫一眼」，" +
+                "然后调用 present_options(question=\"设置页怎么排\", options=[\"改成两栏\", \"保持单栏\"], multi=false)。",
+        ).let { messages.put(it) }
         // 自定义提示词：角色会话里不注入，避免覆盖人物设定。
         val customization = if (roleplayContext == null) {
             PromptCustomizationStore.load().takeIf { it.active }
