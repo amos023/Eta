@@ -42,9 +42,10 @@ class MessageOptionsParserTest {
         """.trimIndent()
 
         val stripped = MessageOptionsParser.stripBlock(content)
-        assertTrue(stripped.contains("第一条正文列表"))
         assertTrue(stripped.contains("1. 第一条正文列表"))
-        assertFalse(stripped.contains("[[options]]"))
+        assertTrue(stripped.contains("2. 第二条正文列表"))
+        // 正文里讨论字面量是正常内容，保留；只要求块本身被剥掉。
+        assertFalse(stripped.contains("[[/options]]"))
         assertFalse(stripped.contains("选哪个"))
     }
 
