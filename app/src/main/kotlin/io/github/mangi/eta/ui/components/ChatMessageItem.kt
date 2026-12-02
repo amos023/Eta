@@ -976,13 +976,10 @@ private fun AgentMessageBlock(
     var copied by remember(message.id) { mutableStateOf(false) }
     var selectionCopy by remember(message.id) { mutableStateOf<SelectionCopyTarget?>(null) }
     val keepStreamingMarkdown = remember(message.id) { message.isStreaming }
-    // 选项按钮已经停用：正文里只剩历史遗留的块需要剥掉。
+    // 历史遗留的选项块与是否渲染 Markdown 无关：先无条件剥掉，
+    // 否则 renderMarkdown=false 的那批消息会把 [[options]] 原样露出来。
     val displayContent = remember(message.content) {
-        if (message.renderMarkdown) {
-            MessageOptionsParser.stripBlock(message.content)
-        } else {
-            message.content
-        }
+        MessageOptionsParser.stripBlock(message.content)
     }
     DisposableEffect(retainedStreamingState) {
         retainedStreamingState?.attachContent()
