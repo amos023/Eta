@@ -23,6 +23,7 @@ import io.github.mangi.eta.core.safeLogType
 import io.github.mangi.eta.core.safeStackTrace
 import io.github.mangi.eta.ui.model.AgentChatHomeUiState
 import io.github.mangi.eta.ui.model.AgentChatMessageUi
+import io.github.mangi.eta.ui.model.MessageOptionsParser
 import io.github.mangi.eta.ui.model.AgentMessageUi
 import io.github.mangi.eta.ui.model.ThinkingMessageUi
 import io.github.mangi.eta.ui.model.SystemNoticeCode
@@ -452,7 +453,8 @@ internal object AgentConversationStore {
                         conversationId = conversationId,
                         sortIndex = sortIndex,
                         type = TYPE_ASSISTANT,
-                        content = content,
+                        // 历史遗留的选项块在写库前就剥掉，避免以后任何渲染分支再露出来。
+                        content = MessageOptionsParser.stripBlock(content),
                         renderMarkdown = renderMarkdown,
                         contextTokens = usage?.contextTokens,
                         inputTokens = usage?.inputTokens,

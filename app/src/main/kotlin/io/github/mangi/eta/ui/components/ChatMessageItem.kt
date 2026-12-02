@@ -1063,7 +1063,7 @@ private fun AgentMessageBlock(
             message.content.isNotBlank() -> {
                 SelectionContainer {
                     Text(
-                        text = message.content,
+                        text = displayContent,
                         style = MiuixTheme.textStyles.body1.copy(
                             lineHeight = 25.sp,
                             lineHeightStyle = EditorialLineHeightStyle,
