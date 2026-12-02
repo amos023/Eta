@@ -45,7 +45,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.automirrored.rounded.CallSplit
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
@@ -102,7 +101,6 @@ import com.itos.coui.menu.CouiMenuItem
 import com.itos.coui.menu.Menu
 import com.itos.coui.menu.couiMenuAnchor
 import com.itos.coui.menu.rememberCouiMenuAnchor
-import com.itos.coui.shape.CouiCapsuleShape
 import com.itos.coui.shape.CouiShape
 import com.itos.coui.theme.CouiTheme
 import io.github.mangi.eta.R
@@ -112,7 +110,6 @@ import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.ui.app.LocalUiStyle
 import io.github.mangi.eta.ui.markdown.EditorialLineHeightStyle
 import io.github.mangi.eta.ui.markdown.MarkdownTone
-import io.github.mangi.eta.ui.model.MessageOptionsBlock
 import io.github.mangi.eta.ui.model.MessageOptionsParser
 import io.github.mangi.eta.ui.markdown.StaticMarkdown
 import io.github.mangi.eta.ui.markdown.StreamingMarkdown
@@ -131,7 +128,6 @@ import io.github.mangi.eta.ui.model.UserMessageUi
 import io.github.mangi.eta.ui.voice.SpeechReadAloudButton
 import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.RichTooltip
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TooltipAnchorPosition
@@ -979,22 +975,12 @@ private fun AgentMessageBlock(
     var copied by remember(message.id) { mutableStateOf(false) }
     var selectionCopy by remember(message.id) { mutableStateOf<SelectionCopyTarget?>(null) }
     val keepStreamingMarkdown = remember(message.id) { message.isStreaming }
-    // 回复内嵌的选项块：流式过程中不解析，结束后再出按钮。
-    val messageOptions = remember(message.content) {
-        if (!message.renderMarkdown) {
-            null
+    // 选项按钮已经停用：正文里只剩历史遗留的块需要剥掉。
+    val displayContent = remember(message.content) {
+        if (message.renderMarkdown) {
+            MessageOptionsParser.stripBlock(message.content)
         } else {
-            MessageOptionsParser.parse(message.content)
-                ?: MessageOptionsParser.parseFallback(message.content)
-                ?: MessageOptionsParser.parseQuestionFallback(message.content)
-        }
-    }
-    // 选项块交给按钮渲染，正文里要把这段去掉，否则会被当成代码块显示出来。
-    val displayContent = remember(message.content, messageOptions) {
-        when {
-            messageOptions == null -> message.content
-            messageOptions.fromFallback -> MessageOptionsParser.stripFallback(message.content)
-            else -> MessageOptionsParser.stripBlock(message.content)
+            message.content
         }
     }
     DisposableEffect(retainedStreamingState) {
@@ -1063,13 +1049,6 @@ private fun AgentMessageBlock(
                         tone = MarkdownTone.Answer,
                         parsed = completedDocument,
                         modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                messageOptions?.let { block ->
-                    MessageOptionsRow(
-                        block = block,
-                        enabled = messageActionsEnabled,
-                        onSubmit = onOptionSubmit,
                     )
                 }
                 // 正文里出现的绝对路径做成可点胶囊，省得再去文件管理器里找。
@@ -1684,100 +1663,6 @@ private fun SuggestionChipsRow(
                     text = prompt,
                     style = MiuixTheme.textStyles.footnote1,
                     color = MiuixTheme.colorScheme.onSurface,
-                )
-            }
-        }
-    }
-}
-
-/**
- * 回复内嵌的选项按钮：每个选项都可点选（点一下选中、再点取消），
- * 底部统一确认按钮——选一个就是单选效果，选多个就是多选，不再区分模式。
- */
-@Composable
-private fun MessageOptionsRow(
-    block: MessageOptionsBlock,
-    enabled: Boolean,
-    onSubmit: (String) -> Unit,
-) {
-    val dark = CouiTheme.isDark
-    val colors = CouiPageDefaults.themeColors(dark)
-    var selected by remember(block) { mutableStateOf<Set<String>>(emptySet()) }
-    var submitted by remember(block) { mutableStateOf(false) }
-    val active = enabled && !submitted
-    val shape = remember { CouiShape(14.dp, 2f) }
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        block.question?.let { question ->
-            Text(
-                text = question,
-                style = MiuixTheme.textStyles.footnote1,
-                color = colors.summary,
-            )
-        }
-        block.options.forEach { option ->
-            val isSelected = option in selected
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(shape)
-                    .background(if (isSelected) colors.accent.copy(alpha = 0.12f) else colors.card)
-                    .border(
-                        width = 0.5.dp,
-                        color = if (isSelected) colors.accent.copy(alpha = 0.7f) else colors.divider,
-                        shape = shape,
-                    )
-                    .clickable(enabled = active) {
-                        selected = if (isSelected) selected - option else selected + option
-                    }
-                    .padding(horizontal = 14.dp, vertical = 13.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = option,
-                    style = MiuixTheme.textStyles.body2,
-                    color = if (active || isSelected) colors.title else colors.disabled,
-                    modifier = Modifier.weight(1f),
-                )
-                if (isSelected) {
-                    Icon(
-                        imageVector = Icons.Rounded.Check,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                        tint = colors.accent,
-                    )
-                }
-            }
-        }
-        if (!submitted) {
-            val confirmText = when {
-                selected.isEmpty() -> "选择一个或多个选项"
-                selected.size == 1 -> "确认：${selected.first()}"
-                else -> "确认（${selected.size}）"
-            }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(shape)
-                    .background(colors.accent.copy(alpha = if (selected.isEmpty()) 0.2f else 0.9f))
-                    .clickable(enabled = selected.isNotEmpty() && active) {
-                        submitted = true
-                        onSubmit(selected.joinToString("、"))
-                    }
-                    .padding(vertical = 12.dp),
-                horizontalArrangement = Arrangement.Center,
-            ) {
-                Text(
-                    text = confirmText,
-                    style = MiuixTheme.textStyles.body2,
-                    color = if (selected.isEmpty()) colors.summary else Color.White,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }

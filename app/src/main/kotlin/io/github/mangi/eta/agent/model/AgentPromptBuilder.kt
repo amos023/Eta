@@ -45,18 +45,7 @@ internal object AgentPromptBuilder {
         executionContext: TerminalExecutionContext? = null,
     ): JSONArray {
         val messages = JSONArray()
-        // 需要用户拍板时输出选项块，客户端会渲染成可点按钮。
-        systemMessage(
-            "只要需要用户在多个方案中选择、或需要确认下一步，回复最后一段必须是选项块，" +
-                "不允许用问句或编号列表代替。" +
-                "格式严格如下，且不要放进代码块：\n" +
-                "[[options]]\n问题：一句话说明要选什么\n- 选项一\n- 选项二\n[[/options]]\n" +
-                "默认是单选，只有确实需要用户同时选多项时才把首行写成 [[options:multi]]，" +
-                "按选项个数猜多选是错的。\n" +
-                "只列真正可执行的方案，禁止添加\"先继续改\"\"取消\"\"其他\"\"都行\"\"跳过\"这类" +
-                "填充选项——用户可以直接打字回答，也可以完全不理这块，所以不需要兜底项。\n" +
-                "选项要简短、可直接当作回答；不需要选择时不要输出该块。",
-        ).let { messages.put(it) }
+        // 选项块协议已停用：需要拍板时直接用文字提问，用户会自己回答。
         // 自定义提示词：角色会话里不注入，避免覆盖人物设定。
         val customization = if (roleplayContext == null) {
             PromptCustomizationStore.load().takeIf { it.active }
