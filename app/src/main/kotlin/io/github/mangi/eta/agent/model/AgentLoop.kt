@@ -241,6 +241,26 @@ internal class AgentLoop(
                 publishTranscript()
                 appendToolImages(round, outcomes)
                 publishTranscript()
+                // present_options 是终止性工具：选项已回传客户端，按钮当场就能画。
+                // 正文非空时直接收尾，不再为一句「请选择」多跑一轮生成。
+                val optionsContent = assistantMessage.optString("content").trim()
+                if (
+                    purpose.allowsTools &&
+                    optionsContent.isNotEmpty() && optionsContent != "null" &&
+                    toolCalls.all { it.name == AgentOptionsToolCatalog.PRESENT }
+                ) {
+                    if (appendPendingSteeringOrSeal()) {
+                        round += 1
+                        continue
+                    }
+                    context.compact(final = true)
+                    onEvent(AgentEvent.RunFinished(round = round, contentChars = optionsContent.length))
+                    return Result(
+                        content = optionsContent,
+                        reasoningContent = reasoningSnapshot(),
+                        sensitiveToolCallIds = sensitiveToolCallIds.toSet(),
+                    )
+                }
                 round += 1
                 continue
             }
