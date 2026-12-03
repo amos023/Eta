@@ -44,6 +44,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -891,7 +892,7 @@ private fun ModelDeleteBar(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ModelListItem(
+internal fun ModelListItem(
     model: Model,
     enabled: Boolean,
     isSelected: Boolean,
@@ -901,6 +902,8 @@ private fun ModelListItem(
     onEnterSelection: () -> Unit,
     onEdit: () -> Unit,
     onSetCurrent: () -> Unit,
+    /** 非 null 时行尾多一个垃圾桶，直接进删除确认，不必先开编辑框。 */
+    onDelete: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -973,6 +976,15 @@ private fun ModelListItem(
                 }
             }
         } else {
+            if (onDelete != null) {
+                IconButton(onClick = onDelete, enabled = enabled) {
+                    Icon(
+                        imageVector = Icons.Rounded.DeleteOutline,
+                        contentDescription = stringResource(R.string.ui_delete_model_cf24da),
+                        tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                    )
+                }
+            }
             IconButton(onClick = onEdit, enabled = enabled) {
                 Icon(
                     imageVector = Icons.Rounded.Tune,
@@ -1536,88 +1548,428 @@ private fun capabilityTags(model: Model): List<String> {
 }
 
 /**
- * 配置页末尾的模型预览：只铺前几条，其余收进独立的模型管理页。
- * 放在这里的目的是一次把渠道参数和模型看完，不用在两页之间来回切。
+ * 配置页里的模型管理：拉取、手动添加、搜索、列表与编辑全部就位，
+ * 不用先跳到独立页面才能拉模型。
  */
 @Composable
-internal fun ProviderModelsPreview(
-    models: List<Model>,
-    selectedModelId: String?,
-    previewLimit: Int = MODEL_PREVIEW_LIMIT,
-    onOpenAll: () -> Unit,
+internal fun ProviderModelsSection(
+    provider: ProviderSetting,
+    isNew: Boolean,
+    draftModels: List<Model>,
+    onDraftModelsChange: (List<Model>) -> Unit,
+    scope: CoroutineScope,
 ) {
-    ProviderSection(title = stringResource(R.string.ui_model_management_183414)) {
-        if (models.isEmpty()) {
-            Text(
-                text = "还没有模型，进去获取或手动添加",
-                style = MiuixTheme.textStyles.body2,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            )
-        } else {
-            models.take(previewLimit).forEach { model ->
-                ModelPreviewRow(model = model, isSelected = model.modelId == selectedModelId)
+    val context = LocalContext.current
+    val uiStyle = LocalUiStyle.current
+    val selectedModelId by RuntimeConfigRepository.selectedModelIdFlow().collectAsState(initial = null)
+    val models = if (isNew) draftModels else provider.models
+    var isFetching by remember { mutableStateOf(false) }
+    var isMutatingModel by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var editingModel by remember { mutableStateOf<Model?>(null) }
+    var isCreatingModel by remember { mutableStateOf(false) }
+    var editorError by remember { mutableStateOf<String?>(null) }
+    var modelPendingDelete by remember { mutableStateOf<Model?>(null) }
+    var modelSearchQuery by remember(provider.id) { mutableStateOf("") }
+    var pendingImport by remember(provider.id) { mutableStateOf<RemoteModelImport?>(null) }
+    val normalizedQuery = modelSearchQuery.trim()
+    val filteredModels = remember(models, modelSearchQuery) {
+        filterProviderModels(models, modelSearchQuery)
+    }
+
+    val onPullRemoteModels: () -> Unit = {
+        scope.launch {
+            isFetching = true
+            message = null
+            try {
+                val fetchProvider = if (isNew) provider.withModels(models) else provider
+                val catalog = RemoteModelFetcher.fetchCatalog(fetchProvider).getOrElse { throwable ->
+                    message = context.getString(
+                        R.string.provider_error,
+                        throwable.message ?: throwable.javaClass.simpleName,
+                    )
+                    return@launch
+                }
+                if (!isNew && ProviderAuthModes.isOAuth(provider.authMode)) {
+                    val sync = ModelRepository.syncRemoteCatalog(catalog)
+                    RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
+                    message = buildString {
+                        append("已同步 ${sync.fetchedCount} 个远端模型")
+                        if (sync.removedCount > 0) append("，移除 ${sync.removedCount} 个下线模型")
+                    }
+                    return@launch
+                }
+                val candidates = if (isNew) {
+                    catalog.models.filter { fetched -> models.none { it.modelId.equals(fetched.modelId, ignoreCase = true) } }
+                } else {
+                    ModelRepository.newRemoteModels(provider.id, catalog.models)
+                }
+                if (candidates.isNotEmpty()) {
+                    pendingImport = RemoteModelImport(catalog, candidates)
+                    return@launch
+                }
+                if (isNew) {
+                    message = if (catalog.models.isEmpty()) {
+                        context.getString(R.string.page_the_remote_end_did_not_return_a_usable_conversation__781487)
+                    } else "已获取 ${catalog.models.size} 个远端模型，请选择后添加"
+                    pendingImport = RemoteModelImport(catalog, candidates)
+                    return@launch
+                }
+                val sync = ModelRepository.syncRemoteCatalog(catalog, emptySet())
+                if (sync.applied) {
+                    RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
+                }
+                message = when {
+                    sync.removedCount > 0 ->
+                        context.getString(R.string.provider_models_removed, sync.removedCount)
+                    sync.applied -> context.getString(R.string.provider_models_up_to_date)
+                    else -> context.getString(R.string.page_the_remote_end_did_not_return_a_usable_conversation__781487)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (throwable: Throwable) {
+                message = context.getString(
+                    R.string.provider_error,
+                    throwable.message ?: context.getString(R.string.provider_sync_failed),
+                )
+            } finally {
+                isFetching = false
             }
         }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onOpenAll)
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = if (models.size > previewLimit) {
-                    "查看全部 ${models.size} 个模型"
-                } else {
-                    "管理模型"
-                },
-                style = MiuixTheme.textStyles.body1,
-                color = MiuixTheme.colorScheme.primary,
-                modifier = Modifier.weight(1f),
+    }
+    val onOpenAddCustomModel: () -> Unit = {
+        editorError = null
+        isCreatingModel = true
+        editingModel = Model(
+            id = "",
+            modelId = "",
+            displayName = context.getString(R.string.page_custom_model_25be0f),
+        )
+    }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        ProviderSection(title = stringResource(R.string.ui_model_management_183414)) {
+            val pullTitle = if (isFetching) {
+                context.getString(R.string.page_retrieving_a880c9)
+            } else {
+                context.getString(R.string.page_automatically_pull_from_remote_f883d0)
+            }
+            val pullSummary = stringResource(R.string.provider_models_endpoint_summary, provider.baseUrl)
+            val customTitle = stringResource(R.string.ui_add_custom_model_a5ddc0)
+            val customSummary = stringResource(R.string.ui_manually_fill_in_the_display_name_and_model_id_077a7b)
+            if (uiStyle == AppearanceUiStyle.COUI) {
+                CouiPreference(
+                    title = pullTitle,
+                    summary = pullSummary,
+                    enabled = !isFetching && !isMutatingModel,
+                    onClick = onPullRemoteModels,
+                )
+                Divider()
+                CouiPreference(
+                    title = customTitle,
+                    summary = customSummary,
+                    enabled = !isFetching && !isMutatingModel,
+                    onClick = onOpenAddCustomModel,
+                )
+            } else {
+                ArrowPreference(
+                    title = pullTitle,
+                    summary = pullSummary,
+                    enabled = !isFetching && !isMutatingModel,
+                    onClick = onPullRemoteModels,
+                )
+                ArrowPreference(
+                    title = customTitle,
+                    summary = customSummary,
+                    enabled = !isFetching && !isMutatingModel,
+                    onClick = onOpenAddCustomModel,
+                )
+            }
+            message?.let {
+                Text(
+                    text = it,
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = if (it.startsWith(context.getString(R.string.page_fail_3e3c80))) {
+                        StatusError
+                    } else {
+                        StatusSuccess
+                    },
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                )
+            }
+        }
+
+        if (uiStyle == AppearanceUiStyle.COUI) {
+            CouiSearchBarBox(
+                query = modelSearchQuery,
+                onQueryChange = { modelSearchQuery = it },
+                placeholder = stringResource(R.string.ui_search_model_df5586),
             )
-            Text(
-                text = "›",
-                style = MiuixTheme.textStyles.body1,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        } else {
+            InputField(
+                query = modelSearchQuery,
+                onQueryChange = { modelSearchQuery = it },
+                onSearch = {},
+                expanded = false,
+                onExpandedChange = {},
+                label = stringResource(R.string.ui_search_model_df5586),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp)
+                    .padding(top = 4.dp, bottom = 8.dp),
             )
+        }
+
+        val modelListTitle = if (normalizedQuery.isBlank()) {
+            context.getString(R.string.provider_model_list_count, models.size)
+        } else {
+            context.getString(
+                R.string.provider_model_list_matches,
+                filteredModels.size,
+                models.size,
+            )
+        }
+        if (models.isEmpty() || filteredModels.isEmpty()) {
+            ProviderSection(title = modelListTitle) {
+                Box(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = if (models.isEmpty()) {
+                            context.getString(R.string.page_there_is_no_model_yet_please_pull_it_from_the_remote_ced865)
+                        } else {
+                            context.getString(R.string.page_no_matching_model_found_ae7e96)
+                        },
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                }
+            }
+        } else {
+            if (uiStyle == AppearanceUiStyle.COUI) {
+                CouiSectionTitle(text = modelListTitle)
+            } else {
+                SmallTitle(modelListTitle)
+            }
+            filteredModels.forEachIndexed { index, model ->
+                EtaPreferenceGroupItem(
+                    isFirst = index == 0,
+                    isLast = index == filteredModels.lastIndex,
+                ) {
+                    ModelListItem(
+                        model = model,
+                        enabled = !isFetching && !isMutatingModel,
+                        isSelected = model.id == selectedModelId,
+                        selectionMode = false,
+                        checked = false,
+                        onToggleChecked = {},
+                        // 长按与行尾垃圾桶都直接进删除确认，不必先开编辑框。
+                        onEnterSelection = { modelPendingDelete = model },
+                        onDelete = { modelPendingDelete = model },
+                        onEdit = {
+                            editorError = null
+                            isCreatingModel = false
+                            editingModel = model
+                        },
+                        onSetCurrent = {
+                            if (isNew) {
+                                message = "请先创建服务商，再切换当前模型"
+                            } else scope.launch {
+                                try {
+                                    RuntimeConfigRepository.setSelectedModelId(model.id)
+                                    RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (failure: ProviderAuthException) {
+                                    message = context.getString(
+                                        R.string.provider_error,
+                                        failure.message ?: context.getString(R.string.state_ui_model_switching_failed_please_try_again_later_4af439),
+                                    )
+                                } catch (_: Exception) {
+                                    message = context.getString(
+                                        R.string.provider_error,
+                                        context.getString(R.string.state_ui_model_switching_failed_please_try_again_later_4af439),
+                                    )
+                                }
+                            }
+                        },
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(24.dp))
         }
     }
-}
 
-@Composable
-private fun ModelPreviewRow(model: Model, isSelected: Boolean) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = model.displayName,
-                style = MiuixTheme.textStyles.body1,
-                color = if (isSelected) {
-                    MiuixTheme.colorScheme.primary
-                } else {
-                    MiuixTheme.colorScheme.onSurface
-                },
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = model.modelId,
-                style = MiuixTheme.textStyles.body2,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 2.dp),
-            )
+    editingModel?.let { model ->
+        ModelEditDialog(
+            nativeGemini = provider is GeminiProviderSetting,
+            model = model,
+            isNew = isCreatingModel,
+            isSaving = isMutatingModel,
+            error = editorError,
+            onDismiss = {
+                if (!isMutatingModel) editingModel = null
+            },
+            onSubmit = { updated ->
+                if (isMutatingModel) return@ModelEditDialog
+                if (isNew) {
+                    val next = if (isCreatingModel) models + updated.copy(
+                        id = updated.id.ifBlank { ModelRepository.newId() },
+                        source = io.github.mangi.eta.data.model.ModelSource.MANUAL,
+                        sortOrder = models.size,
+                    ) else models.map { if (it.id == updated.id) updated else it }
+                    onDraftModelsChange(next)
+                    editingModel = null
+                    message = context.getString(R.string.provider_model_saved, updated.displayName)
+                    return@ModelEditDialog
+                }
+                scope.launch {
+                    isMutatingModel = true
+                    editorError = null
+                    try {
+                        val saved = ModelRepository.saveModel(provider.id, updated)
+                        RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
+                        editingModel = null
+                        message = context.getString(R.string.provider_model_saved, saved.displayName)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (throwable: Throwable) {
+                        editorError = throwable.message ?: context.getString(R.string.page_save_failed_40525a)
+                    } finally {
+                        isMutatingModel = false
+                    }
+                }
+            },
+            onDelete = if (isCreatingModel) null else {
+                {
+                    modelPendingDelete = model
+                    editingModel = null
+                }
+            },
+        )
+    }
+
+    modelPendingDelete?.let { model ->
+        val deleteConfirmText = if (isMutatingModel) {
+            context.getString(R.string.page_deleting_6f941d)
+        } else {
+            context.getString(R.string.page_delete_3755f5)
         }
-        if (isSelected) {
-            TagChip(text = stringResource(R.string.ui_current_25e74d), tone = TagChipTone.Emphasized)
+        val onConfirmDeleteModel: () -> Unit = {
+            scope.launch {
+                isMutatingModel = true
+                try {
+                    if (isNew) {
+                        onDraftModelsChange(models.filterNot { it.id == model.id })
+                    } else {
+                        ModelRepository.deleteModel(provider.id, model.id)
+                        RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
+                    }
+                    message = context.getString(R.string.provider_model_deleted, model.displayName)
+                    modelPendingDelete = null
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (throwable: Throwable) {
+                    message = context.getString(
+                        R.string.provider_error,
+                        throwable.message ?: context.getString(R.string.provider_delete_failed),
+                    )
+                    modelPendingDelete = null
+                } finally {
+                    isMutatingModel = false
+                }
+            }
+        }
+        when (LocalUiStyle.current) {
+            AppearanceUiStyle.COUI -> {
+                CouiConfirmDialog(
+                    visible = true,
+                    title = stringResource(R.string.ui_delete_model_cf24da),
+                    message = stringResource(R.string.provider_model_delete_summary, model.displayName),
+                    confirmText = deleteConfirmText,
+                    confirmEnabled = !isMutatingModel,
+                    cancelEnabled = !isMutatingModel,
+                    destructive = true,
+                    onConfirm = onConfirmDeleteModel,
+                    onDismissRequest = { if (!isMutatingModel) modelPendingDelete = null },
+                )
+            }
+            AppearanceUiStyle.MIUIX -> {
+                OverlayDialog(
+                    show = true,
+                    title = stringResource(R.string.ui_delete_model_cf24da),
+                    summary = stringResource(R.string.provider_model_delete_summary, model.displayName),
+                    onDismissRequest = { if (!isMutatingModel) modelPendingDelete = null },
+                ) {
+                    MiuixDialogActions(
+                        confirmText = deleteConfirmText,
+                        cancelEnabled = !isMutatingModel,
+                        confirmEnabled = !isMutatingModel,
+                        destructive = true,
+                        onCancel = { modelPendingDelete = null },
+                        onConfirm = onConfirmDeleteModel,
+                    )
+                }
+            }
         }
     }
-}
 
-private const val MODEL_PREVIEW_LIMIT = 10
+    RemoteModelImportSheet(
+        pending = pendingImport,
+        onDismissRequest = { pendingImport = null },
+        onConfirm = { pending, adopted ->
+            pendingImport = null
+            scope.launch {
+                isMutatingModel = true
+                try {
+                    if (isNew) {
+                        val merged = ModelRepository.mergeDraftRemoteModels(
+                            existing = models,
+                            fetched = pending.catalog.models,
+                            adoptedModelIds = adopted,
+                            authMode = provider.authMode,
+                        )
+                        val addedCount = merged.size - models.size
+                        onDraftModelsChange(merged)
+                        message = if (addedCount > 0) {
+                            "已暂存 $addedCount 个模型"
+                        } else {
+                            context.getString(R.string.provider_models_up_to_date)
+                        }
+                        return@launch
+                    }
+                    val sync = ModelRepository.syncRemoteCatalog(pending.catalog, adopted)
+                    if (sync.applied) {
+                        RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
+                    }
+                    message = when {
+                        !sync.applied -> context.getString(R.string.page_the_remote_end_did_not_return_a_usable_conversation__781487)
+                        sync.addedCount > 0 && sync.removedCount > 0 -> context.getString(
+                            R.string.provider_models_added_and_removed,
+                            sync.addedCount,
+                            sync.removedCount,
+                        )
+                        sync.addedCount > 0 -> context.resources.getQuantityString(
+                            R.plurals.provider_models_added,
+                            sync.addedCount,
+                            sync.addedCount,
+                        )
+                        sync.removedCount > 0 ->
+                            context.getString(R.string.provider_models_removed, sync.removedCount)
+                        else -> context.getString(R.string.provider_models_up_to_date)
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (throwable: Throwable) {
+                    message = context.getString(
+                        R.string.provider_error,
+                        throwable.message ?: context.getString(R.string.provider_sync_failed),
+                    )
+                } finally {
+                    isMutatingModel = false
+                }
+            }
+        },
+    )
+}

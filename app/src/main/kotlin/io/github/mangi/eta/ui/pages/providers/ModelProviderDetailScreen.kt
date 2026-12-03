@@ -177,7 +177,6 @@ internal fun ModelProviderDetailScreen(
 
     val initial = provider ?: draft!!
     val isNew = provider == null
-    var showAllModels by remember { mutableStateOf(false) }
     var configDraft by rememberSaveable(
         initial.id,
         stateSaver = ProviderConfigDraftSaver,
@@ -185,14 +184,12 @@ internal fun ModelProviderDetailScreen(
         mutableStateOf(ProviderConfigDraft.from(initial))
     }
     val title = if (isNew) context.getString(R.string.page_create_new_provider_36cab9) else initial.name
-    // 模型并进配置页后不再有胶囊切页，只有「查看全部」进独立页。
-    val modelsTitle = context.getString(R.string.ui_model_management_183414)
 
     when (LocalUiStyle.current) {
         AppearanceUiStyle.COUI -> {
             CouiScaffold(
-                title = if (showAllModels) modelsTitle else title,
-                onBack = { if (showAllModels) showAllModels = false else onBack() },
+                title = title,
+                onBack = onBack,
                 compactTitle = true,
             ) { contentPadding, _, nestedScrollConnection, sidePadding ->
                 Column(
@@ -202,44 +199,25 @@ internal fun ModelProviderDetailScreen(
                         .padding(top = contentPadding.calculateTopPadding()),
                 ) {
                     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                        if (showAllModels) {
-                            ProviderModelsTab(
-                                // 已保存的提供商直接读库里的模型：拉取/删除后 providersFlow 一变更，
-                                // 列表跟着刷新。新建立才用草稿，因为那时还没入库。
-                                provider = if (isNew) {
-                                    configDraft.toProvider(initial).withModels(configDraft.models)
-                                } else {
-                                    initial
-                                },
-                                isNew = isNew,
-                                draftModels = configDraft.models,
-                                onDraftModelsChange = { models -> configDraft = configDraft.copy(models = models) },
-                                scope = scope,
-                                nestedScrollConnection = nestedScrollConnection,
-                                contentSidePadding = sidePadding,
-                            )
-                        } else {
-                            ProviderConfigTab(
-                                provider = initial,
-                                draft = configDraft,
-                                onDraftChange = { configDraft = it },
-                                scope = scope,
-                                isNew = isNew,
-                                nestedScrollConnection = nestedScrollConnection,
-                                contentSidePadding = sidePadding,
-                                onCreated = { id -> createdId = id },
-                                onDeleted = onBack,
-                                onOpenAllModels = { showAllModels = true },
-                            )
-                        }
+                        ProviderConfigTab(
+                            provider = initial,
+                            draft = configDraft,
+                            onDraftChange = { configDraft = it },
+                            scope = scope,
+                            isNew = isNew,
+                            nestedScrollConnection = nestedScrollConnection,
+                            contentSidePadding = sidePadding,
+                            onCreated = { id -> createdId = id },
+                            onDeleted = onBack,
+                        )
                     }
                 }
             }
         }
         AppearanceUiStyle.MIUIX -> {
             MiuixScaffold(
-                title = if (showAllModels) modelsTitle else title,
-                onBack = { if (showAllModels) showAllModels = false else onBack() },
+                title = title,
+                onBack = onBack,
             ) { paddingValues, scrollBehavior, sidePadding ->
                 Column(
                     modifier = Modifier
@@ -248,34 +226,17 @@ internal fun ModelProviderDetailScreen(
                         .padding(top = paddingValues.calculateTopPadding()),
                 ) {
                     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                        if (showAllModels) {
-                            ProviderModelsTab(
-                                provider = if (isNew) {
-                                    configDraft.toProvider(initial).withModels(configDraft.models)
-                                } else {
-                                    initial
-                                },
-                                isNew = isNew,
-                                draftModels = configDraft.models,
-                                onDraftModelsChange = { models -> configDraft = configDraft.copy(models = models) },
-                                scope = scope,
-                                scrollBehavior = scrollBehavior,
-                                contentSidePadding = sidePadding,
-                            )
-                        } else {
-                            ProviderConfigTab(
-                                provider = initial,
-                                draft = configDraft,
-                                onDraftChange = { configDraft = it },
-                                scope = scope,
-                                isNew = isNew,
-                                scrollBehavior = scrollBehavior,
-                                contentSidePadding = sidePadding,
-                                onCreated = { id -> createdId = id },
-                                onDeleted = onBack,
-                                onOpenAllModels = { showAllModels = true },
-                            )
-                        }
+                        ProviderConfigTab(
+                            provider = initial,
+                            draft = configDraft,
+                            onDraftChange = { configDraft = it },
+                            scope = scope,
+                            isNew = isNew,
+                            scrollBehavior = scrollBehavior,
+                            contentSidePadding = sidePadding,
+                            onCreated = { id -> createdId = id },
+                            onDeleted = onBack,
+                        )
                     }
                 }
             }
@@ -295,12 +256,9 @@ private fun ProviderConfigTab(
     contentSidePadding: Dp,
     onCreated: (String) -> Unit,
     onDeleted: () -> Unit,
-    onOpenAllModels: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val uiStyle = LocalUiStyle.current
-    // 模型预览只读模型 ID 与当前选中项，列表本体仍在独立的模型管理页维护。
-    val selectedModelId by RuntimeConfigRepository.selectedModelIdFlow().collectAsState(initial = null)
     var headersExpanded by rememberSaveable { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
     var testStatus by remember { mutableStateOf<String?>(null) }
@@ -533,12 +491,14 @@ private fun ProviderConfigTab(
             }
         }
 
-        // 模型区接在配置下方：常用的几条直接看得到，剩下的进模型管理页。
+        // 模型管理直接接在配置下方：拉取、添加、搜索与列表都在这里，不用再跳页。
         item(key = "models") {
-            ProviderModelsPreview(
-                models = if (isNew) draft.models else provider.models,
-                selectedModelId = selectedModelId,
-                onOpenAll = onOpenAllModels,
+            ProviderModelsSection(
+                provider = provider,
+                isNew = isNew,
+                draftModels = draft.models,
+                onDraftModelsChange = { models -> onDraftChange(draft.copy(models = models)) },
+                scope = scope,
             )
         }
 
