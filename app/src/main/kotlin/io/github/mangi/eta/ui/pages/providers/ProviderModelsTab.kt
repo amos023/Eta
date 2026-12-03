@@ -1534,3 +1534,90 @@ private fun capabilityTags(model: Model): List<String> {
     if (model.supportsReasoning) add(context.getString(R.string.page_support_thinking_5b9e4c))
     }
 }
+
+/**
+ * 配置页末尾的模型预览：只铺前几条，其余收进独立的模型管理页。
+ * 放在这里的目的是一次把渠道参数和模型看完，不用在两页之间来回切。
+ */
+@Composable
+internal fun ProviderModelsPreview(
+    models: List<Model>,
+    selectedModelId: String?,
+    previewLimit: Int = MODEL_PREVIEW_LIMIT,
+    onOpenAll: () -> Unit,
+) {
+    ProviderSection(title = stringResource(R.string.ui_model_management_183414)) {
+        if (models.isEmpty()) {
+            Text(
+                text = "还没有模型，进去获取或手动添加",
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            )
+        } else {
+            models.take(previewLimit).forEach { model ->
+                ModelPreviewRow(model = model, isSelected = model.modelId == selectedModelId)
+            }
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onOpenAll)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = if (models.size > previewLimit) {
+                    "查看全部 ${models.size} 个模型"
+                } else {
+                    "管理模型"
+                },
+                style = MiuixTheme.textStyles.body1,
+                color = MiuixTheme.colorScheme.primary,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = "›",
+                style = MiuixTheme.textStyles.body1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ModelPreviewRow(model: Model, isSelected: Boolean) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = model.displayName,
+                style = MiuixTheme.textStyles.body1,
+                color = if (isSelected) {
+                    MiuixTheme.colorScheme.primary
+                } else {
+                    MiuixTheme.colorScheme.onSurface
+                },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = model.modelId,
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
+        if (isSelected) {
+            TagChip(text = stringResource(R.string.ui_current_25e74d), tone = TagChipTone.Emphasized)
+        }
+    }
+}
+
+private const val MODEL_PREVIEW_LIMIT = 10

@@ -3,9 +3,6 @@
 package io.github.mangi.eta.ui.pages.providers
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -21,7 +18,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -60,9 +56,7 @@ import io.github.mangi.eta.ui.components.MiuixScaffoldPage
 import io.github.mangi.eta.ui.components.StatusError
 import io.github.mangi.eta.ui.components.StatusSuccess
 import io.github.mangi.eta.ui.components.coui.CouiButton
-import io.github.mangi.eta.ui.components.coui.CouiTopAppBarIconButton
 import io.github.mangi.eta.ui.components.coui.CouiButtonRole
-import io.github.mangi.eta.ui.components.coui.CouiChipTabs
 import io.github.mangi.eta.ui.components.coui.CouiConfirmDialog
 import io.github.mangi.eta.ui.components.coui.CouiPageBottomSpacer
 import io.github.mangi.eta.ui.components.coui.CouiPreference
@@ -79,7 +73,6 @@ import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.SmallTitle
-import top.yukonga.miuix.kmp.basic.TabRow
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
@@ -184,7 +177,7 @@ internal fun ModelProviderDetailScreen(
 
     val initial = provider ?: draft!!
     val isNew = provider == null
-    var currentTab by remember { mutableIntStateOf(0) }
+    var showAllModels by remember { mutableStateOf(false) }
     var configDraft by rememberSaveable(
         initial.id,
         stateSaver = ProviderConfigDraftSaver,
@@ -192,38 +185,15 @@ internal fun ModelProviderDetailScreen(
         mutableStateOf(ProviderConfigDraft.from(initial))
     }
     val title = if (isNew) context.getString(R.string.page_create_new_provider_36cab9) else initial.name
-    val tabs = listOf(
-        context.getString(R.string.page_configuration_d7d7ce),
-        context.getString(R.string.page_model_98fd0c),
-    )
-    // 创建/保存与删除由配置页上报，渲染到顶栏右侧，与返回箭头同一行。
-    var topBarActions by remember { mutableStateOf<ProviderTopBarActions?>(null) }
+    // 模型并进配置页后不再有胶囊切页，只有「查看全部」进独立页。
+    val modelsTitle = context.getString(R.string.ui_model_management_183414)
 
     when (LocalUiStyle.current) {
         AppearanceUiStyle.COUI -> {
             CouiScaffold(
-                title = title,
-                onBack = onBack,
+                title = if (showAllModels) modelsTitle else title,
+                onBack = { if (showAllModels) showAllModels = false else onBack() },
                 compactTitle = true,
-                actions = {
-                    topBarActions?.let { bar ->
-                        // COUI 的顶栏操作是圆形图标按钮，和返回箭头同一套样式。
-                        CouiTopAppBarIconButton(
-                            icon = Icons.Rounded.Check,
-                            contentDescription = bar.saveText,
-                            enabled = bar.saveEnabled,
-                            onClick = bar.onSave,
-                        )
-                        if (bar.showRemove) {
-                            CouiTopAppBarIconButton(
-                                icon = Icons.Rounded.DeleteOutline,
-                                contentDescription = bar.removeText,
-                                enabled = bar.removeEnabled,
-                                onClick = bar.onRemove,
-                            )
-                        }
-                    }
-                },
             ) { contentPadding, _, nestedScrollConnection, sidePadding ->
                 Column(
                     modifier = Modifier
@@ -231,28 +201,9 @@ internal fun ModelProviderDetailScreen(
                         .horizontalCutoutPadding()
                         .padding(top = contentPadding.calculateTopPadding()),
                 ) {
-                    // 不传 equalWidth：该开关会退回自绘的实心胶囊，用官方 ChipTabRow 才和 COUI 一致。
-                    CouiChipTabs(
-                        items = tabs.mapIndexed { index, label -> index to label },
-                        selectedKey = currentTab,
-                        onSelectedKeyChange = { currentTab = it },
-                        modifier = Modifier.padding(horizontal = CouiPageDefaults.horizontalMargin),
-                    )
                     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                        when (currentTab) {
-                            0 -> ProviderConfigTab(
-                                provider = initial,
-                                draft = configDraft,
-                                onDraftChange = { configDraft = it },
-                                scope = scope,
-                                isNew = isNew,
-                                nestedScrollConnection = nestedScrollConnection,
-                                contentSidePadding = sidePadding,
-                                onCreated = { id -> createdId = id },
-                                onDeleted = onBack,
-                                onTopBarActions = { topBarActions = it },
-                            )
-                            1 -> ProviderModelsTab(
+                        if (showAllModels) {
+                            ProviderModelsTab(
                                 // 已保存的提供商直接读库里的模型：拉取/删除后 providersFlow 一变更，
                                 // 列表跟着刷新。新建立才用草稿，因为那时还没入库。
                                 provider = if (isNew) {
@@ -267,6 +218,19 @@ internal fun ModelProviderDetailScreen(
                                 nestedScrollConnection = nestedScrollConnection,
                                 contentSidePadding = sidePadding,
                             )
+                        } else {
+                            ProviderConfigTab(
+                                provider = initial,
+                                draft = configDraft,
+                                onDraftChange = { configDraft = it },
+                                scope = scope,
+                                isNew = isNew,
+                                nestedScrollConnection = nestedScrollConnection,
+                                contentSidePadding = sidePadding,
+                                onCreated = { id -> createdId = id },
+                                onDeleted = onBack,
+                                onOpenAllModels = { showAllModels = true },
+                            )
                         }
                     }
                 }
@@ -274,28 +238,8 @@ internal fun ModelProviderDetailScreen(
         }
         AppearanceUiStyle.MIUIX -> {
             MiuixScaffold(
-                title = title,
-                onBack = onBack,
-                actions = {
-                    topBarActions?.let { bar ->
-                        TextButton(
-                            text = bar.saveText,
-                            enabled = bar.saveEnabled,
-                            colors = ButtonDefaults.textButtonColorsPrimary(),
-                            onClick = bar.onSave,
-                        )
-                        if (bar.showRemove) {
-                            TextButton(
-                                text = bar.removeText,
-                                enabled = bar.removeEnabled,
-                                colors = ButtonDefaults.textButtonColors(
-                                    textColor = MiuixTheme.colorScheme.error,
-                                ),
-                                onClick = bar.onRemove,
-                            )
-                        }
-                    }
-                },
+                title = if (showAllModels) modelsTitle else title,
+                onBack = { if (showAllModels) showAllModels = false else onBack() },
             ) { paddingValues, scrollBehavior, sidePadding ->
                 Column(
                     modifier = Modifier
@@ -303,29 +247,9 @@ internal fun ModelProviderDetailScreen(
                         .horizontalCutoutPadding()
                         .padding(top = paddingValues.calculateTopPadding()),
                 ) {
-                    TabRow(
-                        tabs = tabs,
-                        selectedTabIndex = currentTab,
-                        onTabSelected = { currentTab = it },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = sidePadding + 12.dp, vertical = 2.dp),
-                    )
                     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                        when (currentTab) {
-                            0 -> ProviderConfigTab(
-                                provider = initial,
-                                draft = configDraft,
-                                onDraftChange = { configDraft = it },
-                                scope = scope,
-                                isNew = isNew,
-                                scrollBehavior = scrollBehavior,
-                                contentSidePadding = sidePadding,
-                                onCreated = { id -> createdId = id },
-                                onDeleted = onBack,
-                                onTopBarActions = { topBarActions = it },
-                            )
-                            1 -> ProviderModelsTab(
+                        if (showAllModels) {
+                            ProviderModelsTab(
                                 provider = if (isNew) {
                                     configDraft.toProvider(initial).withModels(configDraft.models)
                                 } else {
@@ -338,6 +262,19 @@ internal fun ModelProviderDetailScreen(
                                 scrollBehavior = scrollBehavior,
                                 contentSidePadding = sidePadding,
                             )
+                        } else {
+                            ProviderConfigTab(
+                                provider = initial,
+                                draft = configDraft,
+                                onDraftChange = { configDraft = it },
+                                scope = scope,
+                                isNew = isNew,
+                                scrollBehavior = scrollBehavior,
+                                contentSidePadding = sidePadding,
+                                onCreated = { id -> createdId = id },
+                                onDeleted = onBack,
+                                onOpenAllModels = { showAllModels = true },
+                            )
                         }
                     }
                 }
@@ -345,17 +282,6 @@ internal fun ModelProviderDetailScreen(
         }
     }
 }
-
-/** 顶栏右侧的保存与删除入口；状态由配置页上报，按钮由外层 Scaffold 渲染。 */
-private data class ProviderTopBarActions(
-    val saveText: String,
-    val saveEnabled: Boolean,
-    val onSave: () -> Unit,
-    val showRemove: Boolean,
-    val removeText: String,
-    val removeEnabled: Boolean,
-    val onRemove: () -> Unit,
-)
 
 @Composable
 private fun ProviderConfigTab(
@@ -369,10 +295,12 @@ private fun ProviderConfigTab(
     contentSidePadding: Dp,
     onCreated: (String) -> Unit,
     onDeleted: () -> Unit,
-    onTopBarActions: (ProviderTopBarActions?) -> Unit = {},
+    onOpenAllModels: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val uiStyle = LocalUiStyle.current
+    // 模型预览只读模型 ID 与当前选中项，列表本体仍在独立的模型管理页维护。
+    val selectedModelId by RuntimeConfigRepository.selectedModelIdFlow().collectAsState(initial = null)
     var headersExpanded by rememberSaveable { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
     var testStatus by remember { mutableStateOf<String?>(null) }
@@ -483,20 +411,6 @@ private fun ProviderConfigTab(
     val onRemove: () -> Unit = {
         if (provider.isBuiltIn) showResetDialog = true else showDeleteDialog = true
     }
-    LaunchedEffect(saveText, saveEnabled, removeText, removeEnabled, isNew) {
-        onTopBarActions(
-            ProviderTopBarActions(
-                saveText = saveText,
-                saveEnabled = saveEnabled,
-                onSave = onSaveOrCreate,
-                showRemove = !isNew,
-                removeText = removeText,
-                removeEnabled = removeEnabled,
-                onRemove = onRemove,
-            ),
-        )
-    }
-    DisposableEffect(Unit) { onDispose { onTopBarActions(null) } }
 
     LazyColumn(
         modifier = Modifier
@@ -619,17 +533,83 @@ private fun ProviderConfigTab(
             }
         }
 
-        item(key = "status") {
-            status?.let { message ->
-                Text(
-                    text = message,
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = if (message.startsWith(context.getString(R.string.page_fail_3e3c80))) StatusError else StatusSuccess,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                )
+        // 模型区接在配置下方：常用的几条直接看得到，剩下的进模型管理页。
+        item(key = "models") {
+            ProviderModelsPreview(
+                models = if (isNew) draft.models else provider.models,
+                selectedModelId = selectedModelId,
+                onOpenAll = onOpenAllModels,
+            )
+        }
+
+        item(key = "actions") {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        horizontal = if (uiStyle == AppearanceUiStyle.COUI) {
+                            CouiPageDefaults.horizontalMargin
+                        } else {
+                            12.dp
+                        },
+                    )
+                    .padding(top = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                if (uiStyle == AppearanceUiStyle.COUI) {
+                    CouiButton(
+                        text = saveText,
+                        enabled = saveEnabled,
+                        role = CouiButtonRole.Primary,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = onSaveOrCreate,
+                    )
+                    if (!isNew) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        CouiButton(
+                            text = removeText,
+                            enabled = removeEnabled,
+                            role = CouiButtonRole.Destructive,
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = onRemove,
+                        )
+                    }
+                } else {
+                    TextButton(
+                        text = saveText,
+                        enabled = saveEnabled,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.textButtonColorsPrimary(),
+                        onClick = onSaveOrCreate,
+                    )
+                    if (!isNew) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        TextButton(
+                            text = removeText,
+                            enabled = removeEnabled,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.textButtonColors(
+                                textColor = MiuixTheme.colorScheme.error,
+                            ),
+                            onClick = onRemove,
+                        )
+                    }
+                }
+                status?.let { message ->
+                    Text(
+                        text = message,
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = if (message.startsWith(context.getString(R.string.page_fail_3e3c80))) {
+                            StatusError
+                        } else {
+                            StatusSuccess
+                        },
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp),
+                    )
+                }
             }
         }
 
