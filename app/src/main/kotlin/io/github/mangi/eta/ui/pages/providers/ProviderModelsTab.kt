@@ -1700,10 +1700,12 @@ internal fun ProviderModelsSection(
         }
 
         if (uiStyle == AppearanceUiStyle.COUI) {
+            // 上下都用分区标题的同一档间距，避免上紧下松。
             CouiSearchBarBox(
                 query = modelSearchQuery,
                 onQueryChange = { modelSearchQuery = it },
                 placeholder = stringResource(R.string.ui_search_model_df5586),
+                modifier = Modifier.padding(top = CouiPageDefaults.categoryTopSpacing),
             )
         } else {
             InputField(
@@ -1716,7 +1718,7 @@ internal fun ProviderModelsSection(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp)
-                    .padding(top = 4.dp, bottom = 8.dp),
+                    .padding(top = 12.dp),
             )
         }
 

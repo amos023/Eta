@@ -3,6 +3,8 @@
 package io.github.mangi.eta.ui.pages.providers
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -370,6 +372,7 @@ private fun ProviderConfigTab(
         if (provider.isBuiltIn) showResetDialog = true else showDeleteDialog = true
     }
 
+    Box(modifier = Modifier.fillMaxSize()) {
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -380,6 +383,8 @@ private fun ProviderConfigTab(
         contentPadding = PaddingValues(
             start = contentSidePadding,
             end = contentSidePadding,
+            // 底部按钮固定悬浮，留出它的高度，滚到尽头时最后一项不会被盖住。
+            bottom = if (isNew) 104.dp else 168.dp,
         ),
         overscrollEffect = null,
     ) {
@@ -502,74 +507,21 @@ private fun ProviderConfigTab(
             )
         }
 
-        item(key = "actions") {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(
-                        horizontal = if (uiStyle == AppearanceUiStyle.COUI) {
-                            CouiPageDefaults.horizontalMargin
-                        } else {
-                            12.dp
-                        },
-                    )
-                    .padding(top = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                if (uiStyle == AppearanceUiStyle.COUI) {
-                    CouiButton(
-                        text = saveText,
-                        enabled = saveEnabled,
-                        role = CouiButtonRole.Primary,
-                        modifier = Modifier.fillMaxWidth(),
-                        onClick = onSaveOrCreate,
-                    )
-                    if (!isNew) {
-                        Spacer(modifier = Modifier.height(12.dp))
-                        CouiButton(
-                            text = removeText,
-                            enabled = removeEnabled,
-                            role = CouiButtonRole.Destructive,
-                            modifier = Modifier.fillMaxWidth(),
-                            onClick = onRemove,
-                        )
-                    }
-                } else {
-                    TextButton(
-                        text = saveText,
-                        enabled = saveEnabled,
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.textButtonColorsPrimary(),
-                        onClick = onSaveOrCreate,
-                    )
-                    if (!isNew) {
-                        Spacer(modifier = Modifier.height(12.dp))
-                        TextButton(
-                            text = removeText,
-                            enabled = removeEnabled,
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.textButtonColors(
-                                textColor = MiuixTheme.colorScheme.error,
-                            ),
-                            onClick = onRemove,
-                        )
-                    }
-                }
-                status?.let { message ->
-                    Text(
-                        text = message,
-                        style = MiuixTheme.textStyles.footnote2,
-                        color = if (message.startsWith(context.getString(R.string.page_fail_3e3c80))) {
-                            StatusError
-                        } else {
-                            StatusSuccess
-                        },
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 8.dp),
-                    )
-                }
+        item(key = "status") {
+            status?.let { message ->
+                Text(
+                    text = message,
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = if (message.startsWith(context.getString(R.string.page_fail_3e3c80))) {
+                        StatusError
+                    } else {
+                        StatusSuccess
+                    },
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                )
             }
         }
 
@@ -578,6 +530,73 @@ private fun ProviderConfigTab(
                 CouiPageBottomSpacer()
             } else {
                 MiuixPageBottomSpacer()
+            }
+        }
+
+    }
+
+        // 保存/删除固定停在底部，不跟随内容滚动。
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .background(
+                    if (uiStyle == AppearanceUiStyle.COUI) {
+                        CouiPageDefaults.themeColors().background
+                    } else {
+                        MiuixTheme.colorScheme.surface
+                    },
+                )
+                .imePadding()
+                .navigationBarsPadding()
+                .padding(
+                    horizontal = if (uiStyle == AppearanceUiStyle.COUI) {
+                        CouiPageDefaults.horizontalMargin
+                    } else {
+                        12.dp
+                    },
+                )
+                .padding(top = 12.dp, bottom = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            if (uiStyle == AppearanceUiStyle.COUI) {
+                CouiButton(
+                    text = saveText,
+                    enabled = saveEnabled,
+                    role = CouiButtonRole.Primary,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = onSaveOrCreate,
+                )
+                if (!isNew) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    CouiButton(
+                        text = removeText,
+                        enabled = removeEnabled,
+                        role = CouiButtonRole.Destructive,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = onRemove,
+                    )
+                }
+            } else {
+                TextButton(
+                    text = saveText,
+                    enabled = saveEnabled,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                    onClick = onSaveOrCreate,
+                )
+                if (!isNew) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    TextButton(
+                        text = removeText,
+                        enabled = removeEnabled,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.textButtonColors(
+                            textColor = MiuixTheme.colorScheme.error,
+                        ),
+                        onClick = onRemove,
+                    )
+                }
             }
         }
     }
