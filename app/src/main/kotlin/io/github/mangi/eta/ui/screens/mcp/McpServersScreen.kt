@@ -203,6 +203,11 @@ internal fun McpServersScreen(
                 onBack = onBack,
                 actions = {
                     CouiTopAppBarIconButton(
+                        icon = Icons.Rounded.Hub,
+                        contentDescription = "连接器市场",
+                        onClick = { onNavigate(AppRoute.McpConnectorMarket) },
+                    )
+                    CouiTopAppBarIconButton(
                         icon = Icons.Rounded.Add,
                         contentDescription = stringResource(R.string.mcp_add_server),
                         onClick = { showAdd = true },
@@ -307,6 +312,12 @@ internal fun McpServersScreen(
                 title = stringResource(R.string.route_mcp_servers),
                 onBack = onBack,
                 actions = {
+                    IconButton(onClick = { onNavigate(AppRoute.McpConnectorMarket) }) {
+                        Icon(
+                            imageVector = Icons.Rounded.Hub,
+                            contentDescription = "连接器市场",
+                        )
+                    }
                     IconButton(onClick = { showAdd = true }) {
                         Icon(
                             imageVector = Icons.Rounded.Add,

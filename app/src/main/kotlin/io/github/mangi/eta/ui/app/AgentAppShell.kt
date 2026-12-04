@@ -771,6 +771,7 @@ private fun titleForRoute(route: AppRoute?): String = when (route) {
     is AppRoute.ConnectorDetail -> stringResource(R.string.route_connector_detail)
     is AppRoute.McpServers -> stringResource(R.string.route_mcp_servers)
     is AppRoute.McpServerDetail -> stringResource(R.string.route_mcp_server_detail)
+    is AppRoute.McpConnectorMarket -> "连接器市场"
     is AppRoute.ModelProviderDetail -> stringResource(R.string.route_provider_details)
     is AppRoute.ModelProviderNew -> stringResource(R.string.route_new_provider)
     is AppRoute.PromptEditor -> stringResource(R.string.prompt_page_title)

@@ -119,6 +119,10 @@ sealed interface AppRoute : NavKey {
     @Serializable
     data class McpServerDetail(val serverId: String) : AppRoute
 
+    /** 连接器市场：预置远程 MCP 端点，选中即写入服务器列表。 */
+    @Serializable
+    data object McpConnectorMarket : AppRoute
+
     @Serializable
     data class ModelProviderDetail(val providerId: String) : AppRoute
 
