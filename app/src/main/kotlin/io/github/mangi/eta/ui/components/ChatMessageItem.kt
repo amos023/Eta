@@ -1734,7 +1734,8 @@ private fun parseOptionsPayload(json: String): OptionsPayload? = runCatching {
     OptionsPayload(
         question = obj.optString("question").trim(),
         options = options,
-        multi = obj.optBoolean("multi", false),
+        // 没表态就按可多选处理：单选是模型的明确选择，不是默认值。
+        multi = if (obj.has("multi")) obj.optBoolean("multi", false) else true,
     )
 }.getOrNull()
 

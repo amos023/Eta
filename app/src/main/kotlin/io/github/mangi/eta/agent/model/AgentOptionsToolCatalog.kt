@@ -52,7 +52,7 @@ internal object AgentOptionsToolCatalog {
                                 "multi",
                                 JSONObject()
                                     .put("type", "boolean")
-                                    .put("description", "确实可以同时选多个时才设 true，默认单选。"),
+                                    .put("description", "缺省按可多选呈现；只允许选一个时必须显式设 false。"),
                             ),
                     )
                     .put("required", JSONArray().put("question").put("options")),

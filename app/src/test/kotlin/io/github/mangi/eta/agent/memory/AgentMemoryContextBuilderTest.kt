@@ -17,13 +17,14 @@ class AgentMemoryContextBuilderTest {
     }
 
     @Test
-    fun injectsOnlyCoreSectionAndBoundedHeadingIndex() {
-        val content = "# 核心记忆\n长期偏好\n## 关系\n家人\n# 详细背景\n不应自动注入"
+    fun coreStartsAtCoreHeadingAndKeepsEveryGroup() {
+        // 记忆按「# 分组 / ## 条目」组织后，核心区要一路取到文件末尾：
+        // 只取第一个分组会把 Eta、落筒录入这些整段挡在自动注入之外。
+        val content = "# 核心记忆\n## 通用规则\n长期偏好\n# Eta\n## 仓库与出包\nCI 出包\n# 未分组"
         val context = AgentMemoryContextBuilder.build(snapshot(content), 128_000)
 
-        assertEquals("# 核心记忆\n长期偏好\n## 关系\n家人", context.coreContent)
-        assertFalse(context.coreContent.contains("不应自动注入"))
-        assertEquals("# 核心记忆\n## 关系\n# 详细背景", context.headingIndex)
+        assertEquals(content, context.coreContent)
+        assertEquals("# 核心记忆\n## 通用规则\n# Eta\n## 仓库与出包\n# 未分组", context.headingIndex)
         assertFalse(context.coreTruncated)
     }
 

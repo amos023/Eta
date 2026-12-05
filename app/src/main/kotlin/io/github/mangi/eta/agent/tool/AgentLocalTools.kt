@@ -185,13 +185,13 @@ internal class AgentLocalTools(
             .mapNotNull { index -> raw.optString(index).trim().takeIf { it.isNotEmpty() }?.take(60) }
             .take(6)
         require(options.size >= 2) { "至少需要两个选项" }
-        onPresentOptions(
-            JSONObject()
-                .put("question", question)
-                .put("options", JSONArray(options))
-                .put("multi", args.optBoolean("multi", false))
-                .toString(),
-        )
+        // multi 只在模型显式给出时落盘；没表态由客户端按「默认可多选」处理，
+        // 不能在这里补 false，否则模型漏填就永远退化成单选。
+        val payload = JSONObject()
+            .put("question", question)
+            .put("options", JSONArray(options))
+        if (args.has("multi")) payload.put("multi", args.optBoolean("multi", false))
+        onPresentOptions(payload.toString())
         return JSONObject().put("ok", true).put("shown", options.size).toString()
     }
 

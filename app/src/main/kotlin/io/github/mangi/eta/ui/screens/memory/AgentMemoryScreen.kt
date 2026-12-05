@@ -507,79 +507,254 @@ private fun MemoryPreview(
         }
         return
     }
-    // 整文件铺开会很难找：按 ## 章节折成清单，点标题展开正文。
-    val sections = remember(content) { splitMemorySections(content) }
-    var expanded by remember(content) { mutableStateOf(setOf<Int>()) }
+    // 整文件铺开会很难找：按 # 分组、## 条目折成两级清单，点标题展开正文。
+    val groups = remember(content) { splitMemoryGroups(content) }
+    var expandedGroups by remember(content) { mutableStateOf(setOf<String>()) }
+    var expandedSections by remember(content) { mutableStateOf(setOf<String>()) }
     val colors = MiuixTheme.colorScheme
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
     ) {
-        itemsIndexed(sections) { index, section ->
-            val open = index in expanded
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .combinedClickable(
-                        onClick = { expanded = if (open) expanded - index else expanded + index },
-                        onLongClick = { onLongPressSection(section.title) },
+        groups.forEachIndexed { groupIndex, group ->
+            val title = group.title
+            // 「核心记忆」是注入锚点，里面的条目直接平铺，不多包一层。
+            // 只挂一个条目的分组也不套壳，标题用分组名，少一次点击。
+            if (title.isPlainGroup()) {
+                itemsIndexed(
+                    group.sections,
+                    key = { index, section -> "flat:$groupIndex:$index:${section.title}" },
+                ) { index, section ->
+                    val rowKey = "flat:$groupIndex:$index"
+                    MemorySectionRow(
+                        section = section,
+                        open = rowKey in expandedSections,
+                        indented = false,
+                        onToggle = {
+                            expandedSections = if (rowKey in expandedSections) {
+                                expandedSections - rowKey
+                            } else {
+                                expandedSections + rowKey
+                            }
+                        },
+                        onLongPress = { onLongPressSection(section.title) },
                     )
-                    .padding(vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = section.title,
-                    style = MiuixTheme.textStyles.body2,
-                    color = colors.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    text = "${section.chars} 字",
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = colors.onSurfaceVariantSummary,
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    text = if (open) "▾" else "▸",
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = colors.onSurfaceVariantSummary,
-                )
-            }
-            AnimatedVisibility(visible = open) {
-                Box(modifier = Modifier.padding(bottom = 10.dp)) {
-                    StaticMarkdown(content = section.body, tone = MarkdownTone.Answer)
+                }
+            } else if (group.sections.size == 1) {
+                val section = group.sections.single()
+                val rowKey = "solo:$groupIndex"
+                item(key = rowKey) {
+                    MemorySectionRow(
+                        section = section,
+                        open = rowKey in expandedSections,
+                        indented = false,
+                        titleOverride = title,
+                        onToggle = {
+                            expandedSections = if (rowKey in expandedSections) {
+                                expandedSections - rowKey
+                            } else {
+                                expandedSections + rowKey
+                            }
+                        },
+                        onLongPress = { onLongPressSection(section.title) },
+                    )
+                }
+            } else {
+                // 走到这里说明 title 既非空也不是锚点分组。
+                val groupTitle = title ?: return@forEachIndexed
+                val groupKey = "group:$groupIndex"
+                val open = groupKey in expandedGroups
+                item(key = groupKey) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .combinedClickable(
+                                onClick = {
+                                    expandedGroups = if (open) {
+                                        expandedGroups - groupKey
+                                    } else {
+                                        expandedGroups + groupKey
+                                    }
+                                },
+                                onLongClick = {},
+                            )
+                            .padding(vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = groupTitle,
+                            style = MiuixTheme.textStyles.body2,
+                            fontWeight = FontWeight.Medium,
+                            color = colors.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = "${group.sections.size} 项 · ${group.chars} 字",
+                            style = MiuixTheme.textStyles.footnote2,
+                            color = colors.onSurfaceVariantSummary,
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = if (open) "▾" else "▸",
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = colors.onSurfaceVariantSummary,
+                        )
+                    }
+                }
+                if (open) {
+                    itemsIndexed(
+                        group.sections,
+                        key = { index, section -> "$groupKey/$index:${section.title}" },
+                    ) { index, section ->
+                        val sectionKey = "$groupKey/$index"
+                        MemorySectionRow(
+                            section = section,
+                            open = sectionKey in expandedSections,
+                            indented = true,
+                            onToggle = {
+                                expandedSections = if (sectionKey in expandedSections) {
+                                    expandedSections - sectionKey
+                                } else {
+                                    expandedSections + sectionKey
+                                }
+                            },
+                            onLongPress = { onLongPressSection(section.title) },
+                        )
+                    }
                 }
             }
         }
     }
 }
 
-/** 记忆文件里的一个 ## 章节。 */
+/** 一行可折叠的记忆条目；分组内的条目缩进显示。 */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun MemorySectionRow(
+    section: MemorySection,
+    open: Boolean,
+    indented: Boolean,
+    onToggle: () -> Unit,
+    onLongPress: () -> Unit,
+    titleOverride: String? = null,
+) {
+    val colors = MiuixTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .combinedClickable(onClick = onToggle, onLongClick = onLongPress)
+            .padding(start = if (indented) 14.dp else 0.dp, top = 12.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = titleOverride ?: section.title,
+            style = MiuixTheme.textStyles.body2,
+            color = colors.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = "${section.chars} 字",
+            style = MiuixTheme.textStyles.footnote2,
+            color = colors.onSurfaceVariantSummary,
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = if (open) "▾" else "▸",
+            style = MiuixTheme.textStyles.footnote1,
+            color = colors.onSurfaceVariantSummary,
+        )
+    }
+    AnimatedVisibility(visible = open) {
+        Box(modifier = Modifier.padding(start = if (indented) 14.dp else 0.dp, bottom = 10.dp)) {
+            StaticMarkdown(content = section.body, tone = MarkdownTone.Answer)
+        }
+    }
+}
+
+/** 记忆文件里的一个 ## 条目。 */
 private data class MemorySection(val title: String, val body: String, val chars: Int)
 
-/** 只按二级标题切分；一级标题与前言不单独成块。 */
-private fun splitMemorySections(content: String): List<MemorySection> {
+/** 一个 # 分组，title 为 null 表示这些条目在首个一级标题之前，不套分组。 */
+private data class MemoryGroup(
+    val title: String?,
+    val sections: List<MemorySection>,
+) {
+    val chars: Int get() = sections.sumOf { it.chars }
+}
+
+/** 记忆首页那个分组的名字，作为注入锚点，渲染时平铺。 */
+private const val CORE_GROUP_TITLE = "核心记忆"
+
+/** 追加内容的落点，还没归类的条目，同样平铺显示条目名。 */
+private const val UNGROUPED_TITLE = "未分组"
+
+/** 这两个分组只是锚点，不当作可折叠的分组标题。 */
+private fun String?.isPlainGroup(): Boolean =
+    this == null || this == CORE_GROUP_TITLE || this == UNGROUPED_TITLE
+
+/**
+ * 一级标题分组、二级标题成条目。
+ *
+ * 老格式（只有 ##、没有 #）会全部落进 title=null 的那组，按原样平铺，不会丢内容；
+ * 模型把条目写在第一个 # 之前的也归到这一组，同样不会被吞掉。
+ */
+private fun splitMemoryGroups(content: String): List<MemoryGroup> {
+    val groups = mutableListOf<MemoryGroup>()
+    var groupTitle: String? = null
     val sections = mutableListOf<MemorySection>()
     var title: String? = null
     val buffer = StringBuilder()
-    fun flush() {
+    // 直接写在分组标题下、没归到任何 ## 的散段落，兜成一个「概述」条目，避免肉眼可见的内容被吞掉。
+    val loose = StringBuilder()
+
+    fun flushSection() {
         val current = title ?: return
         val body = buffer.toString().trim()
         sections += MemorySection(current, body, body.length)
         buffer.clear()
+        title = null
     }
-    content.lineSequence().forEach { line ->
-        if (line.startsWith("## ")) {
-            flush()
-            title = line.removePrefix("## ").trim()
-        } else if (title != null) {
-            buffer.appendLine(line)
+
+    fun flushLoose() {
+        val body = loose.toString().trim()
+        loose.clear()
+        if (body.isNotEmpty()) {
+            sections += MemorySection("概述", body, body.length)
         }
     }
-    flush()
-    return sections
+
+    fun flushGroup() {
+        flushSection()
+        flushLoose()
+        if (sections.isNotEmpty()) {
+            groups += MemoryGroup(groupTitle, sections.toList())
+            sections.clear()
+        }
+        groupTitle = null
+    }
+
+    content.lineSequence().forEach { line ->
+        when {
+            line.startsWith("## ") -> {
+                flushSection()
+                title = line.removePrefix("## ").trim()
+            }
+            // 一级标题只在它自己独占时才当分组；「## 」已在上一分支先行匹配。
+            line.startsWith("# ") -> {
+                flushGroup()
+                groupTitle = line.removePrefix("# ").trim()
+            }
+            title != null -> buffer.appendLine(line)
+            else -> loose.appendLine(line)
+        }
+    }
+    flushGroup()
+    return groups
 }
 
 @Composable

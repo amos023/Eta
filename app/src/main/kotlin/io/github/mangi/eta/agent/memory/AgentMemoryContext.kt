@@ -62,15 +62,19 @@ internal object AgentMemoryContextBuilder {
             .coerceIn(MIN_CORE_CHARS, MAX_CORE_CHARS)
     }
 
+    /**
+     * 核心记忆从 `# 核心记忆` 开始，一直取到文件末尾。
+     *
+     * 早先的做法是遇到下一个 `# ` 就截断，那是在记忆只有单一分组时的假设；
+     * 现在记忆按 `# 分组` 组织，截断会让第一个分组之后的全部内容都进不了上下文，
+     * 所以改成取到底，超预算时仍由 coreBudgetChars 统一截断并提示按需 memory_get。
+     */
     private fun extractCore(content: String): String {
         if (content.isEmpty()) return ""
         val lines = content.split('\n')
         val start = lines.indexOfFirst { it.trim() == CORE_HEADING }
         if (start < 0) return ""
-        val end = ((start + 1) until lines.size)
-            .firstOrNull { index -> lines[index].startsWith("# ") }
-            ?: lines.size
-        return lines.subList(start, end).joinToString("\n")
+        return lines.subList(start, lines.size).joinToString("\n").trimEnd()
     }
 
     private val HEADING = Regex("^#{1,2}\\s+.+$")

@@ -183,23 +183,59 @@ internal class AgentMemoryStore(
     }
 }
 
-/** 从记忆正文里整段移除一个 ## 章节，保留其余内容与原顺序。 */
+/** 文件末尾那个空分组的名字，追加内容默认落在这里。 */
+private const val UNGROUPED_HEADING = "# 未分组"
+
+/**
+ * 从记忆正文里整段移除一个 ## 条目，保留其余内容与原顺序。
+ *
+ * 条目删空后它所属的 `# 分组` 会变成一个点开什么都没有的空壳，这里一并清掉：
+ * 只在「分组标题到下一个 # 之间已经没有任何 ## 或其他正文」时才删分组行。
+ */
 private fun removeMemorySection(content: String, title: String): String {
     val output = mutableListOf<String>()
     var skipping = false
     var removed = false
     content.lines().forEach { line ->
-        if (line.startsWith("## ")) {
-            val current = line.removePrefix("## ").trim()
-            if (!removed && current == title) {
-                skipping = true
-                removed = true
-                return@forEach
-            }
+        if (!skipping && line.startsWith("## ") && line.removePrefix("## ").trim() == title) {
+            skipping = true
+            removed = true
+            return@forEach
+        }
+        // 遇到新的标题就停止跳过：说明这个条目的正文已经结束。
+        if (skipping && (line.startsWith("## ") || line.startsWith("# "))) {
             skipping = false
         }
         if (!skipping) output += line
     }
     if (!removed) return content
-    return output.joinToString("\n").replace(Regex("\n{3,}"), "\n\n").trimEnd() + "\n"
+
+    val kept = mutableListOf<String>()
+    var index = 0
+    while (index < output.size) {
+        val line = output[index]
+        // 「未分组」是给后续追加内容留的落点，即使当前是空的也保留。
+        if (line.startsWith("# ") && line.trim() != UNGROUPED_HEADING) {
+            var probe = index + 1
+            var hasContent = false
+            while (probe < output.size) {
+                val next = output[probe]
+                if (next.startsWith("# ")) break
+                if (next.isNotBlank()) {
+                    hasContent = true
+                    break
+                }
+                probe++
+            }
+            if (!hasContent) {
+                // 跳过这一行和它后面的空行。
+                index++
+                while (index < output.size && output[index].isBlank()) index++
+                continue
+            }
+        }
+        kept += line
+        index++
+    }
+    return kept.joinToString("\n").replace(Regex("\n{3,}"), "\n\n").trimEnd() + "\n"
 }
