@@ -1282,24 +1282,39 @@ private fun ModelEditDialog(
                         Divider(startIndent = 0.dp, endIndent = 0.dp)
                     }
 
-                    // 计费单价：留空表示不计费，会话统计里就不会显示金额。
-                    // 走中转站时只填一个倍率即可，基准价默认取内置官方参考价。
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    // 计费单价：全部塞进三行，避免一列输入框把弹窗撑长。
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         val multiplierMode = priceMode == ModelPricing.MODE_MULTIPLIER
-                        val baseHint = if (officialPrice != null) "（留空用官方参考价）" else "（需手动填）"
+                        val officialInputHint = officialPrice?.let {
+                            formatPriceInput(it.inputPerMillion)
+                        }?.takeIf { it.isNotBlank() } ?: "0"
+                        val officialCachedHint = officialPrice?.let {
+                            formatPriceInput(it.cachedInputPerMillion)
+                        }?.takeIf { it.isNotBlank() } ?: "0"
+                        val officialOutputHint = officialPrice?.let {
+                            formatPriceInput(it.outputPerMillion)
+                        }?.takeIf { it.isNotBlank() } ?: "0"
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             EtaChoiceChip(
                                 text = "直接填价格",
-                                selected = priceMode == ModelPricing.MODE_MANUAL,
+                                selected = !multiplierMode,
                                 onClick = { priceMode = ModelPricing.MODE_MANUAL },
                                 enabled = !isSaving,
                             )
                             EtaChoiceChip(
-                                text = "按官方价 × 倍率",
+                                text = "按倍率",
                                 selected = multiplierMode,
                                 onClick = { priceMode = ModelPricing.MODE_MULTIPLIER },
                                 enabled = !isSaving,
                             )
+                            ModelPricing.CURRENCIES.forEach { currency ->
+                                EtaChoiceChip(
+                                    text = currency,
+                                    selected = priceCurrency == currency,
+                                    onClick = { priceCurrency = currency },
+                                    enabled = !isSaving,
+                                )
+                            }
                         }
                         if (multiplierMode) {
                             CouiTextField(
@@ -1316,68 +1331,57 @@ private fun ModelEditDialog(
                                 ),
                             )
                         }
-                        CouiTextField(
-                            value = priceInputText,
-                            onValueChange = { value -> priceInputText = filterPriceInput(value) },
-                            label = if (multiplierMode) "输入基准价$baseHint" else "输入单价（每百万 token，缓存未命中）",
-                            placeholder = "0",
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Decimal,
-                                imeAction = ImeAction.Next,
-                            ),
-                        )
-                        CouiTextField(
-                            value = priceCachedText,
-                            onValueChange = { value -> priceCachedText = filterPriceInput(value) },
-                            label = if (multiplierMode) "缓存命中基准价$baseHint" else "缓存命中单价（留空按输入价）",
-                            placeholder = "0",
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Decimal,
-                                imeAction = ImeAction.Next,
-                            ),
-                        )
-                        CouiTextField(
-                            value = priceOutputText,
-                            onValueChange = { value -> priceOutputText = filterPriceInput(value) },
-                            label = if (multiplierMode) "输出基准价$baseHint" else "输出单价（每百万 token）",
-                            placeholder = "0",
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Decimal,
-                                imeAction = ImeAction.Done,
-                            ),
-                        )
-                        if (multiplierMode) {
-                            val previewPricing = editedPricing()?.resolve(model.modelId)
-                            Text(
-                                text = if (previewPricing != null) {
-                                    "实际单价　输入 " +
-                                        formatUnitPrice(previewPricing.inputPerMillion, previewPricing.currency) +
-                                        " · 缓存 " +
-                                        formatUnitPrice(previewPricing.cachedInputPerMillion, previewPricing.currency) +
-                                        " · 输出 " +
-                                        formatUnitPrice(previewPricing.outputPerMillion, previewPricing.currency)
-                                } else {
-                                    "填好倍率或基准价后显示实际单价"
-                                },
-                                style = MiuixTheme.textStyles.footnote2,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            CouiTextField(
+                                value = priceInputText,
+                                onValueChange = { value -> priceInputText = filterPriceInput(value) },
+                                modifier = Modifier.weight(1f),
+                                label = "输入",
+                                placeholder = officialInputHint,
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Decimal,
+                                    imeAction = ImeAction.Next,
+                                ),
+                            )
+                            CouiTextField(
+                                value = priceCachedText,
+                                onValueChange = { value -> priceCachedText = filterPriceInput(value) },
+                                modifier = Modifier.weight(1f),
+                                label = "缓存",
+                                placeholder = officialCachedHint,
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Decimal,
+                                    imeAction = ImeAction.Next,
+                                ),
+                            )
+                            CouiTextField(
+                                value = priceOutputText,
+                                onValueChange = { value -> priceOutputText = filterPriceInput(value) },
+                                modifier = Modifier.weight(1f),
+                                label = "输出",
+                                placeholder = officialOutputHint,
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Decimal,
+                                    imeAction = ImeAction.Done,
+                                ),
                             )
                         }
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            ModelPricing.CURRENCIES.forEach { currency ->
-                                EtaChoiceChip(
-                                    text = currency,
-                                    selected = priceCurrency == currency,
-                                    onClick = { priceCurrency = currency },
-                                    enabled = !isSaving,
-                                )
-                            }
-                        }
+                        val previewPricing = editedPricing()?.resolve(model.modelId)
                         Text(
-                            text = "只影响会话花费估算，不会影响任何请求。",
+                            text = if (previewPricing != null) {
+                                "实际 " +
+                                    formatUnitPrice(previewPricing.inputPerMillion, previewPricing.currency) +
+                                    " · " +
+                                    formatUnitPrice(previewPricing.cachedInputPerMillion, previewPricing.currency) +
+                                    " · " +
+                                    formatUnitPrice(previewPricing.outputPerMillion, previewPricing.currency) +
+                                    "　每百万 token"
+                            } else {
+                                "填好价格后显示实际单价"
+                            },
                             style = MiuixTheme.textStyles.footnote2,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
@@ -1583,23 +1587,29 @@ private fun ModelEditDialog(
                             )
                         }
                         Spacer(modifier = Modifier.height(16.dp))
-                        // 计费单价：中转站和官方站同模型不同价，留空表示不计费。
-                        // 走中转站时只填倍率，基准价默认取内置官方参考价。
+                        // 计费单价：三行放下全部配置，不再一列到底。
                         val multiplierMode = priceMode == ModelPricing.MODE_MULTIPLIER
-                        val baseHint = if (officialPrice != null) "（留空用官方参考价）" else "（需手动填）"
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             EtaChoiceChip(
                                 text = "直接填价格",
-                                selected = priceMode == ModelPricing.MODE_MANUAL,
+                                selected = !multiplierMode,
                                 onClick = { priceMode = ModelPricing.MODE_MANUAL },
                                 enabled = !isSaving,
                             )
                             EtaChoiceChip(
-                                text = "按官方价 × 倍率",
+                                text = "按倍率",
                                 selected = multiplierMode,
                                 onClick = { priceMode = ModelPricing.MODE_MULTIPLIER },
                                 enabled = !isSaving,
                             )
+                            ModelPricing.CURRENCIES.forEach { currency ->
+                                EtaChoiceChip(
+                                    text = currency,
+                                    selected = priceCurrency == currency,
+                                    onClick = { priceCurrency = currency },
+                                    enabled = !isSaving,
+                                )
+                            }
                         }
                         if (multiplierMode) {
                             Spacer(modifier = Modifier.height(8.dp))
@@ -1616,76 +1626,57 @@ private fun ModelEditDialog(
                             )
                         }
                         Spacer(modifier = Modifier.height(8.dp))
-                        TextField(
-                            value = priceInputText,
-                            onValueChange = { value -> priceInputText = filterPriceInput(value) },
-                            label = if (multiplierMode) "输入基准价$baseHint" else "输入单价（每百万 token）",
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Decimal,
-                                imeAction = ImeAction.Next,
-                            ),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        TextField(
-                            value = priceCachedText,
-                            onValueChange = { value -> priceCachedText = filterPriceInput(value) },
-                            label = if (multiplierMode) "缓存命中基准价$baseHint" else "缓存命中单价（留空按输入价）",
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Decimal,
-                                imeAction = ImeAction.Next,
-                            ),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        TextField(
-                            value = priceOutputText,
-                            onValueChange = { value -> priceOutputText = filterPriceInput(value) },
-                            label = if (multiplierMode) "输出基准价$baseHint" else "输出单价（每百万 token）",
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Decimal,
-                                imeAction = ImeAction.Done,
-                            ),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        if (multiplierMode) {
-                            val previewPricing = editedPricing()?.resolve(model.modelId)
-                            Text(
-                                text = if (previewPricing != null) {
-                                    "实际单价　输入 " +
-                                        formatUnitPrice(previewPricing.inputPerMillion, previewPricing.currency) +
-                                        " · 缓存 " +
-                                        formatUnitPrice(previewPricing.cachedInputPerMillion, previewPricing.currency) +
-                                        " · 输出 " +
-                                        formatUnitPrice(previewPricing.outputPerMillion, previewPricing.currency)
-                                } else {
-                                    "填好倍率或基准价后显示实际单价"
-                                },
-                                style = MiuixTheme.textStyles.footnote2,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextField(
+                                value = priceInputText,
+                                onValueChange = { value -> priceInputText = filterPriceInput(value) },
+                                label = "输入",
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Decimal,
+                                    imeAction = ImeAction.Next,
+                                ),
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextField(
+                                value = priceCachedText,
+                                onValueChange = { value -> priceCachedText = filterPriceInput(value) },
+                                label = "缓存",
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Decimal,
+                                    imeAction = ImeAction.Next,
+                                ),
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextField(
+                                value = priceOutputText,
+                                onValueChange = { value -> priceOutputText = filterPriceInput(value) },
+                                label = "输出",
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Decimal,
+                                    imeAction = ImeAction.Done,
+                                ),
+                                modifier = Modifier.weight(1f),
                             )
                         }
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.padding(top = 10.dp),
-                        ) {
-                            ModelPricing.CURRENCIES.forEach { currency ->
-                                EtaChoiceChip(
-                                    text = currency,
-                                    selected = priceCurrency == currency,
-                                    onClick = { priceCurrency = currency },
-                                    enabled = !isSaving,
-                                )
-                            }
-                        }
+                        val previewPricing = editedPricing()?.resolve(model.modelId)
                         Text(
-                            text = "只影响会话花费估算，不会影响任何请求。",
+                            text = if (previewPricing != null) {
+                                "实际 " +
+                                    formatUnitPrice(previewPricing.inputPerMillion, previewPricing.currency) +
+                                    " · " +
+                                    formatUnitPrice(previewPricing.cachedInputPerMillion, previewPricing.currency) +
+                                    " · " +
+                                    formatUnitPrice(previewPricing.outputPerMillion, previewPricing.currency) +
+                                    "　每百万 token"
+                            } else {
+                                "填好价格后显示实际单价"
+                            },
                             style = MiuixTheme.textStyles.footnote2,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            modifier = Modifier.padding(start = 4.dp, top = 8.dp),
+                            modifier = Modifier.padding(start = 4.dp, top = 6.dp),
                         )
                         Spacer(modifier = Modifier.height(16.dp))
                         Row(
