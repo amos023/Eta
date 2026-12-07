@@ -118,8 +118,6 @@ internal fun AgentMemoryScreen(
     val imeVisible = WindowInsets.isImeVisible
     val canClear = !state.isLoading && !state.isSaving && state.draft.isNotEmpty()
 
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             CouiScaffold(
                 title = stringResource(R.string.ui_memory_b55ff5),
                 onBack = { onAction(AgentMemoryAction.NavigateBack) },
@@ -169,73 +167,12 @@ internal fun AgentMemoryScreen(
                     Spacer(Modifier.height(12.dp))
                 }
             }
-        }
-        AppearanceUiStyle.MIUIX -> {
-            MiuixScaffold(
-                title = stringResource(R.string.ui_memory_b55ff5),
-                onBack = { onAction(AgentMemoryAction.NavigateBack) },
-                actions = {
-                    IconButton(
-                        onClick = { showClearDialog = true },
-                        enabled = canClear,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.DeleteOutline,
-                            contentDescription = stringResource(R.string.ui_clear_all_memory_a43bd3),
-                            tint = if (!state.isLoading && state.draft.isNotEmpty()) {
-                                MiuixTheme.colorScheme.onSurface
-                            } else {
-                                MiuixTheme.colorScheme.disabledOnSurface
-                            },
-                        )
-                    }
-                },
-            ) { paddingValues, scrollBehavior, sidePadding ->
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .horizontalCutoutPadding()
-                        .padding(top = paddingValues.calculateTopPadding())
-                        .padding(horizontal = sidePadding)
-                        .nestedScroll(scrollBehavior.nestedScrollConnection)
-                        .imePadding()
-                        .navigationBarsPadding(),
-                ) {
-                    AnimatedVisibility(
-                        visible = !imeVisible,
-                        enter = fadeIn() + expandVertically(),
-                        exit = fadeOut() + shrinkVertically(),
-                    ) {
-                        MemorySettingsGroup(state = state, onAction = onAction)
-                    }
-                    MemoryDocumentCard(
-                        state = state,
-                        mode = currentMode,
-                        onModeChange = { mode = it },
-                        onDraftChange = { onAction(AgentMemoryAction.DraftChanged(it)) },
-                        onDeleteSection = { deleteSectionTarget = it },
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = 12.dp),
-                    )
-                    MemorySaveBar(
-                        state = state,
-                        onDiscard = { onAction(AgentMemoryAction.DraftChanged(state.savedContent)) },
-                        onSave = { onAction(AgentMemoryAction.Save) },
-                    )
-                    Spacer(Modifier.height(12.dp))
-                }
-            }
-        }
-    }
 
     if (showClearDialog) {
         val onConfirmClear: () -> Unit = {
             showClearDialog = false
             onAction(AgentMemoryAction.Clear)
         }
-        when (LocalUiStyle.current) {
-            AppearanceUiStyle.COUI -> {
                 CouiConfirmDialog(
                     visible = true,
                     title = stringResource(R.string.ui_clear_all_memory_a43bd3),
@@ -246,24 +183,6 @@ internal fun AgentMemoryScreen(
                     onConfirm = onConfirmClear,
                     onDismissRequest = { showClearDialog = false },
                 )
-            }
-            AppearanceUiStyle.MIUIX -> {
-                WindowDialog(
-                    show = true,
-                    title = stringResource(R.string.ui_clear_all_memory_a43bd3),
-                    summary = stringResource(R.string.ui_the_entire_contents_of_memory_md_will_be_deleted_and_83a8ac),
-                    onDismissRequest = { showClearDialog = false },
-                ) {
-                    MiuixDialogActions(
-                        confirmText = stringResource(R.string.memory_clear),
-                        destructive = true,
-                        confirmEnabled = !state.isSaving,
-                        onCancel = { showClearDialog = false },
-                        onConfirm = onConfirmClear,
-                    )
-                }
-            }
-        }
     }
 
     deleteSectionTarget?.let { target ->
@@ -271,8 +190,6 @@ internal fun AgentMemoryScreen(
             deleteSectionTarget = null
             onAction(AgentMemoryAction.DeleteSection(target))
         }
-        when (LocalUiStyle.current) {
-            AppearanceUiStyle.COUI -> {
                 CouiConfirmDialog(
                     visible = true,
                     title = "删除这一段记忆",
@@ -283,29 +200,9 @@ internal fun AgentMemoryScreen(
                     onConfirm = confirmDelete,
                     onDismissRequest = { deleteSectionTarget = null },
                 )
-            }
-            AppearanceUiStyle.MIUIX -> {
-                WindowDialog(
-                    show = true,
-                    title = "删除这一段记忆",
-                    summary = "「$target」会从 MEMORY.md 里整段移除，其余内容保持不变。",
-                    onDismissRequest = { deleteSectionTarget = null },
-                ) {
-                    MiuixDialogActions(
-                        confirmText = "删除",
-                        destructive = true,
-                        confirmEnabled = !state.isSaving,
-                        onCancel = { deleteSectionTarget = null },
-                        onConfirm = confirmDelete,
-                    )
-                }
-            }
-        }
     }
 
     state.notice?.let { notice ->
-        when (LocalUiStyle.current) {
-            AppearanceUiStyle.COUI -> {
                 CouiNoticeDialog(
                     visible = true,
                     title = stringResource(R.string.ui_memory_b55ff5),
@@ -313,22 +210,6 @@ internal fun AgentMemoryScreen(
                     confirmText = stringResource(R.string.ui_knew_cb63c6),
                     onDismissRequest = { onAction(AgentMemoryAction.DismissNotice) },
                 )
-            }
-            AppearanceUiStyle.MIUIX -> {
-                WindowDialog(
-                    show = true,
-                    title = stringResource(R.string.ui_memory_b55ff5),
-                    summary = notice,
-                    onDismissRequest = { onAction(AgentMemoryAction.DismissNotice) },
-                ) {
-                    TextButton(
-                        text = stringResource(R.string.ui_knew_cb63c6),
-                        onClick = { onAction(AgentMemoryAction.DismissNotice) },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            }
-        }
     }
 }
 
@@ -337,8 +218,6 @@ private fun MemorySettingsGroup(
     state: AgentMemoryUiState,
     onAction: (AgentMemoryAction) -> Unit,
 ) {
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             Group {
                 CouiSwitchPreference(
                     title = stringResource(R.string.ui_enable_memory_4b69b7),
@@ -354,27 +233,6 @@ private fun MemorySettingsGroup(
                     showChevron = false,
                 )
             }
-        }
-        AppearanceUiStyle.MIUIX -> {
-            Card(
-                modifier = Modifier
-                    .padding(horizontal = 12.dp)
-                    .padding(top = 8.dp, bottom = 12.dp),
-            ) {
-                SwitchPreference(
-                    title = stringResource(R.string.ui_enable_memory_4b69b7),
-                    summary = stringResource(R.string.ui_after_closing_no_memory_will_be_injected_and_the_mod_db3d23),
-                    checked = state.enabled,
-                    enabled = !state.isLoading,
-                    onCheckedChange = { onAction(AgentMemoryAction.ToggleEnabled(it)) },
-                )
-                BasicComponent(
-                    title = stringResource(R.string.ui_core_memory_injection_budget_48b5d5),
-                    summary = stringResource(R.string.memory_budget_summary, formatNumber(state.coreBudgetChars)),
-                )
-            }
-        }
-    }
 }
 
 @Composable
@@ -387,7 +245,7 @@ private fun MemoryDocumentCard(
     modifier: Modifier = Modifier,
 ) {
     val colors = MiuixTheme.colorScheme
-    val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
+    val isCoui = true
     val overLimit = state.draftBytes > state.maxBytes
     val cardContent: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
         Row(
@@ -456,8 +314,6 @@ private fun MemoryDocumentCard(
         }
     }
 
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             val pageColors = CouiPageDefaults.themeColors()
             Column(
                 modifier = modifier
@@ -467,13 +323,6 @@ private fun MemoryDocumentCard(
             ) {
                 cardContent()
             }
-        }
-        AppearanceUiStyle.MIUIX -> {
-            Card(modifier = modifier.fillMaxWidth(), insideMargin = PaddingValues(0.dp)) {
-                cardContent()
-            }
-        }
-    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -840,7 +689,7 @@ private fun MemorySaveBar(
     onSave: () -> Unit,
 ) {
     val overLimit = state.draftBytes > state.maxBytes
-    val uiStyle = LocalUiStyle.current
+    val uiStyle = AppearanceUiStyle.COUI
     AnimatedVisibility(
         visible = !state.isLoading && (state.hasUnsavedChanges || state.isSaving),
         enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
