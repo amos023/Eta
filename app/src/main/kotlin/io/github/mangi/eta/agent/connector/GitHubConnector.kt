@@ -3,19 +3,21 @@ package io.github.mangi.eta.agent.connector
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** GitHub 连接器定义与四个只读工具的 schema。 */
+/** GitHub 连接器定义与五个只读工具的 schema。 */
 internal object GitHubConnector {
     const val ID = "github"
 
     const val TOOL_LIST_REPOSITORIES = "github_list_my_repositories"
     const val TOOL_GET_REPOSITORY = "github_get_repository"
     const val TOOL_LIST_ISSUES = "github_list_issues"
+    const val TOOL_LIST_BRANCHES = "github_list_branches"
     const val TOOL_READ_FILE = "github_read_file"
 
     val toolNames: Set<String> = setOf(
         TOOL_LIST_REPOSITORIES,
         TOOL_GET_REPOSITORY,
         TOOL_LIST_ISSUES,
+        TOOL_LIST_BRANCHES,
         TOOL_READ_FILE,
     )
 
@@ -65,6 +67,21 @@ internal object GitHubConnector {
                             .put("repo", JSONObject().put("type", "string").put("description", "仓库名"))
                             .put("state", JSONObject().put("type", "string").put("enum", JSONArray().put("open").put("closed").put("all")).put("description", "Issue 状态，默认 open"))
                             .put("limit", JSONObject().put("type", "integer").put("description", "最多返回 1 到 100 条，默认 20")),
+                    )
+                    .put("required", JSONArray().put("owner").put("repo"))
+                    .toString(),
+            ),
+            ConnectorToolDefinition(
+                name = TOOL_LIST_BRANCHES,
+                description = "列出一个仓库的分支。读取文件时把分支名填进 github_read_file 的 ref 参数即可指定分支。",
+                parametersJson = JSONObject()
+                    .put("type", "object")
+                    .put(
+                        "properties",
+                        JSONObject()
+                            .put("owner", JSONObject().put("type", "string").put("description", "仓库所有者"))
+                            .put("repo", JSONObject().put("type", "string").put("description", "仓库名"))
+                            .put("limit", JSONObject().put("type", "integer").put("description", "最多返回 1 到 100 个分支，默认 50")),
                     )
                     .put("required", JSONArray().put("owner").put("repo"))
                     .toString(),

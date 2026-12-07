@@ -45,6 +45,7 @@ internal class ConnectorToolExecutor(
                 GitHubConnector.TOOL_LIST_REPOSITORIES -> listRepositories(client, arguments)
                 GitHubConnector.TOOL_GET_REPOSITORY -> getRepository(client, arguments)
                 GitHubConnector.TOOL_LIST_ISSUES -> listIssues(client, arguments)
+                GitHubConnector.TOOL_LIST_BRANCHES -> listBranches(client, arguments)
                 GitHubConnector.TOOL_READ_FILE -> readFile(client, arguments)
                 else -> failure("UNKNOWN_CONNECTOR_TOOL", "连接器工具未注册")
             }
@@ -141,6 +142,37 @@ internal class ConnectorToolExecutor(
                 .put("repository", "$owner/$repo")
                 .put("count", issues.length())
                 .put("issues", issues),
+        )
+    }
+
+    private fun listBranches(
+        client: GitHubApiClient,
+        arguments: JSONObject,
+    ): AgentModelClient.ToolResult {
+        val owner = arguments.optString("owner").trim()
+        val repo = arguments.optString("repo").trim()
+        if (owner.isBlank() || repo.isBlank()) {
+            return failure("INVALID_ARGUMENT", "需要同时提供 owner 与 repo")
+        }
+        val limit = arguments.optInt("limit", 50).coerceIn(1, 100)
+        val raw = client.listBranches(owner, repo, limit)
+        val branches = JSONArray()
+        for (index in 0 until raw.length()) {
+            val branch = raw.optJSONObject(index) ?: continue
+            branches.put(
+                JSONObject()
+                    .put("name", branch.optString("name"))
+                    .put("protected", branch.optBoolean("protected"))
+                    .put("commit_sha", branch.optJSONObject("commit")?.optString("sha").orEmpty()),
+            )
+        }
+        return success(
+            JSONObject()
+                .put("ok", true)
+                .put("repository", "$owner/$repo")
+                .put("count", branches.length())
+                .put("branches", branches)
+                .put("next_step", "读取文件时把选定的分支名填进 github_read_file 的 ref 参数"),
         )
     }
 

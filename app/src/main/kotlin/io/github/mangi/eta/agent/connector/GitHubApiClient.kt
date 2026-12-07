@@ -17,7 +17,7 @@ internal class GitHubApiException(
 
 /**
  * GitHub REST 只读客户端，固定 host 为 api.github.com，拒绝重定向到其他主机。
- * 一期只实现四个只读能力：仓库列表、仓库详情、Issue 列表、文件读取。
+ * 一期只实现五个只读能力：仓库列表、仓库详情、Issue 列表、分支列表、文件读取。
  */
 internal class GitHubApiClient(private val token: String) {
     private val client: OkHttpClient = OkHttpClient.Builder()
@@ -46,6 +46,13 @@ internal class GitHubApiClient(private val token: String) {
     fun listIssues(owner: String, repo: String, state: String, limit: Int): JSONArray {
         val url = api("repos", owner, repo, "issues").newBuilder()
             .addQueryParameter("state", state.ifBlank { "open" })
+            .addQueryParameter("per_page", limit.coerceIn(1, 100).toString())
+            .build()
+        return getArray(url)
+    }
+
+    fun listBranches(owner: String, repo: String, limit: Int): JSONArray {
+        val url = api("repos", owner, repo, "branches").newBuilder()
             .addQueryParameter("per_page", limit.coerceIn(1, 100).toString())
             .build()
         return getArray(url)
