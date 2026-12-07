@@ -57,6 +57,25 @@ internal object OfficialModelPrices {
         put("llama-3.3-70b", usd(input = 0.88, cached = 0.88, output = 0.88))
     }
 
+    /**
+     * 家族兜底：型号认不出来时按厂商给一档参考价。
+     *
+     * 中转站常把模型改名（`deepseek-v4.1-flash`、`qwen3-max-preview`），
+     * 内置表不可能穷举。宁可给一个可改的起点，也不要留空让人自己从头填。
+     */
+    private val familyFallback: Map<String, OfficialModelPrice> = mapOf(
+        "deepseek" to cny(input = 2.0, cached = 0.5, output = 8.0),
+        "qwen" to cny(input = 0.8, cached = 0.8, output = 2.0),
+        "glm" to cny(input = 0.5, cached = 0.5, output = 0.5),
+        "moonshot" to cny(input = 12.0, cached = 12.0, output = 12.0),
+        "kimi" to cny(input = 12.0, cached = 12.0, output = 12.0),
+        "doubao" to cny(input = 0.8, cached = 0.8, output = 2.0),
+        "gpt" to usd(input = 2.5, cached = 1.25, output = 10.0),
+        "claude" to usd(input = 3.0, cached = 0.3, output = 15.0),
+        "gemini" to usd(input = 0.1, cached = 0.025, output = 0.4),
+        "grok" to usd(input = 2.0, cached = 2.0, output = 10.0),
+    )
+
     private fun cny(input: Double, cached: Double, output: Double) =
         OfficialModelPrice(input, cached, output, "CNY")
 
@@ -80,10 +99,14 @@ internal object OfficialModelPrices {
         val withoutDate = key.substringBefore("-202").substringBefore("-preview")
         prices[withoutDate]?.let { return it }
 
-        return prices.entries
+        prices.entries
             .filter { key.startsWith(it.key) }
             .maxByOrNull { it.key.length }
-            ?.value
+            ?.let { return it.value }
+
+        // 最后按厂商家族兜底：deepseek-v4.1-flash → deepseek 这一档。
+        val family = key.substringBefore('-').substringBefore('.').substringBefore(':')
+        return familyFallback[family]
     }
 
     /** 供界面展示：把倍率换算成「6 折 / 1.5 倍」这种说法。 */

@@ -1349,6 +1349,23 @@ private fun ModelEditDialog(
                                 imeAction = ImeAction.Done,
                             ),
                         )
+                        if (multiplierMode) {
+                            val previewPricing = editedPricing()?.resolve(model.modelId)
+                            Text(
+                                text = if (previewPricing != null) {
+                                    "实际单价　输入 " +
+                                        formatUnitPrice(previewPricing.inputPerMillion, previewPricing.currency) +
+                                        " · 缓存 " +
+                                        formatUnitPrice(previewPricing.cachedInputPerMillion, previewPricing.currency) +
+                                        " · 输出 " +
+                                        formatUnitPrice(previewPricing.outputPerMillion, previewPricing.currency)
+                                } else {
+                                    "填好倍率或基准价后显示实际单价"
+                                },
+                                style = MiuixTheme.textStyles.footnote2,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                        }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             ModelPricing.CURRENCIES.forEach { currency ->
                                 EtaChoiceChip(
@@ -1634,6 +1651,23 @@ private fun ModelEditDialog(
                             ),
                             modifier = Modifier.fillMaxWidth(),
                         )
+                        if (multiplierMode) {
+                            val previewPricing = editedPricing()?.resolve(model.modelId)
+                            Text(
+                                text = if (previewPricing != null) {
+                                    "实际单价　输入 " +
+                                        formatUnitPrice(previewPricing.inputPerMillion, previewPricing.currency) +
+                                        " · 缓存 " +
+                                        formatUnitPrice(previewPricing.cachedInputPerMillion, previewPricing.currency) +
+                                        " · 输出 " +
+                                        formatUnitPrice(previewPricing.outputPerMillion, previewPricing.currency)
+                                } else {
+                                    "填好倍率或基准价后显示实际单价"
+                                },
+                                style = MiuixTheme.textStyles.footnote2,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                        }
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.padding(top = 10.dp),
@@ -2240,4 +2274,16 @@ private fun filterPriceInput(raw: String): String {
 private fun formatPriceInput(value: Double?): String {
     if (value == null || value <= 0.0) return ""
     return if (value % 1.0 == 0.0) value.toLong().toString() else value.toString().trimEnd('0').trimEnd('.')
+}
+
+/** 单价展示：倍率换算后的金额，避免和 token 用量那套格式混在一起。 */
+private fun formatUnitPrice(value: Double, currency: String): String {
+    val symbol = if (currency.equals("USD", ignoreCase = true)) "$" else "¥"
+    val text = when {
+        value <= 0.0 -> "0"
+        value >= 100.0 -> String.format(java.util.Locale.US, "%.0f", value)
+        value >= 1.0 -> String.format(java.util.Locale.US, "%.2f", value)
+        else -> String.format(java.util.Locale.US, "%.3f", value)
+    }
+    return symbol + text
 }
