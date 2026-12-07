@@ -13,6 +13,7 @@ import io.github.mangi.eta.data.model.CustomBody
 import io.github.mangi.eta.data.model.CustomHeader
 import io.github.mangi.eta.data.model.CustomProviderSetting
 import io.github.mangi.eta.data.model.Model
+import io.github.mangi.eta.data.model.ModelPricing
 import io.github.mangi.eta.data.model.ModelReasoningCapabilities
 import io.github.mangi.eta.data.model.ModelSource
 import io.github.mangi.eta.data.model.OpenAiCompatibleProviderSetting
@@ -103,6 +104,9 @@ internal data class ProviderModelEntity(
     @ColumnInfo(name = "default_image_format") val defaultImageFormat: String? = null,
     @ColumnInfo(name = "custom_headers_json") val customHeadersJson: String,
     @ColumnInfo(name = "custom_body_json") val customBodyJson: String,
+    /** 计费单价 JSON；'null' 表示未配置。 */
+    @ColumnInfo(name = "pricing_json", defaultValue = "'null'")
+    val pricingJson: String = "null",
     val source: String,
     @ColumnInfo(name = "created_at") val createdAt: Long,
 )
@@ -276,6 +280,7 @@ private fun Model.toEntity(providerId: String): ProviderModelEntity =
         defaultImageFormat = defaultImageFormat,
         customHeadersJson = ProviderJson.encodeHeaders(customHeaders),
         customBodyJson = ProviderJson.encodeBody(customBody),
+        pricingJson = ProviderJson.encodePricing(pricing),
         source = source.name.lowercase(),
         createdAt = createdAt,
     )
@@ -314,6 +319,7 @@ private fun ProviderModelEntity.toDomain(): Model =
         defaultImageFormat = defaultImageFormat,
         customHeaders = ProviderJson.decodeHeaders(customHeadersJson),
         customBody = ProviderJson.decodeBody(customBodyJson),
+        pricing = ProviderJson.decodePricing(pricingJson),
         source = runCatching { ModelSource.valueOf(source.uppercase()) }.getOrDefault(
             if (isBuiltIn) ModelSource.CATALOG else ModelSource.MANUAL
         ),
@@ -349,6 +355,17 @@ private object ProviderJson {
 
     fun decodeStrings(raw: String): List<String> =
         runCatching { json.decodeFromString(stringsSerializer, raw) }.getOrDefault(emptyList())
+
+    fun encodePricing(pricing: ModelPricing?): String =
+        pricing?.takeIf { it.isConfigured }?.let { json.encodeToString(ModelPricing.serializer(), it) }
+            ?: "null"
+
+    fun decodePricing(raw: String): ModelPricing? =
+        raw.takeUnless { it.isBlank() || it == "null" }
+            ?.let { encoded ->
+                runCatching { json.decodeFromString(ModelPricing.serializer(), encoded) }.getOrNull()
+            }
+            ?.takeIf { it.isConfigured }
 
     fun encodeReasoningCapabilities(capabilities: ModelReasoningCapabilities?): String =
         capabilities?.let { json.encodeToString(ModelReasoningCapabilities.serializer(), it) } ?: "null"

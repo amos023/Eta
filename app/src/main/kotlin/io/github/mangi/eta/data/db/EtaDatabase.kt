@@ -28,7 +28,7 @@ import androidx.room.migration.Migration
         CharacterEntity::class,
         UserPersonaEntity::class,
     ],
-    version = 35,
+    version = 36,
     exportSchema = false,
 )
 internal abstract class EtaDatabase : RoomDatabase() {
@@ -80,6 +80,7 @@ internal abstract class EtaDatabase : RoomDatabase() {
                         MIGRATION_32_33,
                         MIGRATION_33_34,
                         MIGRATION_34_35,
+                        MIGRATION_35_36,
                     )
                     .addCallback(object : Callback() {
                         override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) { createTextChunkCleanup(db) }
@@ -198,6 +199,11 @@ internal abstract class EtaDatabase : RoomDatabase() {
         /** 选项按钮改由 present_options 工具写入，消息需要自带字段。 */
         internal val MIGRATION_34_35 = Migration(34, 35) { database ->
             database.addColumnIfMissing("conversation_messages", "options_json", "TEXT NOT NULL DEFAULT ''")
+        }
+
+        /** 模型计费单价：按模型存 JSON，'null' 表示未配置。 */
+        internal val MIGRATION_35_36 = Migration(35, 36) { database ->
+            database.addColumnIfMissing("provider_models", "pricing_json", "TEXT NOT NULL DEFAULT 'null'")
         }
 
         /** 项目资料表随「项目详情页」方向一起移除，把升级设备上的空表清掉。 */
