@@ -946,7 +946,7 @@ internal fun ModelListItem(
 }
 
 @Composable
-private fun ModelEditDialog(
+internal fun ModelEditDialog(
     nativeGemini: Boolean,
     model: Model,
     isNew: Boolean,

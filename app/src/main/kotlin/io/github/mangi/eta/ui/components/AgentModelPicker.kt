@@ -90,11 +90,14 @@ import com.itos.coui.theme.CouiTheme
 import io.github.mangi.eta.R
 import io.github.mangi.eta.EtaApp
 import io.github.mangi.eta.data.model.AppearanceUiStyle
+import io.github.mangi.eta.data.model.GeminiProviderSetting
+import io.github.mangi.eta.data.model.Model
 import io.github.mangi.eta.data.datastore.SettingsDataStore
 import io.github.mangi.eta.data.repository.ModelRepository
 import io.github.mangi.eta.data.repository.ProviderRepository
 import io.github.mangi.eta.data.repository.RemoteModelFetcher
 import io.github.mangi.eta.data.repository.RuntimeConfigRepository
+import io.github.mangi.eta.ui.pages.providers.ModelEditDialog
 import io.github.mangi.eta.ui.pages.providers.RemoteModelImport
 import io.github.mangi.eta.ui.pages.providers.RemoteModelImportSheet
 import java.util.Locale
@@ -163,7 +166,7 @@ internal fun AgentTopBarChatHeader(
     val chevronColor = ink.copy(alpha = if (isDark) 0.46f else 0.42f)
     val interactionSource = remember { MutableInteractionSource() }
 
-    // 面板里直接管模型：长按某一行就能改供应商或删掉它，不用退出聊天翻设置页。
+    // 面板里直接管模型：长按某一行就能改参数或删掉它，不用退出聊天翻设置页。
     val manageScope = rememberCoroutineScope()
     val context = LocalContext.current
     var deletingModel by remember { mutableStateOf<AgentModelOptionUi?>(null) }
@@ -178,6 +181,30 @@ internal fun AgentTopBarChatHeader(
     val deleteConfirmText = stringResource(R.string.ui_delete_3755f5)
     val requestDeleteModel: (AgentModelOptionUi) -> Unit = { deletingModel = it }
     val requestDeleteProvider: (AgentModelProviderGroupUi) -> Unit = { deletingProvider = it }
+
+    // 编辑模型：面板里只拿得到精简选项，先回库取出完整的 Model 再开编辑弹窗。
+    var editingModel by remember { mutableStateOf<Model?>(null) }
+    var editingModelProviderId by remember { mutableStateOf<String?>(null) }
+    var editingModelNativeGemini by remember { mutableStateOf(false) }
+    var editingModelSaving by remember { mutableStateOf(false) }
+    var editingModelError by remember { mutableStateOf<String?>(null) }
+    val modelSavedTemplate = stringResource(R.string.provider_model_saved)
+    val modelSaveFailedText = stringResource(R.string.page_save_failed_40525a)
+    val requestEditModel: (AgentModelOptionUi) -> Unit = { option ->
+        manageScope.launch {
+            val provider = ProviderRepository.providerById(option.providerId)
+            val target = ModelRepository.modelsByProvider(option.providerId)
+                .firstOrNull { it.id == option.id }
+            if (provider == null || target == null) {
+                Toast.makeText(context, "模型已不存在，请重新打开面板", Toast.LENGTH_SHORT).show()
+            } else {
+                editingModelProviderId = option.providerId
+                editingModelNativeGemini = provider is GeminiProviderSetting
+                editingModelError = null
+                editingModel = target
+            }
+        }
+    }
 
     val triggerModelPicker: () -> Unit = {
         if (state.modelCount <= ModelPopupLimit) {
@@ -401,6 +428,7 @@ internal fun AgentTopBarChatHeader(
                                 showSheet = false
                                 onOpenProvider(providerId)
                             },
+                            onEditModel = requestEditModel,
                             onDeleteModel = requestDeleteModel,
                             onDeleteProvider = requestDeleteProvider,
                         )
@@ -456,6 +484,44 @@ internal fun AgentTopBarChatHeader(
                     }
                 },
                 onDismissRequest = { deletingProvider = null },
+            )
+        }
+
+        // 与设置页同一个编辑弹窗：改展示名、Model ID、上下文、思考档位、单价都在这里。
+        editingModel?.let { target ->
+            val providerId = editingModelProviderId
+            ModelEditDialog(
+                nativeGemini = editingModelNativeGemini,
+                model = target,
+                isNew = false,
+                isSaving = editingModelSaving,
+                error = editingModelError,
+                onDismiss = { if (!editingModelSaving) editingModel = null },
+                onSubmit = { updated ->
+                    if (editingModelSaving || providerId == null) return@ModelEditDialog
+                    manageScope.launch {
+                        editingModelSaving = true
+                        editingModelError = null
+                        try {
+                            val saved = ModelRepository.saveModel(providerId, updated)
+                            RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
+                            editingModel = null
+                            Toast.makeText(
+                                context,
+                                String.format(modelSavedTemplate, saved.displayName),
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (throwable: Throwable) {
+                            editingModelError = throwable.message ?: modelSaveFailedText
+                        } finally {
+                            editingModelSaving = false
+                        }
+                    }
+                },
+                // 删除走长按菜单里的删除项，弹窗内不再重复放一个按钮。
+                onDelete = null,
             )
         }
 
@@ -535,6 +601,7 @@ private fun ModelSheetContent(
     state: AgentModelPickerUiState,
     onModelSelected: (String) -> Unit,
     onOpenProvider: (String) -> Unit = {},
+    onEditModel: (AgentModelOptionUi) -> Unit = {},
     onDeleteModel: (AgentModelOptionUi) -> Unit = {},
     onDeleteProvider: (AgentModelProviderGroupUi) -> Unit = {},
 ) {
@@ -704,6 +771,7 @@ private fun ModelSheetContent(
                     onRefresh = { onRefreshProvider(group) },
                     onEditProvider = { onOpenProvider(group.providerId) },
                     onDeleteProvider = { onDeleteProvider(group) },
+                    onEditModel = onEditModel,
                     onDeleteModel = onDeleteModel,
                 )
             }
@@ -794,6 +862,7 @@ private fun ModelProviderCard(
     onRefresh: () -> Unit = {},
     onEditProvider: () -> Unit = {},
     onDeleteProvider: () -> Unit = {},
+    onEditModel: (AgentModelOptionUi) -> Unit = {},
     onDeleteModel: (AgentModelOptionUi) -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -825,7 +894,7 @@ private fun ModelProviderCard(
                             selected = model.id == selectedId,
                             onClick = { onSelect(model.id) },
                             horizontalPadding = 4.dp,
-                            onEditProvider = onEditProvider,
+                            onEditModel = { onEditModel(model) },
                             onDelete = { onDeleteModel(model) },
                         )
                     }
@@ -992,17 +1061,17 @@ private fun ModelPickerRow(
     selected: Boolean,
     onClick: () -> Unit,
     horizontalPadding: Dp = 8.dp,
-    onEditProvider: (() -> Unit)? = null,
+    onEditModel: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
 ) {
     // 选中态只体现在右侧的对勾上，不铺底色：参考图里选中行与普通行背景一致。
     val contentColor = MiuixTheme.colorScheme.onSurface
-    // 长按某一行：去它所属的服务商改配置，或直接把这一个模型删掉。
+    // 长按某一行：直接改这一个模型的参数，或把它删掉。
     var menuExpanded by remember { mutableStateOf(false) }
     val menuAnchor = rememberCouiMenuAnchor()
-    val editText = stringResource(R.string.ui_edit_provider)
+    val editText = stringResource(R.string.ui_edit_model)
     val deleteText = stringResource(R.string.ui_delete_model_cf24da)
-    val manageable = onEditProvider != null || onDelete != null
+    val manageable = onEditModel != null || onDelete != null
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1066,7 +1135,7 @@ private fun ModelPickerRow(
             onItemClick = { item ->
                 menuExpanded = false
                 when (item.value) {
-                    "edit" -> onEditProvider?.invoke()
+                    "edit" -> onEditModel?.invoke()
                     "delete" -> onDelete?.invoke()
                 }
             },

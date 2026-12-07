@@ -949,6 +949,7 @@
   <string name="provider_model_delete_summary">「%1$s」將永久刪除。</string>
   <string name="provider_model_deleted">已刪除：%1$s</string>
   <string name="ui_edit_provider">編輯供應商</string>
+  <string name="ui_edit_model">編輯模型</string>
   <string name="provider_locked_reset_hint">內建供應商已鎖定，可在詳情頁重置。</string>
   <plurals name="provider_selected_delete_summary">
     <item quantity="other">選取的 %d 個模型將永久刪除。</item>

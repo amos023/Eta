@@ -972,6 +972,7 @@
   <string name="provider_model_delete_summary">“%1$s” will be permanently deleted.</string>
   <string name="provider_model_deleted">Deleted: %1$s</string>
   <string name="ui_edit_provider">Edit provider</string>
+  <string name="ui_edit_model">Edit model</string>
   <string name="provider_locked_reset_hint">Built-in provider is locked; reset it in its detail page.</string>
   <plurals name="provider_selected_delete_summary">
     <item quantity="one">The selected model will be permanently deleted.</item>
