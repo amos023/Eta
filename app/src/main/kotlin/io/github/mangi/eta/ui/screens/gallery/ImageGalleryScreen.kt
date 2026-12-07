@@ -108,8 +108,6 @@ internal fun ImageGalleryScreen(
         }
     }
 
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             CouiScaffoldPage(title = title, onBack = onBack) {
                 when {
                     loading -> GalleryHint(loadingText)
@@ -145,49 +143,7 @@ internal fun ImageGalleryScreen(
                 Footer(text = noteText)
                 CouiPageBottomSpacer()
             }
-        }
 
-        AppearanceUiStyle.MIUIX -> {
-            MiuixScaffoldPage(title = title, onBack = onBack) {
-                when {
-                    loading -> item(key = "gallery_loading") { GalleryHint(loadingText) }
-                    uris.isEmpty() -> item(key = "gallery_empty") { GalleryHint(emptyText) }
-                    else -> {
-                        val rows = uris.withIndex().chunked(3)
-                        items(rows) { row ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 3.dp),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                row.forEach { entry ->
-                                    GalleryTile(
-                                        path = entry.value,
-                                        modifier = Modifier.weight(1f),
-                                        onClick = { openAt(entry.index) },
-                                    )
-                                }
-                                repeat(3 - row.size) {
-                                    Spacer(modifier = Modifier.weight(1f))
-                                }
-                            }
-                        }
-                        item(key = "gallery_note") {
-                            Text(
-                                text = noteText,
-                                style = MiuixTheme.textStyles.footnote2,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                modifier = Modifier
-                                    .padding(horizontal = 28.dp)
-                                    .padding(bottom = 12.dp),
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
 }
 
 @Composable

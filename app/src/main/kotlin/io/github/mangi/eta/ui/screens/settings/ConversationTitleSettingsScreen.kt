@@ -155,8 +155,6 @@ internal fun ConversationTitleSettingsScreen(
     val unsupportedSummary = stringResource(R.string.conversation_title_settings_reasoning_unsupported)
     val noteText = stringResource(R.string.conversation_title_settings_note)
 
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             CouiScaffoldPage(
                 title = pageTitle,
                 onBack = onBack,
@@ -219,73 +217,5 @@ internal fun ConversationTitleSettingsScreen(
                 Footer(text = noteText)
                 CouiPageBottomSpacer()
             }
-        }
 
-        AppearanceUiStyle.MIUIX -> {
-            MiuixScaffoldPage(
-                title = pageTitle,
-                onBack = onBack,
-                overlay = {
-                    OverlayBottomSheet(
-                        show = showModelSheet,
-                        title = modelTitle,
-                        onDismissRequest = { showModelSheet = false },
-                        insideMargin = DpSize(0.dp, 0.dp),
-                    ) {
-                        OptionalModelPickerContent(
-                            pickerState = pickerState,
-                            selectedSecondaryModelId = resolvedCustom?.model?.id,
-                            followTitle = followTitle,
-                            followSubtitle = followSubtitle,
-                            onSelectModel = onSelectModel,
-                        )
-                    }
-                },
-            ) {
-                item(key = "title_settings_group") {
-                    SmallTitle(groupTitle)
-                    Card(
-                        modifier = Modifier
-                            .padding(horizontal = 12.dp)
-                            .padding(bottom = 12.dp),
-                    ) {
-                        SwitchPreference(
-                            title = enabledTitle,
-                            checked = titleSettings.enabled,
-                            onCheckedChange = onToggleEnabled,
-                        )
-                        ArrowPreference(
-                            title = modelTitle,
-                            summary = modelSummary,
-                            enabled = titleSettings.enabled,
-                            onClick = { showModelSheet = true },
-                        )
-                        if (effortOptions.size > 1) {
-                            OverlayDropdownPreference(
-                                title = effortTitle,
-                                items = effortLabels,
-                                selectedIndex = selectedEffortIndex,
-                                enabled = titleSettings.enabled,
-                                onSelectedIndexChange = onEffortChange,
-                            )
-                        } else {
-                            BasicComponent(
-                                title = effortTitle,
-                                summary = unsupportedSummary,
-                                enabled = false,
-                            )
-                        }
-                    }
-                    Text(
-                        text = noteText,
-                        style = MiuixTheme.textStyles.footnote2,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        modifier = Modifier
-                            .padding(horizontal = 28.dp)
-                            .padding(bottom = 12.dp),
-                    )
-                }
-            }
-        }
-    }
 }

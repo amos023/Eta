@@ -74,8 +74,6 @@ fun AgentSkillsScreen(
     val userInstalled = installed.filter { it.canDeleteUserSkill }
     val removed = state.skills.filter { !it.installed }
 
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             CouiScaffoldPage(
                 title = stringResource(R.string.route_skills),
                 onBack = { onAction(AgentSkillsAction.NavigateBack) },
@@ -178,137 +176,9 @@ fun AgentSkillsScreen(
 
                 CouiPageBottomSpacer()
             }
-        }
 
-        AppearanceUiStyle.MIUIX -> {
-            MiuixScaffoldPage(
-                title = stringResource(R.string.route_skills),
-                onBack = { onAction(AgentSkillsAction.NavigateBack) },
-                modifier = modifier,
-            ) {
-                item(key = "zip-import") {
-                    SmallTitle(stringResource(R.string.ui_install_087db6))
-                    Card(
-                        modifier = Modifier
-                            .padding(horizontal = 12.dp)
-                            .padding(bottom = 12.dp),
-                    ) {
-                        ArrowPreference(
-                            title = if (state.isImporting) stringResource(R.string.skills_checking_package) else stringResource(R.string.skills_import_zip),
-                            summary = if (state.isImporting) {
-                                stringResource(R.string.skills_installing_package)
-                            } else {
-                                stringResource(R.string.skills_choose_package)
-                            },
-                            endActions = {
-                                if (state.isImporting) {
-                                    InfiniteProgressIndicator(size = 20.dp)
-                                }
-                            },
-                            enabled = !operationPending,
-                            onClick = openZipPicker,
-                        )
-                    }
-                }
-
-                if (builtinInstalled.isNotEmpty()) {
-                    item(key = "builtin") {
-                        SmallTitle(stringResource(R.string.ui_built_in_skills_1ceedf))
-                        Card(
-                            modifier = Modifier
-                                .padding(horizontal = 12.dp)
-                                .padding(bottom = 12.dp),
-                        ) {
-                            builtinInstalled.forEach { skill ->
-                                SkillSwitchRow(
-                                    skill = skill,
-                                    enabled = !operationPending,
-                                    onToggle = { enabled ->
-                                        onAction(AgentSkillsAction.ToggleSkill(skill.id, enabled))
-                                    },
-                                )
-                            }
-                        }
-                    }
-                }
-
-                if (userInstalled.isNotEmpty()) {
-                    item(key = "user") {
-                        SmallTitle(stringResource(R.string.ui_user_skills_748e7f))
-                        Card(
-                            modifier = Modifier
-                                .padding(horizontal = 12.dp)
-                                .padding(bottom = 12.dp),
-                        ) {
-                            userInstalled.forEach { skill ->
-                                SkillSwitchRow(
-                                    skill = skill,
-                                    enabled = !operationPending,
-                                    onToggle = { enabled ->
-                                        onAction(AgentSkillsAction.ToggleSkill(skill.id, enabled))
-                                    },
-                                    onDelete = { deleteTarget = skill },
-                                )
-                            }
-                        }
-                    }
-                }
-
-                if (removed.isNotEmpty()) {
-                    item(key = "removed") {
-                        SmallTitle(stringResource(R.string.ui_removed_4e5c49))
-                        Card(
-                            modifier = Modifier
-                                .padding(horizontal = 12.dp)
-                                .padding(bottom = 12.dp),
-                        ) {
-                            removed.forEach { skill ->
-                                BasicComponent(
-                                    title = skill.name,
-                                    summary = stringResource(R.string.ui_click_to_reinstall_dc60de),
-                                    enabled = !operationPending,
-                                    onClick = {
-                                        onAction(AgentSkillsAction.ReinstallBuiltin(skill.id))
-                                    },
-                                )
-                            }
-                        }
-                    }
-                }
-
-                if (state.skills.isEmpty() && state.isLoading) {
-                    item(key = "loading") {
-                        Box(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 40.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            InfiniteProgressIndicator(size = 24.dp)
-                        }
-                    }
-                }
-                if (state.skills.isEmpty() && !state.isLoading) {
-                    item(key = "empty") {
-                        ListEmptyState(
-                            title = stringResource(R.string.ui_no_skills_installed_yet_4e960f),
-                            summary = stringResource(R.string.skills_choose_package),
-                            icon = Icons.Rounded.FolderZip,
-                            action = {
-                                TextButton(
-                                    text = stringResource(R.string.skills_import_zip),
-                                    enabled = !operationPending,
-                                    onClick = openZipPicker,
-                                )
-                            },
-                        )
-                    }
-                }
-            }
-        }
-    }
 
     state.replacement?.let { replacement ->
-        when (LocalUiStyle.current) {
-            AppearanceUiStyle.COUI -> {
                 CouiConfirmDialog(
                     visible = true,
                     title = stringResource(R.string.ui_replace_user_skills_250e98),
@@ -318,23 +188,6 @@ fun AgentSkillsScreen(
                     onConfirm = { onAction(AgentSkillsAction.ConfirmZipReplacement) },
                     onDismissRequest = { onAction(AgentSkillsAction.CancelZipReplacement) },
                 )
-            }
-            AppearanceUiStyle.MIUIX -> {
-                WindowDialog(
-                    show = true,
-                    title = stringResource(R.string.ui_replace_user_skills_250e98),
-                    summary = stringResource(R.string.skills_replace_summary, replacement.name, replacement.id),
-                    onDismissRequest = { onAction(AgentSkillsAction.CancelZipReplacement) },
-                ) {
-                    MiuixDialogActions(
-                        confirmText = stringResource(R.string.skills_replace),
-                        confirmEnabled = !operationPending,
-                        onCancel = { onAction(AgentSkillsAction.CancelZipReplacement) },
-                        onConfirm = { onAction(AgentSkillsAction.ConfirmZipReplacement) },
-                    )
-                }
-            }
-        }
     }
 
     deleteTarget?.let { skill ->
@@ -342,8 +195,6 @@ fun AgentSkillsScreen(
             deleteTarget = null
             onAction(AgentSkillsAction.DeleteSkill(skill.id))
         }
-        when (LocalUiStyle.current) {
-            AppearanceUiStyle.COUI -> {
                 CouiConfirmDialog(
                     visible = true,
                     title = stringResource(R.string.ui_delete_user_skills_f319a9),
@@ -354,29 +205,9 @@ fun AgentSkillsScreen(
                     onConfirm = onConfirmDelete,
                     onDismissRequest = { deleteTarget = null },
                 )
-            }
-            AppearanceUiStyle.MIUIX -> {
-                WindowDialog(
-                    show = true,
-                    title = stringResource(R.string.ui_delete_user_skills_f319a9),
-                    summary = stringResource(R.string.skills_delete_summary, skill.name),
-                    onDismissRequest = { deleteTarget = null },
-                ) {
-                    MiuixDialogActions(
-                        confirmText = stringResource(R.string.ui_delete_3755f5),
-                        destructive = true,
-                        confirmEnabled = !operationPending,
-                        onCancel = { deleteTarget = null },
-                        onConfirm = onConfirmDelete,
-                    )
-                }
-            }
-        }
     }
 
     state.notice?.let { notice ->
-        when (LocalUiStyle.current) {
-            AppearanceUiStyle.COUI -> {
                 CouiNoticeDialog(
                     visible = true,
                     title = notice.title,
@@ -384,26 +215,5 @@ fun AgentSkillsScreen(
                     confirmText = stringResource(R.string.ui_knew_cb63c6),
                     onDismissRequest = { onAction(AgentSkillsAction.DismissNotice) },
                 )
-            }
-            AppearanceUiStyle.MIUIX -> {
-                WindowDialog(
-                    show = true,
-                    title = notice.title,
-                    summary = notice.message,
-                    onDismissRequest = { onAction(AgentSkillsAction.DismissNotice) },
-                ) {
-                    TextButton(
-                        text = stringResource(R.string.ui_knew_cb63c6),
-                        onClick = { onAction(AgentSkillsAction.DismissNotice) },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = if (notice.isError) {
-                            ButtonDefaults.textButtonColors()
-                        } else {
-                            ButtonDefaults.textButtonColorsPrimary()
-                        },
-                    )
-                }
-            }
-        }
     }
 }

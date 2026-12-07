@@ -243,7 +243,7 @@ internal fun ProviderModelsTab(
         },
     )
 
-    val uiStyle = LocalUiStyle.current
+    val uiStyle = AppearanceUiStyle.COUI
     val onPullRemoteModels: () -> Unit = {
         fetchScope.launch {
             isFetching = true
@@ -651,8 +651,6 @@ internal fun ProviderModelsTab(
                 }
             }
         }
-        when (LocalUiStyle.current) {
-            AppearanceUiStyle.COUI -> {
                 CouiConfirmDialog(
                     visible = true,
                     title = stringResource(R.string.ui_delete_model_cf24da),
@@ -664,25 +662,6 @@ internal fun ProviderModelsTab(
                     onConfirm = onConfirmDeleteModel,
                     onDismissRequest = { if (!isMutatingModel) modelPendingDelete = null },
                 )
-            }
-            AppearanceUiStyle.MIUIX -> {
-                OverlayDialog(
-                    show = true,
-                    title = stringResource(R.string.ui_delete_model_cf24da),
-                    summary = stringResource(R.string.provider_model_delete_summary, model.displayName),
-                    onDismissRequest = { if (!isMutatingModel) modelPendingDelete = null },
-                ) {
-                    MiuixDialogActions(
-                        confirmText = deleteConfirmText,
-                        cancelEnabled = !isMutatingModel,
-                        confirmEnabled = !isMutatingModel,
-                        destructive = true,
-                        onCancel = { modelPendingDelete = null },
-                        onConfirm = onConfirmDeleteModel,
-                    )
-                }
-            }
-        }
     }
 
     if (showBatchDeleteDialog) {
@@ -723,8 +702,6 @@ internal fun ProviderModelsTab(
                 }
             }
         }
-        when (LocalUiStyle.current) {
-            AppearanceUiStyle.COUI -> {
                 CouiConfirmDialog(
                     visible = true,
                     title = stringResource(R.string.ui_delete_model_cf24da),
@@ -736,25 +713,6 @@ internal fun ProviderModelsTab(
                     onConfirm = onConfirmBatchDelete,
                     onDismissRequest = { if (!isMutatingModel) showBatchDeleteDialog = false },
                 )
-            }
-            AppearanceUiStyle.MIUIX -> {
-                OverlayDialog(
-                    show = true,
-                    title = stringResource(R.string.ui_delete_model_cf24da),
-                    summary = batchSummary,
-                    onDismissRequest = { if (!isMutatingModel) showBatchDeleteDialog = false },
-                ) {
-                    MiuixDialogActions(
-                        confirmText = batchConfirmText,
-                        cancelEnabled = !isMutatingModel,
-                        confirmEnabled = !isMutatingModel,
-                        destructive = true,
-                        onCancel = { showBatchDeleteDialog = false },
-                        onConfirm = onConfirmBatchDelete,
-                    )
-                }
-            }
-        }
     }
 
     RemoteModelImportSheet(
@@ -956,8 +914,6 @@ internal fun ModelListItem(
         }
         Spacer(modifier = Modifier.width(8.dp))
         if (selectionMode) {
-            when (LocalUiStyle.current) {
-                AppearanceUiStyle.COUI -> {
                     val dark = CouiTheme.isDark
                     val colors = CouiPageDefaults.themeColors(dark)
                     CouiCheckbox(
@@ -968,15 +924,6 @@ internal fun ModelListItem(
                         shape = CouiCheckboxDefaults.shape,
                         borderShape = CouiCheckboxDefaults.borderShape,
                     )
-                }
-                AppearanceUiStyle.MIUIX -> {
-                    Checkbox(
-                        state = if (checked) ToggleableState.On else ToggleableState.Off,
-                        onClick = onToggleChecked,
-                        enabled = enabled,
-                    )
-                }
-            }
         } else {
             if (onDelete != null) {
                 IconButton(onClick = onDelete, enabled = enabled) {
@@ -1203,8 +1150,6 @@ private fun ModelEditDialog(
             else R.string.provider_auto_reasoning_unknown)
     }
 
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             val dark = CouiTheme.isDark
             val colors = CouiPageDefaults.themeColors(dark)
             val contextRightLabel = when {
@@ -1506,305 +1451,7 @@ private fun ModelEditDialog(
                     }
                 }
             }
-        }
 
-        AppearanceUiStyle.MIUIX -> {
-            OverlayDialog(
-                show = true,
-                title = dialogTitle,
-                onDismissRequest = { if (!isSaving) onDismiss() },
-            ) {
-                Column {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .modelDialogScrollableBody()
-                            .scrollEndHaptic()
-                            .verticalScroll(rememberScrollState()),
-                    ) {
-                        TextField(
-                            value = displayName,
-                            onValueChange = { displayName = it },
-                            label = stringResource(R.string.ui_display_name_ed16be),
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        TextField(
-                            value = modelId,
-                            onValueChange = { value -> modelId = value; applyPresetForModelId(value) },
-                            label = "Model ID",
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Ascii,
-                                imeAction = ImeAction.Next,
-                            ),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        // 生图模型同样收起窗口区块。
-                        if (contextRequired) {
-                            TextField(
-                                value = contextWindowOverrideText,
-                                onValueChange = { value -> contextWindowOverrideText = value.filter(Char::isDigit) },
-                                label = stringResource(R.string.ui_context_length_tokens_227860),
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(
-                                    keyboardType = KeyboardType.Number,
-                                    imeAction = ImeAction.Done,
-                                ),
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.padding(top = 10.dp),
-                            ) {
-                                contextWindowPresets.forEach { preset ->
-                                    EtaChoiceChip(
-                                        text = formatCompactTokenCount(preset),
-                                        selected = contextValue == preset,
-                                        onClick = { contextWindowOverrideText = preset.toString() },
-                                        enabled = !isSaving,
-                                    )
-                                }
-                            }
-                            Text(
-                                text = when {
-                                    contextWindowOverrideText.isBlank() ->
-                                        stringResource(R.string.provider_context_window_hint)
-                                    effectiveContextError != null ->
-                                        stringResource(R.string.provider_context_window_invalid)
-                                    contextValue != null && contextValue !in contextWindowPresets ->
-                                        stringResource(R.string.provider_context_window_value, formatCompactTokenCount(contextValue))
-                                    else -> stringResource(R.string.provider_context_window_usage)
-                                },
-                                style = MiuixTheme.textStyles.footnote2,
-                                color = if (effectiveContextError != null && contextWindowOverrideText.isNotBlank()) {
-                                    StatusError
-                                } else {
-                                    MiuixTheme.colorScheme.onSurfaceVariantSummary
-                                },
-                                modifier = Modifier.padding(start = 4.dp, top = 8.dp),
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(16.dp))
-                        // 计费单价：三行放下全部配置，不再一列到底。
-                        val multiplierMode = priceMode == ModelPricing.MODE_MULTIPLIER
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            EtaChoiceChip(
-                                text = "按价格",
-                                selected = !multiplierMode,
-                                onClick = { priceMode = ModelPricing.MODE_MANUAL },
-                                enabled = !isSaving,
-                            )
-                            EtaChoiceChip(
-                                text = "按倍率",
-                                selected = multiplierMode,
-                                onClick = { priceMode = ModelPricing.MODE_MULTIPLIER },
-                                enabled = !isSaving,
-                            )
-                            // 币种只占一枚 chip，点一下在 CNY / USD 之间切换。
-                            EtaChoiceChip(
-                                text = priceCurrency,
-                                selected = true,
-                                onClick = {
-                                    priceCurrency = if (priceCurrency == "USD") "CNY" else "USD"
-                                },
-                                enabled = !isSaving,
-                            )
-                        }
-                        if (multiplierMode) {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            TextField(
-                                value = multiplierText,
-                                onValueChange = { value -> multiplierText = filterPriceInput(value) },
-                                label = "倍率（0.6 表示 6 折）",
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(
-                                    keyboardType = KeyboardType.Decimal,
-                                    imeAction = ImeAction.Next,
-                                ),
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TextField(
-                                value = priceInputText,
-                                onValueChange = { value -> priceInputText = filterPriceInput(value) },
-                                label = "输入",
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(
-                                    keyboardType = KeyboardType.Decimal,
-                                    imeAction = ImeAction.Next,
-                                ),
-                                modifier = Modifier.weight(1f),
-                            )
-                            TextField(
-                                value = priceOutputText,
-                                onValueChange = { value -> priceOutputText = filterPriceInput(value) },
-                                label = "输出",
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(
-                                    keyboardType = KeyboardType.Decimal,
-                                    imeAction = ImeAction.Done,
-                                ),
-                                modifier = Modifier.weight(1f),
-                            )
-                            TextField(
-                                value = priceCachedText,
-                                onValueChange = { value -> priceCachedText = filterPriceInput(value) },
-                                label = "缓存",
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(
-                                    keyboardType = KeyboardType.Decimal,
-                                    imeAction = ImeAction.Next,
-                                ),
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                        val previewPricing = editedPricing()?.resolve(model.modelId)
-                        Text(
-                            text = if (previewPricing != null) {
-                                "实际 " +
-                                    formatUnitPrice(previewPricing.inputPerMillion, previewPricing.currency) +
-                                    " · " +
-                                    formatUnitPrice(previewPricing.outputPerMillion, previewPricing.currency) +
-                                    " · " +
-                                    formatUnitPrice(previewPricing.cachedInputPerMillion, previewPricing.currency) +
-                                    "　每百万 token"
-                            } else {
-                                "填好价格后显示实际单价"
-                            },
-                            style = MiuixTheme.textStyles.footnote1,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 6.dp),
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable(enabled = !isSaving) {
-                                    reasoningOverrideActive = true
-                                    reasoningEnabled = !reasoningEnabled
-                                }
-                                .padding(horizontal = 4.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = thinkingTitle,
-                                    style = MiuixTheme.textStyles.body1,
-                                    color = MiuixTheme.colorScheme.onSurface,
-                                )
-                                Text(
-                                    text = thinkingSummary,
-                                    style = MiuixTheme.textStyles.footnote2,
-                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                    modifier = Modifier.padding(top = 2.dp),
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Switch(
-                                checked = reasoningEnabled,
-                                onCheckedChange = { enabled ->
-                                    reasoningOverrideActive = true
-                                    reasoningEnabled = enabled
-                                },
-                                enabled = !isSaving,
-                            )
-                        }
-                        if (reasoningEnabled) {
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.padding(top = 10.dp),
-                            ) {
-                                availableEfforts.forEach { effort ->
-                                    val checked = effort in selectedReasoningEfforts
-                                    EtaChoiceChip(
-                                        text = effort.displayName,
-                                        selected = checked,
-                                        onClick = {
-                                            reasoningOverrideActive = true
-                                            selectedReasoningEfforts = if (checked) {
-                                                selectedReasoningEfforts - effort
-                                            } else {
-                                                selectedReasoningEfforts + effort
-                                            }
-                                        },
-                                        enabled = !isSaving,
-                                    )
-                                }
-                            }
-                        }
-                        Text(
-                            text = if (nativeGemini) "可手动选择档位，是否支持由服务端校验。Default 始终可用。"
-                            else stringResource(R.string.ui_only_check_the_ranges_actually_supported_by_the_mode_2c343d),
-                            style = MiuixTheme.textStyles.footnote2,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            modifier = Modifier.padding(start = 4.dp, top = 8.dp),
-                        )
-                        error?.let { message ->
-                            Text(
-                                text = message,
-                                style = MiuixTheme.textStyles.footnote2,
-                                color = StatusError,
-                                modifier = Modifier.padding(top = 8.dp),
-                            )
-                        }
-                        if (reasoningOverrideActive || onDelete != null) {
-                            Row(
-                                modifier = Modifier.padding(top = 4.dp).offset(x = (-4).dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                if (reasoningOverrideActive) {
-                                    Text(
-                                        text = stringResource(R.string.ui_restore_automatic_8d4e1e),
-                                        style = MiuixTheme.textStyles.body2,
-                                        color = MiuixTheme.colorScheme.primary,
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .clickable(
-                                                enabled = !isSaving,
-                                                onClick = ::resetAutomaticReasoning,
-                                            )
-                                            .padding(horizontal = 8.dp, vertical = 10.dp),
-                                    )
-                                }
-                                onDelete?.let { delete ->
-                                    Text(
-                                        text = stringResource(R.string.ui_delete_model_cf24da),
-                                        style = MiuixTheme.textStyles.body2,
-                                        color = MiuixTheme.colorScheme.error,
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .clickable(enabled = !isSaving, onClick = delete)
-                                            .padding(horizontal = 8.dp, vertical = 10.dp),
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    MiuixDialogActions(
-                        confirmText = confirmText,
-                        confirmEnabled = confirmEnabled,
-                        cancelEnabled = !isSaving,
-                        onCancel = onDismiss,
-                        onConfirm = { onSubmit(updated()) },
-                        modifier = Modifier.padding(top = 16.dp),
-                    )
-                }
-            }
-        }
-    }
 }
 
 @Composable
@@ -1836,7 +1483,7 @@ internal fun ProviderModelsSection(
     scope: CoroutineScope,
 ) {
     val context = LocalContext.current
-    val uiStyle = LocalUiStyle.current
+    val uiStyle = AppearanceUiStyle.COUI
     val selectedModelId by RuntimeConfigRepository.selectedModelIdFlow().collectAsState(initial = null)
     val models = if (isNew) draftModels else provider.models
     var isFetching by remember { mutableStateOf(false) }
@@ -2159,8 +1806,6 @@ internal fun ProviderModelsSection(
                 }
             }
         }
-        when (LocalUiStyle.current) {
-            AppearanceUiStyle.COUI -> {
                 CouiConfirmDialog(
                     visible = true,
                     title = stringResource(R.string.ui_delete_model_cf24da),
@@ -2172,25 +1817,6 @@ internal fun ProviderModelsSection(
                     onConfirm = onConfirmDeleteModel,
                     onDismissRequest = { if (!isMutatingModel) modelPendingDelete = null },
                 )
-            }
-            AppearanceUiStyle.MIUIX -> {
-                OverlayDialog(
-                    show = true,
-                    title = stringResource(R.string.ui_delete_model_cf24da),
-                    summary = stringResource(R.string.provider_model_delete_summary, model.displayName),
-                    onDismissRequest = { if (!isMutatingModel) modelPendingDelete = null },
-                ) {
-                    MiuixDialogActions(
-                        confirmText = deleteConfirmText,
-                        cancelEnabled = !isMutatingModel,
-                        confirmEnabled = !isMutatingModel,
-                        destructive = true,
-                        onCancel = { modelPendingDelete = null },
-                        onConfirm = onConfirmDeleteModel,
-                    )
-                }
-            }
-        }
     }
 
     RemoteModelImportSheet(

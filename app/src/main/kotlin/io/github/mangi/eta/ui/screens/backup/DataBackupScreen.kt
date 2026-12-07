@@ -104,8 +104,6 @@ internal fun DataBackupScreen(
         }
     }
 
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             CouiScaffoldPage(
                 title = stringResource(R.string.data_backup_title),
                 onBack = onBack,
@@ -145,62 +143,7 @@ internal fun DataBackupScreen(
                 }
                 CouiPageBottomSpacer()
             }
-        }
 
-        AppearanceUiStyle.MIUIX -> {
-            MiuixScaffoldPage(
-                title = stringResource(R.string.data_backup_title),
-                onBack = onBack,
-            ) {
-                item(key = "warning") {
-                    Card(
-                        modifier = Modifier
-                            .padding(horizontal = 12.dp)
-                            .padding(top = 8.dp, bottom = 12.dp),
-                    ) {
-                        BasicComponent(
-                            title = stringResource(R.string.data_backup_warning_title),
-                            summary = stringResource(R.string.data_backup_warning_summary),
-                        )
-                    }
-                }
-                item(key = "actions") {
-                    SmallTitle(stringResource(R.string.data_backup_actions))
-                    Card(
-                        modifier = Modifier
-                            .padding(horizontal = 12.dp)
-                            .padding(bottom = 12.dp),
-                    ) {
-                        ArrowPreference(
-                            title = stringResource(R.string.data_backup_export),
-                            summary = if (busy) {
-                                stringResource(R.string.data_backup_working)
-                            } else {
-                                stringResource(R.string.data_backup_export_summary)
-                            },
-                            enabled = !busy,
-                            endActions = {
-                                if (busy) {
-                                    InfiniteProgressIndicator(size = 20.dp)
-                                }
-                            },
-                            onClick = {
-                                exportLauncher.launch(defaultBackupFileName())
-                            },
-                        )
-                        ArrowPreference(
-                            title = stringResource(R.string.data_backup_import),
-                            summary = stringResource(R.string.data_backup_import_summary),
-                            enabled = !busy,
-                            onClick = {
-                                importLauncher.launch(arrayOf("application/json", "text/plain"))
-                            },
-                        )
-                    }
-                }
-            }
-        }
-    }
 
     if (showImportDialog) {
         val confirmText = if (busy) {
@@ -242,8 +185,6 @@ internal fun DataBackupScreen(
                 }
             }
         }
-        when (LocalUiStyle.current) {
-            AppearanceUiStyle.COUI -> {
                 CouiConfirmDialog(
                     visible = true,
                     title = stringResource(R.string.data_backup_import_confirm_title),
@@ -255,25 +196,6 @@ internal fun DataBackupScreen(
                     onConfirm = onConfirmImport,
                     onDismissRequest = onDismissImport,
                 )
-            }
-            AppearanceUiStyle.MIUIX -> {
-                WindowDialog(
-                    show = true,
-                    title = stringResource(R.string.data_backup_import_confirm_title),
-                    summary = stringResource(R.string.data_backup_import_confirm_summary),
-                    onDismissRequest = onDismissImport,
-                ) {
-                    MiuixDialogActions(
-                        confirmText = confirmText,
-                        destructive = true,
-                        cancelEnabled = !busy,
-                        confirmEnabled = !busy,
-                        onCancel = onDismissImport,
-                        onConfirm = onConfirmImport,
-                    )
-                }
-            }
-        }
     }
 }
 

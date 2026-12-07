@@ -216,8 +216,6 @@ internal fun ConnectorDetailScreen(
         reload()
     }
 
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             CouiLazyScaffoldPage(
                 title = definition?.displayName ?: stringResource(R.string.route_connector_detail),
                 onBack = onBack,
@@ -389,129 +387,9 @@ internal fun ConnectorDetailScreen(
                 }
                 item(key = "spacer") { CouiPageBottomSpacer() }
             }
-        }
 
-        AppearanceUiStyle.MIUIX -> {
-            MiuixScaffoldPage(
-                title = definition?.displayName ?: stringResource(R.string.route_connector_detail),
-                onBack = onBack,
-            ) {
-                item(key = "status") {
-                    SmallTitle(stringResource(R.string.route_connector_detail))
-                    BasicComponent(
-                        title = stringResource(R.string.connector_account),
-                        summary = if (connection.connected) {
-                            connection.account
-                        } else {
-                            stringResource(R.string.connector_disconnected)
-                        },
-                    )
-                    SwitchPreference(
-                        title = stringResource(R.string.connector_enable),
-                        summary = stringResource(R.string.connector_enable_summary),
-                        checked = connection.enabled,
-                        onCheckedChange = { enabled ->
-                            GitHubConnectorManager.setEnabled(context, enabled)
-                            reload()
-                        },
-                    )
-                    SwitchPreference(
-                        title = stringResource(R.string.connector_sync_terminal),
-                        summary = syncToTerminal.takeIf { connection.connected }
-                            ?.let { lastSync }
-                            ?: stringResource(R.string.connector_sync_terminal_summary),
-                        checked = syncToTerminal,
-                        onCheckedChange = { enabled ->
-                            syncToTerminal = enabled
-                            scope.launch(Dispatchers.IO) {
-                                val result = GitHubConnectorManager.setSyncToTerminal(context, enabled)
-                                withContext(Dispatchers.Main) {
-                                    lastSync = if (result.error != null) {
-                                        result.error
-                                    } else if (result.synced.isEmpty()) {
-                                        resources.getString(R.string.connector_sync_terminal_none)
-                                    } else {
-                                        resources.getString(
-                                            R.string.connector_sync_terminal_done,
-                                            result.synced.joinToString("、"),
-                                        )
-                                    }
-                                    reload()
-                                }
-                            }
-                        },
-                    )
-                }
 
-                if (authorization != null) {
-                    item(key = "device-code") {
-                        SmallTitle(stringResource(R.string.connector_device_code_title))
-                        BasicComponent(
-                            title = authorization!!.userCode,
-                            summary = stringResource(
-                                R.string.connector_device_code_hint,
-                                authorization!!.verificationUri,
-                            ),
-                            onClick = { copyCode(authorization!!.userCode) },
-                        )
-                        BasicComponent(
-                            title = stringResource(R.string.connector_open_github),
-                            summary = authorization!!.verificationUri,
-                            onClick = { openUrl(authorization!!.verificationUri) },
-                        )
-                        if (!polling) {
-                            BasicComponent(
-                                title = stringResource(R.string.connector_waiting_authorization),
-                                onClick = { startPolling(authorization!!) },
-                            )
-                        }
-                    }
-                }
-
-                item(key = "actions") {
-                    SmallTitle(stringResource(R.string.route_connector_detail))
-                    when {
-                        working -> BasicComponent(
-                            title = stringResource(R.string.connector_working),
-                            summary = stringResource(R.string.connector_working_summary),
-                        )
-
-                        !connection.connected -> ArrowPreference(
-                            title = stringResource(R.string.connector_connect_device_code),
-                            summary = stringResource(R.string.connector_connect_device_code_summary),
-                            onClick = { connect() },
-                        )
-
-                        else -> {
-                            ArrowPreference(
-                                title = stringResource(R.string.connector_reauth),
-                                summary = stringResource(R.string.connector_tool_scope),
-                                onClick = { connect() },
-                            )
-                            ArrowPreference(
-                                title = stringResource(R.string.connector_disconnect),
-                                onClick = { showDisconnect = true },
-                            )
-                        }
-                    }
-                }
-
-                item(key = "tools") {
-                    SmallTitle(stringResource(R.string.connector_tools, definition?.tools?.size ?: 0))
-                    definition?.tools?.forEach { tool ->
-                        BasicComponent(title = tool.name, summary = tool.description)
-                    }
-                    Text(
-                        text = stringResource(R.string.connector_tool_scope),
-                        style = MiuixTheme.textStyles.footnote1,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    )
-                }
-            }
-        }
-    }
-
-    if (LocalUiStyle.current == AppearanceUiStyle.COUI) {
+    if (true) {
         CouiConfirmDialog(
             visible = showDisconnect,
             title = stringResource(R.string.connector_disconnect_title),

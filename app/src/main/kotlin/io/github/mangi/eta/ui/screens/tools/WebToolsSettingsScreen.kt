@@ -82,8 +82,6 @@ internal fun WebToolsSettingsScreen(onBack: () -> Unit) {
     val searchBackendLabels = WebToolBackend.entries.map { it.searchLabel() }
     val fetchBackendLabels = WebToolBackend.entries.map { it.fetchLabel() }
 
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             CouiScaffoldPage(
                 title = stringResource(R.string.web_tools_settings_title),
                 onBack = onBack,
@@ -133,76 +131,7 @@ internal fun WebToolsSettingsScreen(onBack: () -> Unit) {
                 WebToolsSaveBlock(store)
                 CouiPageBottomSpacer()
             }
-        }
 
-        AppearanceUiStyle.MIUIX -> {
-            MiuixScaffoldPage(
-                title = stringResource(R.string.web_tools_settings_title),
-                onBack = onBack,
-                modifier = Modifier.imePadding(),
-            ) {
-                if (!store.loaded) {
-                    item(key = "loading") { WebToolsLoadingState(store.message) }
-                    return@MiuixScaffoldPage
-                }
-                item(key = "service") {
-                    Column {
-                        SmallTitle(stringResource(R.string.web_tools_group_service))
-                        Card(
-                            modifier = Modifier
-                                .padding(horizontal = 12.dp)
-                                .padding(bottom = 12.dp),
-                        ) {
-                            OverlayDropdownPreference(
-                                title = stringResource(R.string.web_tools_search_service),
-                                items = searchBackendLabels,
-                                selectedIndex = settings.searchBackend.ordinal,
-                                onSelectedIndexChange = { index ->
-                                    WebToolBackend.entries.getOrNull(index)?.let {
-                                        store.edit(settings.copy(searchBackend = it))
-                                    }
-                                },
-                            )
-                            OverlayDropdownPreference(
-                                title = stringResource(R.string.web_tools_fetch_service),
-                                items = fetchBackendLabels,
-                                selectedIndex = settings.fetchBackend.ordinal,
-                                onSelectedIndexChange = { index ->
-                                    WebToolBackend.entries.getOrNull(index)?.let {
-                                        store.edit(settings.copy(fetchBackend = it))
-                                    }
-                                },
-                            )
-                        }
-                        WebToolsNote(
-                            stringResource(
-                                if (usesRemote) R.string.web_tools_overview_remote_note
-                                else R.string.web_tools_overview_builtin_note,
-                            ),
-                        )
-                    }
-                }
-                if (usesDeepSeek) {
-                    item(key = "deepseek") {
-                        DeepSeekWebSection(store)
-                    }
-                }
-                if (settings.searchBackend == WebToolBackend.CUSTOM) {
-                    item(key = "custom_search") {
-                        CustomSearchSection(store)
-                    }
-                }
-                if (settings.fetchBackend == WebToolBackend.CUSTOM) {
-                    item(key = "custom_fetch") {
-                        CustomFetchSection(store)
-                    }
-                }
-                item(key = "save") {
-                    WebToolsSaveBlock(store)
-                }
-            }
-        }
-    }
 }
 
 @Composable
@@ -212,7 +141,7 @@ private fun DeepSeekWebSection(store: WebToolsSettingsStore) {
     var advanced by rememberSaveable { mutableStateOf(false) }
     val chevronRotation by animateFloatAsState(if (advanced) 180f else 0f)
     val linked = store.hasProviderDeepSeekKey && credentials.deepSeekApiKey.isBlank()
-    val uiStyle = LocalUiStyle.current
+    val uiStyle = AppearanceUiStyle.COUI
 
     Column {
         WebSectionGroup(title = stringResource(R.string.web_tools_backend_deepseek)) {
@@ -263,7 +192,7 @@ private fun CustomSearchSection(store: WebToolsSettingsStore) {
     val credentials = store.credentials
     var advanced by rememberSaveable { mutableStateOf(false) }
     val chevronRotation by animateFloatAsState(if (advanced) 180f else 0f)
-    val uiStyle = LocalUiStyle.current
+    val uiStyle = AppearanceUiStyle.COUI
 
     Column {
         WebSectionGroup(title = stringResource(R.string.web_tools_group_custom_search)) {
@@ -373,7 +302,7 @@ private fun CustomFetchSection(store: WebToolsSettingsStore) {
     val credentials = store.credentials
     var advanced by rememberSaveable { mutableStateOf(false) }
     val chevronRotation by animateFloatAsState(if (advanced) 180f else 0f)
-    val uiStyle = LocalUiStyle.current
+    val uiStyle = AppearanceUiStyle.COUI
 
     Column {
         WebSectionGroup(title = stringResource(R.string.web_tools_group_custom_fetch)) {
@@ -467,24 +396,10 @@ private fun WebSectionGroup(
     title: String,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             Group(
                 title = title,
                 content = content,
             )
-        }
-        AppearanceUiStyle.MIUIX -> {
-            SmallTitle(title)
-            Card(
-                modifier = Modifier
-                    .padding(horizontal = 12.dp)
-                    .padding(bottom = 12.dp),
-            ) {
-                content()
-            }
-        }
-    }
 }
 
 @Composable
@@ -494,8 +409,6 @@ private fun ExpandableHeaderRow(
     chevronRotation: Float,
     onClick: () -> Unit,
 ) {
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             val colors = CouiPageDefaults.themeColors()
             CouiPreference(
                 title = title,
@@ -514,24 +427,6 @@ private fun ExpandableHeaderRow(
                 },
                 onClick = onClick,
             )
-        }
-        AppearanceUiStyle.MIUIX -> {
-            BasicComponent(
-                title = title,
-                endActions = {
-                    Icon(
-                        imageVector = Icons.Rounded.ExpandMore,
-                        contentDescription = stringResource(
-                            if (expanded) R.string.speech_collapse else R.string.speech_expand,
-                        ),
-                        tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
-                        modifier = Modifier.rotate(chevronRotation),
-                    )
-                },
-                onClick = onClick,
-            )
-        }
-    }
 }
 
 @Composable
@@ -552,19 +447,7 @@ private fun WebToolBackend.fetchLabel(): String = stringResource(
 
 @Composable
 private fun WebToolsNote(text: String, modifier: Modifier = Modifier) {
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             Footer(text = text, modifier = modifier)
-        }
-        AppearanceUiStyle.MIUIX -> {
-            Text(
-                text = text,
-                style = MiuixTheme.textStyles.footnote2,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                modifier = modifier.padding(horizontal = 28.dp).padding(bottom = 12.dp),
-            )
-        }
-    }
 }
 
 @Composable
@@ -601,8 +484,6 @@ private fun WebToolsField(
     onChange: (String) -> Unit,
 ) {
     var visible by rememberSaveable(label) { mutableStateOf(false) }
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             val colors = CouiPageDefaults.themeColors()
             CouiTextField(
                 value = value,
@@ -634,38 +515,11 @@ private fun WebToolsField(
                     null
                 },
             )
-        }
-        AppearanceUiStyle.MIUIX -> {
-            TextField(
-                value = value,
-                onValueChange = onChange,
-                label = label,
-                singleLine = singleLine,
-                maxLines = if (singleLine) 1 else Int.MAX_VALUE,
-                modifier = Modifier.fillMaxWidth(),
-                visualTransformation = if (secret && !visible) PasswordVisualTransformation() else VisualTransformation.None,
-                trailingIcon = if (secret) {
-                    {
-                        IconButton(onClick = { visible = !visible }) {
-                            Icon(
-                                imageVector = if (visible) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
-                                contentDescription = stringResource(
-                                    if (visible) R.string.page_hide_bb0e7e else R.string.page_show_71b677,
-                                ),
-                            )
-                        }
-                    }
-                } else {
-                    null
-                },
-            )
-        }
-    }
 }
 
 @Composable
 private fun WebToolsSaveBlock(store: WebToolsSettingsStore) {
-    val uiStyle = LocalUiStyle.current
+    val uiStyle = AppearanceUiStyle.COUI
     Column(
         modifier = Modifier
             .fillMaxWidth()

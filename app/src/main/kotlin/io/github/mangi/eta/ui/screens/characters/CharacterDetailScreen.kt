@@ -69,8 +69,6 @@ internal fun CharacterDetailScreen(
     val profile = store.selected?.takeIf { it.id == id }
     val userName = if (store.usePersona) store.persona.name.ifBlank { "用户" } else "用户"
 
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             val pageColors = CouiPageDefaults.themeColors()
             val dialogColors = CouiDialogDefaults.themeColors()
             CouiScaffoldPage(title = "", onBack = onBack, compactTitle = true) {
@@ -181,129 +179,7 @@ internal fun CharacterDetailScreen(
                 }
                 CouiPageBottomSpacer()
             }
-        }
 
-        AppearanceUiStyle.MIUIX -> {
-            MiuixScaffoldPage(title = "", onBack = onBack, compactTitle = true) {
-                if (profile == null) {
-                    item { CharacterPageMessage(if (store.busy) "正在读取角色…" else "无法读取角色，请返回后重试") }
-                    return@MiuixScaffoldPage
-                }
-                item(key = "hero") {
-                    CharacterHero(
-                        profile = profile,
-                        busy = store.busy,
-                        onChangeAvatar = { avatarPicker.launch("image/*") },
-                        onToggleFavorite = { store.toggleFavorite(id) },
-                        onStart = { store.startConversation(id, onStart) },
-                        onReadDescription = {
-                            preview = CharacterTextPreview(
-                                "角色设定",
-                                CharacterMacros.expand(profile.card.description, profile.card, userName),
-                            )
-                        },
-                        userName = userName,
-                    )
-                }
-                item(key = "persona") {
-                    Card(
-                        modifier = Modifier
-                            .padding(horizontal = 12.dp)
-                            .padding(bottom = 12.dp),
-                    ) {
-                        SwitchPreference(
-                            title = "使用我的人设",
-                            summary = store.persona.name.ifBlank { "未设置称呼" },
-                            checked = store.usePersona,
-                            onCheckedChange = { store.usePersona = it },
-                        )
-                        ArrowPreference(title = "编辑我的人设", onClick = { onNavigate(AppRoute.CharacterPersona) })
-                    }
-                }
-                item(key = "greetings") {
-                    SmallTitle("开场白")
-                    val greetings = remember(profile.card, userName) {
-                        (listOf(profile.card.firstMessage) + profile.card.alternateGreetings)
-                            .map { CharacterMacros.expand(it, profile.card, userName) }
-                    }
-                    GreetingPager(
-                        greetings = greetings,
-                        selected = store.greetingIndex,
-                        onSelect = { store.greetingIndex = it },
-                        onRead = { index -> preview = CharacterTextPreview(greetingTitle(index), greetings[index]) },
-                    )
-                }
-                item(key = "management") {
-                    SmallTitle("管理")
-                    Card(
-                        modifier = Modifier
-                            .padding(horizontal = 12.dp)
-                            .padding(bottom = 12.dp),
-                    ) {
-                        ArrowPreference(title = "编辑角色", enabled = !store.busy, onClick = {
-                            store.discardEditor()
-                            onNavigate(AppRoute.CharacterEditor(id))
-                        })
-                        ArrowPreference(title = "剧情记忆", summary = "此角色各次对话共享的故事与关系记录", onClick = {
-                            onNavigate(AppRoute.CharacterMemory(id))
-                        })
-                        ArrowPreference(title = "复制角色", enabled = !store.busy, onClick = {
-                            store.duplicate(id) { onNavigate(AppRoute.CharacterDetail(it)) }
-                        })
-                        ArrowPreference(
-                            title = "导出 PNG 角色卡",
-                            enabled = !store.busy,
-                            onClick = { pngExporter.launch(characterExportName(profile.card.name, "png")) },
-                        )
-                        ArrowPreference(
-                            title = "导出 JSON 角色卡",
-                            enabled = !store.busy,
-                            onClick = { jsonExporter.launch(characterExportName(profile.card.name, "json")) },
-                        )
-                    }
-                }
-                if (store.compatibilityWarnings.isNotEmpty()) {
-                    item(key = "compatibility") {
-                        Card(
-                            modifier = Modifier
-                                .padding(horizontal = 12.dp)
-                                .padding(bottom = 12.dp),
-                        ) {
-                            ArrowPreference(
-                                title = "兼容说明",
-                                summary = "${store.compatibilityWarnings.size} 项内容按兼容范围处理",
-                                onClick = { showCompatibility = !showCompatibility },
-                            )
-                            if (showCompatibility) {
-                                store.compatibilityWarnings.forEach { warning ->
-                                    Text(
-                                        text = warning,
-                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                                        style = MiuixTheme.textStyles.body2,
-                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-                item(key = "danger") {
-                    Card(
-                        modifier = Modifier
-                            .padding(horizontal = 12.dp)
-                            .padding(bottom = 12.dp),
-                    ) {
-                        ArrowPreference(
-                            title = "删除角色",
-                            titleColor = BasicComponentDefaults.titleColor(color = MiuixTheme.colorScheme.error),
-                            enabled = !store.busy,
-                            onClick = { showDeleteConfirm = true },
-                        )
-                    }
-                }
-            }
-        }
-    }
 
     if (showDeleteConfirm && profile != null) {
         val message = "「${profile.card.name}」将从角色库移除，角色图片与剧情记忆一并删除；已有对话保留。此操作无法撤销。"
@@ -311,8 +187,6 @@ internal fun CharacterDetailScreen(
             showDeleteConfirm = false
             store.delete(id) { onBack() }
         }
-        when (LocalUiStyle.current) {
-            AppearanceUiStyle.COUI -> {
                 CouiConfirmDialog(
                     visible = true,
                     title = "删除角色",
@@ -323,24 +197,6 @@ internal fun CharacterDetailScreen(
                     onConfirm = onConfirmDelete,
                     onDismissRequest = { showDeleteConfirm = false },
                 )
-            }
-            AppearanceUiStyle.MIUIX -> {
-                WindowDialog(
-                    show = true,
-                    title = "删除角色",
-                    summary = message,
-                    onDismissRequest = { showDeleteConfirm = false },
-                ) {
-                    MiuixDialogActions(
-                        confirmText = "删除",
-                        destructive = true,
-                        confirmEnabled = !store.busy,
-                        onCancel = { showDeleteConfirm = false },
-                        onConfirm = onConfirmDelete,
-                    )
-                }
-            }
-        }
     }
 
     preview?.let { current ->

@@ -131,8 +131,6 @@ internal fun ModelProviderListScreen(
         configuredProviders.filter { !it.isImageOnlyProvider }
     }
 
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             val colors = CouiPageDefaults.themeColors()
             CouiScaffoldPage(
                 title = stringResource(R.string.ui_model_provider_e8c7f5),
@@ -257,145 +255,7 @@ internal fun ModelProviderListScreen(
 
                 CouiPageBottomSpacer()
             }
-        }
 
-        AppearanceUiStyle.MIUIX -> {
-            MiuixScaffoldPage(
-                title = stringResource(R.string.ui_model_provider_e8c7f5),
-                onBack = onBack,
-                actions = {
-                    IconButton(onClick = { sorting = true }, enabled = providers.isNotEmpty()) {
-                        Icon(Icons.Rounded.Sort, contentDescription = stringResource(R.string.provider_sort_title))
-                    }
-                },
-            ) {
-                item(key = "search") {
-                    InputField(
-                        query = searchQuery,
-                        onQueryChange = { searchQuery = it },
-                        onSearch = {},
-                        expanded = false,
-                        onExpandedChange = {},
-                        label = stringResource(R.string.ui_search_provider_74e049),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp)
-                            .padding(top = 8.dp, bottom = 4.dp),
-                    )
-                }
-
-                item(key = "create_section") {
-                    ProviderSection(title = stringResource(R.string.ui_add_new_provider_74df54)) {
-                        ArrowPreference(
-                            title = "从 models.dev 添加",
-                            summary = "浏览 models.dev 社区目录并选择模型",
-                            startAction = {
-                                Box(
-                                    modifier = Modifier
-                                        .padding(end = 8.dp)
-                                        .size(24.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.TravelExplore,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(22.dp),
-                                        tint = MiuixTheme.colorScheme.primary,
-                                    )
-                                }
-                            },
-                            onClick = { onNavigate(AppRoute.CommunityCatalog) },
-                        )
-                        ArrowPreference(
-                            title = stringResource(R.string.ui_added_openai_compatible_6bd471),
-                            summary = stringResource(R.string.ui_support_chatgpt_deepseek_kimi_glm_qwen_etc_b31d02),
-                            startAction = {
-                                ProviderBrandIcon(ProviderSourceTypes.OPENAI)
-                            },
-                            onClick = { onNavigate(AppRoute.ModelProviderNew(NewProviderType.OpenAiCompatible)) },
-                        )
-                    }
-                }
-
-                item(key = "list_section") {
-                    if (filteredProviders.isEmpty()) {
-                        ProviderSection(
-                            title = pluralStringResource(
-                                R.plurals.provider_configured_count,
-                                filteredProviders.size,
-                                filteredProviders.size,
-                            ),
-                        ) {
-                            Box(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = if (searchQuery.isBlank()) {
-                                        stringResource(R.string.provider_empty)
-                                    } else {
-                                        stringResource(R.string.provider_no_matches)
-                                    },
-                                    style = MiuixTheme.textStyles.body2,
-                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                )
-                            }
-                        }
-                    } else {
-                        if (configuredChatProviders.isNotEmpty()) {
-                            ProviderSection(
-                                title = pluralStringResource(
-                                    R.plurals.provider_configured_count,
-                                    configuredChatProviders.size,
-                                    configuredChatProviders.size,
-                                ),
-                            ) {
-                                ProviderGroupRows(
-                                    providers = configuredChatProviders,
-                                    selectedProviderId = selectedProviderId,
-                                    onOpen = { onNavigate(AppRoute.ModelProviderDetail(it)) },
-                                    onDelete = { providerToDelete = it },
-                                    onSelect = selectProvider,
-                                )
-                            }
-                        }
-                        if (configuredImageProviders.isNotEmpty()) {
-                            ProviderSection(
-                                title = stringResource(
-                                    R.string.provider_configured_image_count,
-                                    configuredImageProviders.size,
-                                ),
-                            ) {
-                                ProviderGroupRows(
-                                    providers = configuredImageProviders,
-                                    selectedProviderId = selectedProviderId,
-                                    onOpen = { onNavigate(AppRoute.ModelProviderDetail(it)) },
-                                    onDelete = { providerToDelete = it },
-                                    onSelect = selectProvider,
-                                )
-                            }
-                        }
-                        if (unconfiguredProviders.isNotEmpty()) {
-                            ProviderSection(
-                                title = stringResource(
-                                    R.string.provider_unconfigured_count,
-                                    unconfiguredProviders.size,
-                                ),
-                            ) {
-                                ProviderGroupRows(
-                                    providers = unconfiguredProviders,
-                                    selectedProviderId = selectedProviderId,
-                                    onOpen = { onNavigate(AppRoute.ModelProviderDetail(it)) },
-                                    onDelete = { providerToDelete = it },
-                                    onSelect = selectProvider,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
 
     if (sorting) {
         val onApply: (ProviderSortRule) -> Unit = { rule ->
@@ -421,8 +281,6 @@ internal fun ModelProviderListScreen(
                 providerToDelete = null
             }
         }
-        when (LocalUiStyle.current) {
-            AppearanceUiStyle.COUI -> {
                 CouiConfirmDialog(
                     visible = true,
                     title = stringResource(R.string.ui_remove_provider_9f848f),
@@ -432,23 +290,6 @@ internal fun ModelProviderListScreen(
                     onConfirm = onConfirmDelete,
                     onDismissRequest = { providerToDelete = null },
                 )
-            }
-            AppearanceUiStyle.MIUIX -> {
-                OverlayDialog(
-                    show = true,
-                    title = stringResource(R.string.ui_remove_provider_9f848f),
-                    summary = stringResource(R.string.provider_delete_summary, target?.name.orEmpty()),
-                    onDismissRequest = { providerToDelete = null },
-                ) {
-                    MiuixDialogActions(
-                        confirmText = stringResource(R.string.ui_delete_3755f5),
-                        destructive = true,
-                        onCancel = { providerToDelete = null },
-                        onConfirm = onConfirmDelete,
-                    )
-                }
-            }
-        }
     }
 }
 
@@ -464,7 +305,7 @@ private fun ProviderGroupRows(
     onDelete: (ProviderSetting) -> Unit,
     onSelect: (String) -> Unit,
 ) {
-    val showDivider = LocalUiStyle.current == AppearanceUiStyle.COUI
+    val showDivider = true
     providers.forEachIndexed { index, provider ->
         ProviderListItem(
             provider = provider,
@@ -500,8 +341,6 @@ private fun ProviderListItem(
         stringResource(R.string.ui_disabled_0fe5a9).takeIf { !provider.isEnabled },
     ).joinToString(" · ")
 
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             val colors = CouiPageDefaults.themeColors()
             Item(
                 modifier = Modifier
@@ -564,56 +403,6 @@ private fun ProviderListItem(
                     }
                 },
             )
-        }
-        AppearanceUiStyle.MIUIX -> {
-            BasicComponent(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .combinedClickable(onClick = onOpen, onLongClick = onDelete)
-                    .graphicsLayer { alpha = opacity },
-                startAction = { ProviderIcon(provider) },
-                endActions = {
-                    Checkbox(
-                        state = ToggleableState(isSelected),
-                        onClick = if (provider.isEnabled) onSelect else null,
-                        enabled = provider.isEnabled,
-                    )
-                },
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(
-                        text = provider.name,
-                        fontSize = MiuixTheme.textStyles.headline1.fontSize,
-                        fontWeight = FontWeight.Medium,
-                        color = if (isSelected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    if (isSelected) {
-                        TagChip(text = stringResource(R.string.ui_current_25e74d), tone = TagChipTone.Emphasized)
-                    }
-                }
-                Text(
-                    text = provider.baseUrl,
-                    style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
-                Text(
-                    text = subtitle,
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-            }
-        }
-    }
 }
 
 /** 排序方式选择：点选后立即按该规则整理顺序并写入数据库，弹层自动关闭。 */
@@ -623,8 +412,6 @@ private fun ProviderSortDialog(
     onSelect: (ProviderSortRule) -> Unit,
 ) {
     val dark = CouiTheme.isDark
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             Dialog(
                 visible = true,
                 onDismissRequest = onDismissRequest,
@@ -640,17 +427,6 @@ private fun ProviderSortDialog(
             ) {
                 ProviderSortOptions(onSelect = onSelect)
             }
-        }
-        AppearanceUiStyle.MIUIX -> {
-            OverlayBottomSheet(
-                show = true,
-                title = stringResource(R.string.provider_sort_title),
-                onDismissRequest = onDismissRequest,
-            ) {
-                ProviderSortOptions(onSelect = onSelect)
-            }
-        }
-    }
 }
 
 @Composable
@@ -684,8 +460,6 @@ private fun ProviderSortRow(title: String, summary: String, onOpen: () -> Unit) 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            when (LocalUiStyle.current) {
-                AppearanceUiStyle.COUI -> {
                     val colors = CouiPageDefaults.themeColors()
                     CouiText(text = title, kind = CouiTextKind.ItemTitle, color = colors.title)
                     CouiText(
@@ -694,17 +468,6 @@ private fun ProviderSortRow(title: String, summary: String, onOpen: () -> Unit) 
                         color = colors.summary,
                         modifier = Modifier.padding(top = 2.dp),
                     )
-                }
-                AppearanceUiStyle.MIUIX -> {
-                    Text(text = title, style = MiuixTheme.textStyles.body1)
-                    Text(
-                        text = summary,
-                        style = MiuixTheme.textStyles.footnote2,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        modifier = Modifier.padding(top = 2.dp),
-                    )
-                }
-            }
         }
         Icon(
             imageVector = Icons.Rounded.ChevronRight,

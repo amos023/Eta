@@ -286,8 +286,6 @@ internal fun ImageGenerationSettingsScreen(
     val apiKeyFieldLabel = stringResource(R.string.image_provider_api_key)
     val confirmLabel = stringResource(R.string.image_provider_confirm)
 
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             CouiScaffoldPage(
                 title = pageTitle,
                 onBack = onBack,
@@ -430,139 +428,7 @@ internal fun ImageGenerationSettingsScreen(
                 Footer(text = noteText)
                 CouiPageBottomSpacer()
             }
-        }
 
-        AppearanceUiStyle.MIUIX -> {
-            MiuixScaffoldPage(
-                title = pageTitle,
-                onBack = onBack,
-                overlay = {
-                    OverlayBottomSheet(
-                        show = showSetup,
-                        title = addProviderLabel,
-                        onDismissRequest = { if (!setupBusy) showSetup = false },
-                        insideMargin = DpSize(0.dp, 0.dp),
-                    ) {
-                        ImageProviderSetupContent(
-                            name = setupName,
-                            onNameChange = { setupName = it },
-                            baseUrl = setupBaseUrl,
-                            onBaseUrlChange = { setupBaseUrl = it },
-                            apiKey = setupApiKey,
-                            onApiKeyChange = { setupApiKey = it },
-                            enabled = !setupBusy,
-                            nameLabel = nameFieldLabel,
-                            baseUrlLabel = baseUrlFieldLabel,
-                            apiKeyLabel = apiKeyFieldLabel,
-                            hint = setupHint,
-                            message = setupMessage,
-                            onConfirm = { createAndPull() },
-                            confirmLabel = confirmLabel,
-                            confirmEnabled = !setupBusy,
-                        )
-                    }
-                },
-            ) {
-                item(key = "image_settings_model_group") {
-                    SmallTitle(modelGroupTitle)
-                    Card(
-                        modifier = Modifier
-                            .padding(horizontal = 12.dp)
-                            .padding(bottom = 12.dp),
-                    ) {
-                        OverlayDropdownPreference(
-                            title = modelLabel,
-                            items = modelItems,
-                            selectedIndex = modelIndex,
-                            onSelectedIndexChange = onModelChange,
-                        )
-                        ArrowPreference(
-                            title = addProviderLabel,
-                            summary = addProviderSummary,
-                            onClick = {
-                                setupMessage = null
-                                showSetup = true
-                            },
-                        )
-                    }
-                }
-                item(key = "image_settings_provider_group") {
-                    SmallTitle(providerGroupTitle)
-                    Card(
-                        modifier = Modifier
-                            .padding(horizontal = 12.dp)
-                            .padding(bottom = 12.dp),
-                    ) {
-                        if (imageProviders.isEmpty()) {
-                            BasicComponent(
-                                title = noProviderLabel,
-                                enabled = false,
-                            )
-                        }
-                        imageProviders.forEach { provider ->
-                            ImageProviderRow(
-                                title = provider.name,
-                                summary = provider.baseUrl,
-                                onClick = {
-                                    onNavigate(AppRoute.ModelProviderDetail(provider.id))
-                                },
-                                onLongClick = { providerPendingDelete = provider },
-                            )
-                        }
-                    }
-                }
-                item(key = "image_settings_gallery_group") {
-                    SmallTitle(galleryGroupTitle)
-                    Card(
-                        modifier = Modifier
-                            .padding(horizontal = 12.dp)
-                            .padding(bottom = 12.dp),
-                    ) {
-                        ArrowPreference(
-                            title = galleryEntryLabel,
-                            summary = galleryEntrySummary,
-                            onClick = { onNavigate(AppRoute.ImageGallery) },
-                        )
-                    }
-                }
-                item(key = "image_settings_params_group") {
-                    SmallTitle(paramsGroupTitle)
-                    Card(
-                        modifier = Modifier
-                            .padding(horizontal = 12.dp)
-                            .padding(bottom = 12.dp),
-                    ) {
-                        OverlayDropdownPreference(
-                            title = aspectLabel,
-                            items = aspectItems,
-                            selectedIndex = aspectIndex,
-                            onSelectedIndexChange = onAspectChange,
-                        )
-                        OverlayDropdownPreference(
-                            title = sizeLabel,
-                            items = sizeItems,
-                            selectedIndex = sizeIndex,
-                            onSelectedIndexChange = onSizeChange,
-                        )
-                        OverlayDropdownPreference(
-                            title = qualityLabel,
-                            items = qualityItems,
-                            selectedIndex = qualityIndex,
-                            onSelectedIndexChange = onQualityChange,
-                        )
-                    }
-                    Text(
-                        text = noteText,
-                        style = MiuixTheme.textStyles.footnote2,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        modifier = Modifier
-                            .padding(horizontal = 28.dp)
-                            .padding(bottom = 12.dp),
-                    )
-                }
-            }
-        }
-    }
 
     CouiConfirmDialog(
         visible = providerPendingDelete != null,

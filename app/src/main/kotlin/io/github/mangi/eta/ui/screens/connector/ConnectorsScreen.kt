@@ -73,8 +73,6 @@ internal fun ConnectorsScreen(
         }
     }
 
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             CouiScaffoldPage(
                 title = stringResource(R.string.route_connectors),
                 onBack = onBack,
@@ -104,26 +102,5 @@ internal fun ConnectorsScreen(
                 }
                 CouiPageBottomSpacer()
             }
-        }
 
-        AppearanceUiStyle.MIUIX -> {
-            MiuixScaffoldPage(
-                title = stringResource(R.string.route_connectors),
-                onBack = onBack,
-            ) {
-                item(key = "connectors") {
-                    val connection = connections.firstOrNull { it.connectorId == GitHubConnector.ID }
-                        ?: ConnectorConnection(connectorId = GitHubConnector.ID)
-                    BasicComponent(
-                        title = GitHubConnector.definition.displayName,
-                        summary = summaryOf(connection),
-                        onClick = {
-                            connections = loadConnections(context)
-                            onNavigate(AppRoute.ConnectorDetail(GitHubConnector.ID))
-                        },
-                    )
-                }
-            }
-        }
-    }
 }

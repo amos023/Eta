@@ -148,8 +148,6 @@ fun AgentToolsScreen(
         true to stringResource(R.string.capability_all),
     )
 
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             CouiLazyScaffoldPage(
                 title = stringResource(R.string.ui_tool_ability_9f0f80),
                 onBack = { onAction(AgentToolsAction.NavigateBack) },
@@ -219,93 +217,7 @@ fun AgentToolsScreen(
                     }
                 }
             }
-        }
 
-        AppearanceUiStyle.MIUIX -> {
-            MiuixScaffoldPage(
-                title = stringResource(R.string.ui_tool_ability_9f0f80),
-                onBack = { onAction(AgentToolsAction.NavigateBack) },
-                modifier = modifier,
-                listState = if (showAll) allListState else currentListState,
-            ) {
-                item(key = "capability-view") {
-                    TabRow(
-                        tabs = listOf(
-                            stringResource(R.string.capability_current_device),
-                            stringResource(R.string.capability_all),
-                        ),
-                        selectedTabIndex = if (showAll) 1 else 0,
-                        onTabSelected = { showAll = it == 1 },
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                    )
-                }
-                item(key = "category-filter") {
-                    ToolCategoryFilterStrip(
-                        groups = visibleGroups,
-                        disabledTools = disabledTools,
-                        selectedGroupId = activeFilterId,
-                        onSelectGroup = { selectedGroupId = it },
-                    )
-                }
-                if (activeFilterId == ALL_GROUP_FILTER) {
-                    item(key = "capability-discovery") {
-                        Card(
-                            modifier = Modifier
-                                .padding(horizontal = 12.dp)
-                                .padding(top = 4.dp, bottom = 8.dp),
-                        ) {
-                            ArrowPreference(
-                                title = stringResource(R.string.capability_enhancements),
-                                summary = stringResource(R.string.capability_enhancements_summary),
-                                onClick = { onAction(AgentToolsAction.OpenEnhancements) },
-                            )
-                        }
-                    }
-                }
-                displayedGroups.forEach { group ->
-                    val enabledCount = group.tools.count { Prefs.isToolEnabledInSet(it.id, disabledTools) }
-                    val allEnabled = enabledCount == group.tools.size
-                    item(key = "${group.id}-title") {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(end = 20.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Box(modifier = Modifier.weight(1f)) {
-                                SmallTitle("${group.title} · $enabledCount/${group.tools.size}")
-                            }
-                            GroupBatchTogglePill(
-                                allEnabled = allEnabled,
-                                onToggleAll = {
-                                    setGroupEnabled(group.tools.map { it.id }, !allEnabled)
-                                },
-                            )
-                        }
-                    }
-                    itemsIndexed(
-                        items = group.tools,
-                        key = { _, tool -> "${group.id}-${tool.id}" },
-                    ) { index, tool ->
-                        EtaPreferenceGroupItem(
-                            isFirst = index == 0,
-                            isLast = index == group.tools.lastIndex,
-                            hasLeadingIcon = true,
-                        ) {
-                            ToolSwitchRow(
-                                tool = tool,
-                                checked = Prefs.isToolEnabledInSet(tool.id, disabledTools),
-                                onCheckedChange = { enabled -> setToolEnabled(tool.id, enabled) },
-                                rootGranted = capabilities.root.isGranted,
-                                capabilities = capabilities.tools,
-                                onAction = onAction,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
 }
 
 @Composable
@@ -328,7 +240,7 @@ private fun ToolCategoryFilterStrip(
             }
         }
     }
-    val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
+    val isCoui = true
     val horizontalPadding = if (isCoui) CouiPageDefaults.horizontalMargin else 12.dp
 
     Row(
@@ -423,7 +335,7 @@ internal fun GroupBatchTogglePill(
     enabled: Boolean = true,
 ) {
     val label = if (allEnabled) "全部禁用" else "全部启用"
-    val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
+    val isCoui = true
     val source = remember { MutableInteractionSource() }
     if (isCoui) {
         val dark = CouiTheme.isDark

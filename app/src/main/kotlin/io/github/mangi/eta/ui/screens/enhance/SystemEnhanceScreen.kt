@@ -44,8 +44,6 @@ fun SystemEnhanceScreen(
         )
     }
 
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             CouiScaffoldPage(
                 title = stringResource(R.string.capability_enhancements),
                 onBack = { onAction(AgentSystemEnhanceAction.NavigateBack) },
@@ -127,98 +125,5 @@ fun SystemEnhanceScreen(
 
                 CouiPageBottomSpacer()
             }
-        }
 
-        AppearanceUiStyle.MIUIX -> {
-            MiuixScaffoldPage(
-                title = stringResource(R.string.capability_enhancements),
-                onBack = { onAction(AgentSystemEnhanceAction.NavigateBack) },
-                modifier = modifier,
-            ) {
-                item(key = "access") {
-                    Card(
-                        modifier = Modifier
-                            .padding(horizontal = 12.dp)
-                            .padding(top = 8.dp, bottom = 12.dp),
-                    ) {
-                        BasicComponent(
-                            title = "Root",
-                            summary = capabilities.root.description(context),
-                            endActions = {
-                                TextButton(
-                                    text = rootButtonText,
-                                    enabled = !capabilities.root.isChecking,
-                                    minWidth = 0.dp,
-                                    minHeight = 32.dp,
-                                    insideMargin = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                    onClick = onRootAction,
-                                )
-                            },
-                        )
-                        BasicComponent(
-                            title = stringResource(R.string.capability_xposed_service),
-                            summary = stringResource(
-                                if (capabilities.xposedConnected) R.string.capability_xposed_connected
-                                else R.string.capability_xposed_disconnected,
-                            ),
-                        )
-                    }
-                }
-                item(key = "framework-help") {
-                    Card(
-                        modifier = Modifier
-                            .padding(horizontal = 12.dp)
-                            .padding(bottom = 12.dp),
-                    ) {
-                        BasicComponent(
-                            title = stringResource(R.string.capability_xposed_help),
-                            summary = stringResource(R.string.capability_xposed_help_summary),
-                        )
-                    }
-                }
-                item(key = "root-features") {
-                    SmallTitle(stringResource(R.string.capability_root_features))
-                    Card(
-                        modifier = Modifier
-                            .padding(horizontal = 12.dp)
-                            .padding(bottom = 12.dp),
-                    ) {
-                        BasicComponent(
-                            title = stringResource(R.string.capability_root_device),
-                            summary = stringResource(R.string.capability_root_device_summary),
-                        )
-                        BasicComponent(
-                            title = stringResource(R.string.capability_root_data),
-                            summary = stringResource(R.string.capability_root_data_summary),
-                        )
-                        BasicComponent(
-                            title = stringResource(R.string.capability_root_linux),
-                            summary = stringResource(R.string.capability_root_linux_summary),
-                        )
-                    }
-                }
-                item(key = "hook-features") {
-                    SmallTitle(stringResource(R.string.capability_system_features))
-                    Card(
-                        modifier = Modifier
-                            .padding(horizontal = 12.dp)
-                            .padding(bottom = 12.dp),
-                    ) {
-                        BasicComponent(
-                            title = stringResource(R.string.capability_hook_assistants),
-                            summary = stringResource(R.string.capability_hook_assistants_summary),
-                        )
-                        BasicComponent(
-                            title = stringResource(R.string.capability_hook_google),
-                            summary = stringResource(R.string.capability_hook_google_summary),
-                        )
-                        BasicComponent(
-                            title = stringResource(R.string.capability_hook_accessibility),
-                            summary = stringResource(R.string.capability_hook_accessibility_summary),
-                        )
-                    }
-                }
-            }
-        }
-    }
 }
