@@ -255,4 +255,5 @@ private fun scheduleLabel(schedule: ScheduledTaskSchedule): String = when (sched
     ScheduledTaskTriggerKind.WEEKDAYS -> "工作日 %02d:%02d".format(schedule.hour, schedule.minute)
     ScheduledTaskTriggerKind.WEEKLY -> "每周 %02d:%02d".format(schedule.hour, schedule.minute)
     ScheduledTaskTriggerKind.INTERVAL -> "每 ${schedule.intervalMinutes} 分钟"
+    ScheduledTaskTriggerKind.CRON -> "Cron：${schedule.cronExpression}"
 }
