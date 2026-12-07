@@ -214,19 +214,11 @@ private fun SelectionParagraphRow(index: Int, text: String, onCopy: () -> Unit) 
             }
         }
         IconButton(onClick = onCopy, modifier = Modifier.padding(start = 8.dp)) {
-            when (uiStyle) {
-                AppearanceUiStyle.COUI -> CouiIcon(
-                    imageVector = Icons.Rounded.ContentCopy,
-                    contentDescription = stringResource(R.string.selection_copy_segment),
-                    modifier = Modifier.size(18.dp),
-                )
-                AppearanceUiStyle.MIUIX -> Icon(
-                    imageVector = Icons.Rounded.ContentCopy,
-                    contentDescription = stringResource(R.string.selection_copy_segment),
-                    modifier = Modifier.size(18.dp),
-                    tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
-                )
-            }
+            CouiIcon(
+                imageVector = Icons.Rounded.ContentCopy,
+                contentDescription = stringResource(R.string.selection_copy_segment),
+                modifier = Modifier.size(18.dp),
+            )
         }
     }
 }

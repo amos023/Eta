@@ -224,27 +224,14 @@ private fun LocalAsrCard(store: SpeechSettingsStore) {
 
     Column {
         SpeechGroupCard(title = stringResource(R.string.speech_group_local_model)) {
-            when (LocalUiStyle.current) {
-                AppearanceUiStyle.COUI -> CouiPreference(
-                    title = actionTitle,
-                    summary = summary,
-                    summaryColor = if (model.error != null) MiuixTheme.colorScheme.error else Color.Unspecified,
-                    enabled = true,
-                    showChevron = false,
-                    onClick = onAction,
-                )
-                AppearanceUiStyle.MIUIX -> BasicComponent(
-                    title = actionTitle,
-                    summary = summary,
-                    summaryColor = if (model.error != null) {
-                        BasicComponentDefaults.summaryColor(color = MiuixTheme.colorScheme.error)
-                    } else {
-                        BasicComponentDefaults.summaryColor()
-                    },
-                    enabled = true,
-                    onClick = onAction,
-                )
-            }
+            CouiPreference(
+                title = actionTitle,
+                summary = summary,
+                summaryColor = if (model.error != null) MiuixTheme.colorScheme.error else Color.Unspecified,
+                enabled = true,
+                showChevron = false,
+                onClick = onAction,
+            )
         }
         val threads = listOf(1, 2, 3, 4)
         val items = threads.map { stringResource(R.string.speech_local_threads_value, it.toString()) }
@@ -255,20 +242,12 @@ private fun LocalAsrCard(store: SpeechSettingsStore) {
             }
         }
         SpeechGroupCard(title = stringResource(R.string.speech_group_local)) {
-            when (LocalUiStyle.current) {
-                AppearanceUiStyle.COUI -> CouiDropdownPreference(
-                    title = stringResource(R.string.speech_local_threads),
-                    items = items,
-                    selectedIndex = selected,
-                    onSelectedIndexChange = onSelected,
-                )
-                AppearanceUiStyle.MIUIX -> OverlayDropdownPreference(
-                    title = stringResource(R.string.speech_local_threads),
-                    items = items,
-                    selectedIndex = selected,
-                    onSelectedIndexChange = onSelected,
-                )
-            }
+            CouiDropdownPreference(
+                title = stringResource(R.string.speech_local_threads),
+                items = items,
+                selectedIndex = selected,
+                onSelectedIndexChange = onSelected,
+            )
         }
         SpeechNote(stringResource(R.string.speech_local_note, size))
     }

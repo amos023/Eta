@@ -137,7 +137,6 @@ private fun RemoteModelImportContent(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(max = sheetHeight)
-            .then(if (uiStyle == AppearanceUiStyle.MIUIX) Modifier.navigationBarsPadding() else Modifier),
     ) {
         Row(
             modifier = Modifier
@@ -229,18 +228,6 @@ private fun RemoteModelImportContent(
                     },
                 )
             }
-        }
-        if (uiStyle == AppearanceUiStyle.MIUIX) {
-            TextButton(
-                text = confirmText,
-                onClick = { onConfirm(selected) },
-                enabled = selected.isNotEmpty(),
-                colors = ButtonDefaults.textButtonColorsPrimary(),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .padding(top = 8.dp, bottom = 12.dp),
-            )
         }
     }
 }
