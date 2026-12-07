@@ -13,6 +13,7 @@ import io.github.mangi.eta.core.safeLogType
 import io.github.mangi.eta.hook.aimemory.ColorOsMemoryHooks
 import io.github.mangi.eta.hook.breeno.BreenoHooks
 import io.github.mangi.eta.hook.colordirect.ColorDirectHooks
+import io.github.mangi.eta.hook.xiaoai.XiaoAiHooks
 import io.github.mangi.eta.hook.google.GoogleAppHooks
 import io.github.mangi.eta.hook.google.GoogleEligibilityHooks
 import io.github.mangi.eta.hook.hyperos.HyperOsLauncherHooks
@@ -107,6 +108,15 @@ class ModuleMain : XposedModule() {
             ModuleConfig.XIAOAI_PACKAGE -> {
                 if (isCurrentPackageProcess(ModuleConfig.XIAOAI_PACKAGE)) {
                     recordInstallation(HyperOsScreenSearchHooks.install(this, logger, param.classLoader))
+                }
+                if (isCurrentXiaoAiProcess()) {
+                    recordInstallation(
+                        XiaoAiHooks.install(
+                            module = this,
+                            rootLogger = logger,
+                            classLoader = param.classLoader,
+                        )
+                    )
                 }
             }
         }
