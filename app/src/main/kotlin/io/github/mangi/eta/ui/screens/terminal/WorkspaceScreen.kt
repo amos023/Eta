@@ -387,22 +387,11 @@ internal fun WorkspaceScreen(
         }
     }
 
-    when (uiStyle) {
-        AppearanceUiStyle.COUI -> {
             CouiLazyScaffoldPage(
                 title = stringResource(R.string.capability_workspace),
                 onBack = onBack,
                 content = listContent,
             )
-        }
-        AppearanceUiStyle.MIUIX -> {
-            MiuixScaffoldPage(
-                title = stringResource(R.string.capability_workspace),
-                onBack = onBack,
-                content = listContent,
-            )
-        }
-    }
 }
 
 private data class WorkspaceMessage(val text: String, val isError: Boolean)

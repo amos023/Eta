@@ -260,22 +260,11 @@ internal fun LinuxFilesScreen(
         }
     }
 
-    when (uiStyle) {
-        AppearanceUiStyle.COUI -> {
             CouiLazyScaffoldPage(
                 title = stringResource(R.string.linux_files_title),
                 onBack = { if (openFilePath != null) closeFile() else onBack() },
                 content = listContent,
             )
-        }
-        AppearanceUiStyle.MIUIX -> {
-            MiuixScaffoldPage(
-                title = stringResource(R.string.linux_files_title),
-                onBack = { if (openFilePath != null) closeFile() else onBack() },
-                content = listContent,
-            )
-        }
-    }
 }
 
 @Composable

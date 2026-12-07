@@ -333,8 +333,6 @@ internal fun AgentTopBarChatHeader(
             }
         }
 
-        when (uiStyle) {
-            AppearanceUiStyle.COUI -> {
                 val menuItems = remember(state.providerGroups, state.selectedModel?.id) {
                     val multipleGroups = state.providerGroups.size > 1
                     state.providerGroups.flatMapIndexed { groupIndex, group ->
@@ -383,43 +381,7 @@ internal fun AgentTopBarChatHeader(
                         )
                     }
                 }
-            }
 
-            AppearanceUiStyle.MIUIX -> {
-                WindowListPopup(
-                    show = showPopup,
-                    alignment = PopupPositionProvider.Align.Start,
-                    onDismissRequest = { showPopup = false },
-                    maxHeight = 360.dp,
-                    minWidth = ModelPopupWidth,
-                ) {
-                    ModelQuickList(
-                        state = state,
-                        onModelSelected = { modelId ->
-                            showPopup = false
-                            onModelSelected(modelId)
-                        },
-                    )
-                }
-
-                WindowBottomSheet(
-                    show = showSheet,
-                    title = stringResource(R.string.model_picker_title),
-                    onDismissRequest = { showSheet = false },
-                    insideMargin = DpSize(0.dp, 0.dp),
-                ) {
-                    key(sheetSession) {
-                        ModelSheetContent(
-                            state = state,
-                            onModelSelected = { modelId ->
-                                showSheet = false
-                                onModelSelected(modelId)
-                            },
-                        )
-                    }
-                }
-            }
-        }
     }
 }
 
@@ -756,8 +718,6 @@ private fun ModelProviderCard(
             )
         }
     }
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> Column(modifier = Modifier.padding(bottom = 14.dp)) {
             ModelGroupCaption(
                 name = group.providerName,
                 count = group.models.size,
@@ -781,34 +741,6 @@ private fun ModelProviderCard(
                     }
                 }
             }
-        }
-        AppearanceUiStyle.MIUIX -> Column(
-            modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 14.dp),
-        ) {
-            ModelGroupCaption(
-                name = group.providerName,
-                count = group.models.size,
-                collapsed = collapsed,
-                onToggle = onToggleCollapsed,
-                refreshing = refreshing,
-                onRefresh = onRefresh,
-                consoleUrl = group.consoleUrl,
-                onOpenConsole = openConsole,
-            )
-            if (!collapsed) {
-                Card {
-                    group.models.forEachIndexed { index, model ->
-                        ModelPickerRow(
-                            model = model,
-                            selected = model.id == selectedId,
-                            onClick = { onSelect(model.id) },
-                        )
-                        if (index < group.models.lastIndex) CouiIconDivider()
-                    }
-                }
-            }
-        }
-    }
 }
 
 /** 小弹窗（模型少时）里的服务商小标题。 */

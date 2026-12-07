@@ -601,8 +601,6 @@ private fun ProviderConfigTab(
                 }
             }
         }
-        when (uiStyle) {
-            AppearanceUiStyle.COUI -> {
                 CouiConfirmDialog(
                     visible = true,
                     title = stringResource(R.string.ui_remove_provider_9f848f),
@@ -614,25 +612,6 @@ private fun ProviderConfigTab(
                     onConfirm = onConfirmDelete,
                     onDismissRequest = { if (!isWorking) showDeleteDialog = false },
                 )
-            }
-            AppearanceUiStyle.MIUIX -> {
-                OverlayDialog(
-                    show = true,
-                    title = stringResource(R.string.ui_remove_provider_9f848f),
-                    summary = stringResource(R.string.provider_delete_summary, provider.name),
-                    onDismissRequest = { if (!isWorking) showDeleteDialog = false },
-                ) {
-                    MiuixDialogActions(
-                        confirmText = deleteConfirmText,
-                        cancelEnabled = !isWorking,
-                        confirmEnabled = !isWorking,
-                        destructive = true,
-                        onCancel = { showDeleteDialog = false },
-                        onConfirm = onConfirmDelete,
-                    )
-                }
-            }
-        }
     }
 
     if (showResetDialog) {
@@ -658,8 +637,6 @@ private fun ProviderConfigTab(
                 }
             }
         }
-        when (uiStyle) {
-            AppearanceUiStyle.COUI -> {
                 CouiConfirmDialog(
                     visible = true,
                     title = stringResource(R.string.ui_reset_built_in_configuration_35b6ec),
@@ -671,25 +648,6 @@ private fun ProviderConfigTab(
                     onConfirm = onConfirmReset,
                     onDismissRequest = { if (!isWorking) showResetDialog = false },
                 )
-            }
-            AppearanceUiStyle.MIUIX -> {
-                OverlayDialog(
-                    show = true,
-                    title = stringResource(R.string.ui_reset_built_in_configuration_35b6ec),
-                    summary = stringResource(R.string.provider_reset_summary, provider.name),
-                    onDismissRequest = { if (!isWorking) showResetDialog = false },
-                ) {
-                    MiuixDialogActions(
-                        confirmText = resetConfirmText,
-                        cancelEnabled = !isWorking,
-                        confirmEnabled = !isWorking,
-                        destructive = true,
-                        onCancel = { showResetDialog = false },
-                        onConfirm = onConfirmReset,
-                    )
-                }
-            }
-        }
     }
 }
 

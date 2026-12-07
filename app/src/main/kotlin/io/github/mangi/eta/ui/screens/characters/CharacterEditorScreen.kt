@@ -192,8 +192,6 @@ internal fun CharacterEditorScreen(
         }
     }
 
-    when (uiStyle) {
-        AppearanceUiStyle.COUI -> {
             CouiLazyScaffoldPage(
                 title = pageTitle,
                 onBack = onBack,
@@ -207,24 +205,6 @@ internal fun CharacterEditorScreen(
                 },
                 content = listContent,
             )
-        }
-        AppearanceUiStyle.MIUIX -> {
-            MiuixScaffoldPage(
-                title = pageTitle,
-                onBack = onBack,
-                modifier = Modifier.imePadding(),
-                actions = {
-                    IconButton(
-                        onClick = { store.saveEditor(onSaved) },
-                        enabled = canSave,
-                    ) {
-                        Icon(Icons.Rounded.Check, contentDescription = "保存角色")
-                    }
-                },
-                content = listContent,
-            )
-        }
-    }
 }
 
 @Composable

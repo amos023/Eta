@@ -490,8 +490,6 @@ private fun SharedFolderPickerDialog(
         }
     }
 
-    when (uiStyle) {
-        AppearanceUiStyle.COUI -> {
             CouiConfirmDialog(
                 visible = true,
                 title = stringResource(R.string.shared_folders_picker_title),
@@ -502,25 +500,6 @@ private fun SharedFolderPickerDialog(
             ) {
                 bodyContent()
             }
-        }
-        AppearanceUiStyle.MIUIX -> {
-            WindowDialog(
-                show = true,
-                title = stringResource(R.string.shared_folders_picker_title),
-                onDismissRequest = onDismiss,
-            ) {
-                Column {
-                    bodyContent()
-                    MiuixDialogActions(
-                        confirmText = stringResource(R.string.shared_folders_add),
-                        onCancel = onDismiss,
-                        onConfirm = onValidateAndConfirm,
-                        modifier = Modifier.padding(top = 12.dp),
-                    )
-                }
-            }
-        }
-    }
 }
 
 @Composable

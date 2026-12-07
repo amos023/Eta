@@ -103,23 +103,9 @@ internal fun LinuxEnvironmentStatusCard(
         }
     }
 
-    when (uiStyle) {
-        AppearanceUiStyle.COUI -> {
             Group {
                 body()
             }
-        }
-        AppearanceUiStyle.MIUIX -> {
-            Card(
-                modifier = Modifier
-                    .padding(horizontal = 12.dp)
-                    .padding(top = 8.dp, bottom = 12.dp),
-                insideMargin = PaddingValues(16.dp),
-            ) {
-                body()
-            }
-        }
-    }
 }
 
 @Composable

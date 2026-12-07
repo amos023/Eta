@@ -444,8 +444,6 @@ private fun FileRow(entry: ConversationFileEntry, onClick: (ConversationFileEntr
             fileMetaLabel(reference)
         }
     }
-    when (uiStyle) {
-        AppearanceUiStyle.COUI -> {
             val colors = CouiPageDefaults.themeColors(CouiTheme.isDark)
             CouiPreference(
                 title = reference.displayName,
@@ -470,31 +468,6 @@ private fun FileRow(entry: ConversationFileEntry, onClick: (ConversationFileEntr
                     }
                 },
             )
-        }
-        AppearanceUiStyle.MIUIX -> {
-            BasicComponent(
-                title = reference.displayName,
-                summary = meta,
-                onClick = { onClick(entry) },
-                startAction = {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Language,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp),
-                            tint = MiuixTheme.colorScheme.primary,
-                        )
-                    }
-                },
-            )
-        }
-    }
 }
 
 /** 文件的一行副标题：优先显示绝对路径，缺失时退化为类型。 */

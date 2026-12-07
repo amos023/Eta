@@ -760,22 +760,11 @@ internal fun LinuxEnvironmentScreen(
         }
     }
 
-    when (uiStyle) {
-        AppearanceUiStyle.COUI -> {
             CouiLazyScaffoldPage(
                 title = stringResource(R.string.ui_linux_tool_environment_314d22),
                 onBack = onBack,
                 content = listContent,
             )
-        }
-        AppearanceUiStyle.MIUIX -> {
-            MiuixScaffoldPage(
-                title = stringResource(R.string.ui_linux_tool_environment_314d22),
-                onBack = onBack,
-                content = listContent,
-            )
-        }
-    }
 }
 
 private fun Long.toReadableSize(context: Context): String = Formatter.formatShortFileSize(context, this)
