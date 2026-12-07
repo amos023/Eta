@@ -88,6 +88,7 @@ import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.data.model.ImageGenerationSettings
 import io.github.mangi.eta.data.model.Model
 import io.github.mangi.eta.data.model.ModelPricing
+import io.github.mangi.eta.data.model.OfficialModelPrices
 import io.github.mangi.eta.data.model.ModelReasoningCapabilities
 import io.github.mangi.eta.data.model.ProviderAuthModes
 import io.github.mangi.eta.data.model.GeminiProviderSetting
@@ -1049,22 +1050,64 @@ private fun ModelEditDialog(
     var imageFormatText by remember(model.id, isNew) { mutableStateOf(model.defaultImageFormat.orEmpty()) }
     var imageEndpointText by remember(model.id, isNew) { mutableStateOf(model.imageEndpoint.orEmpty()) }
     // 计费单价：中转站和官方站同模型不同价，所以挂在模型上单独填，单位是每百万 token。
+    // 计费单价：中转站按「官方价 × 倍率」卖，所以除了直接填价，还支持只填一个倍率。
+    val officialPrice = remember(model.modelId) { OfficialModelPrices.find(model.modelId) }
+    var priceMode by remember(model.id, isNew) {
+        mutableStateOf(model.pricing?.mode ?: ModelPricing.MODE_MANUAL)
+    }
+    var multiplierText by remember(model.id, isNew) {
+        val stored = model.pricing?.takeIf { it.isMultiplierMode }?.multiplier
+        mutableStateOf(formatPriceInput(if (stored != null && stored > 0.0) stored else 1.0))
+    }
     var priceInputText by remember(model.id, isNew) {
-        mutableStateOf(formatPriceInput(model.pricing?.inputPerMillion))
+        mutableStateOf(
+            formatPriceInput(
+                model.pricing?.baseInputPerMillion
+                    ?: model.pricing?.inputPerMillion
+                    ?: officialPrice?.inputPerMillion,
+            ),
+        )
     }
     var priceCachedText by remember(model.id, isNew) {
-        mutableStateOf(formatPriceInput(model.pricing?.cachedInputPerMillion))
+        mutableStateOf(
+            formatPriceInput(
+                model.pricing?.baseCachedInputPerMillion
+                    ?: model.pricing?.cachedInputPerMillion
+                    ?: officialPrice?.cachedInputPerMillion,
+            ),
+        )
     }
     var priceOutputText by remember(model.id, isNew) {
-        mutableStateOf(formatPriceInput(model.pricing?.outputPerMillion))
+        mutableStateOf(
+            formatPriceInput(
+                model.pricing?.baseOutputPerMillion
+                    ?: model.pricing?.outputPerMillion
+                    ?: officialPrice?.outputPerMillion,
+            ),
+        )
     }
     var priceCurrency by remember(model.id, isNew) {
-        mutableStateOf(model.pricing?.currency ?: ModelPricing.DEFAULT_CURRENCY)
+        mutableStateOf(
+            model.pricing?.currency ?: officialPrice?.currency ?: ModelPricing.DEFAULT_CURRENCY,
+        )
     }
     fun editedPricing(): ModelPricing? {
         val input = priceInputText.trim().toDoubleOrNull() ?: 0.0
         val cached = priceCachedText.trim().toDoubleOrNull() ?: 0.0
         val output = priceOutputText.trim().toDoubleOrNull() ?: 0.0
+        if (priceMode == ModelPricing.MODE_MULTIPLIER) {
+            val multiplier = multiplierText.trim().toDoubleOrNull() ?: 0.0
+            if (multiplier <= 0.0) return null
+            // 基准价留空时交给内置参考价，这里存 0 表示「用官方的」。
+            return ModelPricing(
+                mode = ModelPricing.MODE_MULTIPLIER,
+                multiplier = multiplier,
+                baseInputPerMillion = input.coerceAtLeast(0.0),
+                baseCachedInputPerMillion = cached.coerceAtLeast(0.0),
+                baseOutputPerMillion = output.coerceAtLeast(0.0),
+                currency = priceCurrency,
+            )
+        }
         if (input <= 0.0 && cached <= 0.0 && output <= 0.0) return null
         return ModelPricing(
             inputPerMillion = input.coerceAtLeast(0.0),
@@ -1240,11 +1283,43 @@ private fun ModelEditDialog(
                     }
 
                     // 计费单价：留空表示不计费，会话统计里就不会显示金额。
+                    // 走中转站时只填一个倍率即可，基准价默认取内置官方参考价。
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        val multiplierMode = priceMode == ModelPricing.MODE_MULTIPLIER
+                        val baseHint = if (officialPrice != null) "（留空用官方参考价）" else "（需手动填）"
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            EtaChoiceChip(
+                                text = "直接填价格",
+                                selected = priceMode == ModelPricing.MODE_MANUAL,
+                                onClick = { priceMode = ModelPricing.MODE_MANUAL },
+                                enabled = !isSaving,
+                            )
+                            EtaChoiceChip(
+                                text = "按官方价 × 倍率",
+                                selected = multiplierMode,
+                                onClick = { priceMode = ModelPricing.MODE_MULTIPLIER },
+                                enabled = !isSaving,
+                            )
+                        }
+                        if (multiplierMode) {
+                            CouiTextField(
+                                value = multiplierText,
+                                onValueChange = { value -> multiplierText = filterPriceInput(value) },
+                                label = "倍率（0.6 表示 6 折）",
+                                rightLabel = OfficialModelPrices.multiplierLabel(
+                                    multiplierText.trim().toDoubleOrNull() ?: 0.0,
+                                ),
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Decimal,
+                                    imeAction = ImeAction.Next,
+                                ),
+                            )
+                        }
                         CouiTextField(
                             value = priceInputText,
                             onValueChange = { value -> priceInputText = filterPriceInput(value) },
-                            label = "输入单价（每百万 token，缓存未命中）",
+                            label = if (multiplierMode) "输入基准价$baseHint" else "输入单价（每百万 token，缓存未命中）",
                             placeholder = "0",
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(
@@ -1255,7 +1330,7 @@ private fun ModelEditDialog(
                         CouiTextField(
                             value = priceCachedText,
                             onValueChange = { value -> priceCachedText = filterPriceInput(value) },
-                            label = "缓存命中单价（留空按输入价）",
+                            label = if (multiplierMode) "缓存命中基准价$baseHint" else "缓存命中单价（留空按输入价）",
                             placeholder = "0",
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(
@@ -1266,7 +1341,7 @@ private fun ModelEditDialog(
                         CouiTextField(
                             value = priceOutputText,
                             onValueChange = { value -> priceOutputText = filterPriceInput(value) },
-                            label = "输出单价（每百万 token）",
+                            label = if (multiplierMode) "输出基准价$baseHint" else "输出单价（每百万 token）",
                             placeholder = "0",
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(
@@ -1492,10 +1567,42 @@ private fun ModelEditDialog(
                         }
                         Spacer(modifier = Modifier.height(16.dp))
                         // 计费单价：中转站和官方站同模型不同价，留空表示不计费。
+                        // 走中转站时只填倍率，基准价默认取内置官方参考价。
+                        val multiplierMode = priceMode == ModelPricing.MODE_MULTIPLIER
+                        val baseHint = if (officialPrice != null) "（留空用官方参考价）" else "（需手动填）"
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            EtaChoiceChip(
+                                text = "直接填价格",
+                                selected = priceMode == ModelPricing.MODE_MANUAL,
+                                onClick = { priceMode = ModelPricing.MODE_MANUAL },
+                                enabled = !isSaving,
+                            )
+                            EtaChoiceChip(
+                                text = "按官方价 × 倍率",
+                                selected = multiplierMode,
+                                onClick = { priceMode = ModelPricing.MODE_MULTIPLIER },
+                                enabled = !isSaving,
+                            )
+                        }
+                        if (multiplierMode) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            TextField(
+                                value = multiplierText,
+                                onValueChange = { value -> multiplierText = filterPriceInput(value) },
+                                label = "倍率（0.6 表示 6 折）",
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Decimal,
+                                    imeAction = ImeAction.Next,
+                                ),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
                         TextField(
                             value = priceInputText,
                             onValueChange = { value -> priceInputText = filterPriceInput(value) },
-                            label = "输入单价（每百万 token）",
+                            label = if (multiplierMode) "输入基准价$baseHint" else "输入单价（每百万 token）",
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(
                                 keyboardType = KeyboardType.Decimal,
@@ -1507,7 +1614,7 @@ private fun ModelEditDialog(
                         TextField(
                             value = priceCachedText,
                             onValueChange = { value -> priceCachedText = filterPriceInput(value) },
-                            label = "缓存命中单价（留空按输入价）",
+                            label = if (multiplierMode) "缓存命中基准价$baseHint" else "缓存命中单价（留空按输入价）",
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(
                                 keyboardType = KeyboardType.Decimal,
@@ -1519,7 +1626,7 @@ private fun ModelEditDialog(
                         TextField(
                             value = priceOutputText,
                             onValueChange = { value -> priceOutputText = filterPriceInput(value) },
-                            label = "输出单价（每百万 token）",
+                            label = if (multiplierMode) "输出基准价$baseHint" else "输出单价（每百万 token）",
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(
                                 keyboardType = KeyboardType.Decimal,

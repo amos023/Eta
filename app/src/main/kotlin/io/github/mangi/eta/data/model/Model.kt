@@ -116,24 +116,74 @@ enum class ModelSource {
  */
 @Serializable
 data class ModelPricing(
-    /** 未命中缓存的输入单价。 */
+    /** 未命中缓存的输入单价（最终价）。 */
     val inputPerMillion: Double = 0.0,
     /** 缓存命中的输入单价；留 0 表示按 [inputPerMillion] 计。 */
     val cachedInputPerMillion: Double = 0.0,
-    /** 输出单价。 */
+    /** 输出单价（最终价）。 */
     val outputPerMillion: Double = 0.0,
     /** 币种符号前的标识，例如 CNY / USD。 */
     val currency: String = DEFAULT_CURRENCY,
+    /**
+     * 计价方式：
+     * [MODE_MANUAL] 上面三档就是最终价；
+     * [MODE_MULTIPLIER] 上面的三档忽略，按「基准价 × 倍率」算，`resolve()` 会换成最终价。
+     */
+    val mode: String = MODE_MANUAL,
+    /** 倍率模式下的输入基准价；0 表示用内置官方参考价。 */
+    val baseInputPerMillion: Double = 0.0,
+    val baseCachedInputPerMillion: Double = 0.0,
+    val baseOutputPerMillion: Double = 0.0,
+    /** 倍率：0.6 表示 6 折，1.5 表示加价 50%。 */
+    val multiplier: Double = 1.0,
 ) {
+    val isMultiplierMode: Boolean get() = mode == MODE_MULTIPLIER
+
     val isConfigured: Boolean
-        get() = inputPerMillion > 0.0 || cachedInputPerMillion > 0.0 || outputPerMillion > 0.0
+        get() = if (isMultiplierMode) {
+            multiplier > 0.0
+        } else {
+            inputPerMillion > 0.0 || cachedInputPerMillion > 0.0 || outputPerMillion > 0.0
+        }
 
     /** 缓存命中价没单独填时按输入价算。 */
     val effectiveCachedInputPerMillion: Double
         get() = if (cachedInputPerMillion > 0.0) cachedInputPerMillion else inputPerMillion
 
+    /**
+     * 算出最终单价。
+     *
+     * 倍率模式下基准价优先取用户填的值，没填就用内置官方参考价；
+     * 两者都没有时返回 null，表示这条配置算不出金额。
+     */
+    fun resolve(modelId: String): ModelPricing? {
+        if (!isMultiplierMode) return this
+        val official = OfficialModelPrices.find(modelId)
+        val baseInput = baseInputPerMillion.takeIf { it > 0.0 } ?: official?.inputPerMillion
+        val baseOutput = baseOutputPerMillion.takeIf { it > 0.0 } ?: official?.outputPerMillion
+        if (baseInput == null || baseOutput == null) return null
+        val baseCached = baseCachedInputPerMillion.takeIf { it > 0.0 }
+            ?: official?.cachedInputPerMillion
+            ?: baseInput
+        val scale = multiplier.coerceAtLeast(0.0)
+        val customBase = baseInputPerMillion > 0.0 || baseOutputPerMillion > 0.0
+        return ModelPricing(
+            inputPerMillion = baseInput * scale,
+            cachedInputPerMillion = baseCached * scale,
+            outputPerMillion = baseOutput * scale,
+            currency = if (customBase) currency else official?.currency ?: currency,
+        )
+    }
+
     companion object {
         const val DEFAULT_CURRENCY = "CNY"
+        const val MODE_MANUAL = "manual"
+        const val MODE_MULTIPLIER = "multiplier"
         val CURRENCIES = listOf("CNY", "USD")
+        val MODES = listOf(MODE_MANUAL, MODE_MULTIPLIER)
     }
 }
+
+/** 带模型 ID 的最终单价；倍率模式在这里换算成具体价格。 */
+val Model.resolvedPricing: ModelPricing?
+    get() = pricing?.resolve(modelId)

@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import io.github.mangi.eta.agent.subagent.SubagentActivitySnapshot
 import io.github.mangi.eta.data.model.Model
 import io.github.mangi.eta.data.model.ModelPricing
+import io.github.mangi.eta.data.model.resolvedPricing
 import io.github.mangi.eta.data.model.ProviderAuthModes
 import io.github.mangi.eta.data.model.ProviderSetting
 import io.github.mangi.eta.ui.screens.console.ProviderConsoleUrls
@@ -222,7 +223,7 @@ internal object AgentModelPickerProjector {
             vision = model.supportsVision,
             reasoning = model.effectiveReasoning == true,
             imageGeneration = model.supportsImageGeneration,
-            pricing = model.pricing,
+            pricing = model.resolvedPricing,
         )
 }
 

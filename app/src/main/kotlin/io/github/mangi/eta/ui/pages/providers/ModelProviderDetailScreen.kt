@@ -392,34 +392,6 @@ private fun ProviderConfigTab(
     ) {
         item(key = "connection") {
             ProviderSection(title = stringResource(R.string.ui_connection_configuration_7d057b)) {
-                // 控制台入口放最前面：进供应商页面第一屏就能看到，不用滚到分组底部找。
-                // 它只负责把供应商自己的网站打开，余额、充值都在那边完成，
-                // 登录态由 WebView 自己保存，Eta 不碰账号密码。
-                val consoleUrl = ProviderConsoleUrls.resolve(draft.toProvider(provider))
-                val consoleClick: () -> Unit = {
-                    if (consoleUrl != null) {
-                        context.startActivity(
-                            ProviderConsoleActivity.createIntent(context, draft.name, consoleUrl),
-                        )
-                    }
-                }
-                if (uiStyle == AppearanceUiStyle.COUI) {
-                    CouiPreference(
-                        title = "打开控制台",
-                        summary = consoleUrl ?: "无法从当前配置解析站点地址",
-                        enabled = consoleUrl != null,
-                        onClick = consoleClick,
-                    )
-                    Divider()
-                } else {
-                    BasicComponent(
-                        title = "打开控制台",
-                        summary = consoleUrl ?: "无法从当前配置解析站点地址",
-                        enabled = consoleUrl != null,
-                        onClick = consoleClick,
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                }
                 ProviderConnectionFields(
                     provider = provider,
                     draft = draft,
@@ -456,6 +428,34 @@ private fun ProviderConfigTab(
                         summary = testStatus,
                         enabled = !isWorking && !loginState.isBusy,
                         onClick = onTestConnection,
+                    )
+                }
+
+                // 控制台只负责把供应商自己的网站打开：余额、充值都在那边完成，
+                // 登录态由 WebView 自己保存，Eta 不碰账号密码。
+                val consoleUrl = ProviderConsoleUrls.resolve(draft.toProvider(provider))
+                val consoleClick: () -> Unit = {
+                    if (consoleUrl != null) {
+                        context.startActivity(
+                            ProviderConsoleActivity.createIntent(context, draft.name, consoleUrl),
+                        )
+                    }
+                }
+                if (uiStyle == AppearanceUiStyle.COUI) {
+                    Divider()
+                    CouiPreference(
+                        title = "打开控制台",
+                        summary = consoleUrl ?: "无法从当前配置解析站点地址",
+                        enabled = consoleUrl != null,
+                        onClick = consoleClick,
+                    )
+                } else {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    BasicComponent(
+                        title = "打开控制台",
+                        summary = consoleUrl ?: "无法从当前配置解析站点地址",
+                        enabled = consoleUrl != null,
+                        onClick = consoleClick,
                     )
                 }
             }
