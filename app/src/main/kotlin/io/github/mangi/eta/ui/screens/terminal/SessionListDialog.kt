@@ -79,8 +79,6 @@ internal fun SessionListDialog(
         }
     }
 
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             CouiConfirmDialog(
                 visible = true,
                 title = stringResource(R.string.terminal_sessions),
@@ -92,25 +90,6 @@ internal fun SessionListDialog(
             ) {
                 listBody()
             }
-        }
-        AppearanceUiStyle.MIUIX -> {
-            WindowDialog(
-                show = true,
-                title = stringResource(R.string.terminal_sessions),
-                onDismissRequest = onDismiss,
-            ) {
-                listBody()
-                TextButton(
-                    text = stringResource(R.string.terminal_new_session),
-                    onClick = { onNew(); onDismiss() },
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 16.dp),
-                )
-            }
-        }
-    }
 }
 
 @Composable

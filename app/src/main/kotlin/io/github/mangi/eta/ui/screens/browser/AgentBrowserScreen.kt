@@ -155,8 +155,6 @@ internal fun AgentBrowserScreen(
             showClearDataDialog = false
             launchBrowserAction { BrowserSessionRegistry.clearSharedBrowsingData(context.applicationContext) }
         }
-        when (LocalUiStyle.current) {
-            AppearanceUiStyle.COUI -> {
                 CouiConfirmDialog(
                     visible = true,
                     title = stringResource(R.string.browser_clear_shared_data),
@@ -167,23 +165,5 @@ internal fun AgentBrowserScreen(
                     onConfirm = onConfirmClear,
                     onDismissRequest = { showClearDataDialog = false },
                 )
-            }
-            AppearanceUiStyle.MIUIX -> {
-                WindowDialog(
-                    show = true,
-                    title = stringResource(R.string.browser_clear_shared_data),
-                    summary = stringResource(R.string.browser_clear_shared_data_message),
-                    onDismissRequest = { showClearDataDialog = false },
-                ) {
-                    MiuixDialogActions(
-                        confirmText = stringResource(R.string.browser_clear_shared_data),
-                        confirmEnabled = !actionPending,
-                        destructive = true,
-                        onCancel = { showClearDataDialog = false },
-                        onConfirm = onConfirmClear,
-                    )
-                }
-            }
-        }
     }
 }

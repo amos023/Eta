@@ -83,43 +83,15 @@ internal fun SpeechGroupCard(
     title: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             Group(
                 title = title,
                 content = content,
             )
-        }
-        AppearanceUiStyle.MIUIX -> {
-            if (title != null) {
-                SmallTitle(title)
-            }
-            Card(
-                modifier = Modifier
-                    .padding(horizontal = 12.dp)
-                    .padding(bottom = 12.dp),
-            ) {
-                content()
-            }
-        }
-    }
 }
 
 @Composable
 internal fun SpeechNote(text: String, modifier: Modifier = Modifier) {
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             Footer(text = text, modifier = modifier)
-        }
-        AppearanceUiStyle.MIUIX -> {
-            Text(
-                text = text,
-                style = MiuixTheme.textStyles.footnote2,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                modifier = modifier.padding(horizontal = 28.dp).padding(bottom = 12.dp),
-            )
-        }
-    }
 }
 
 @Composable
@@ -155,8 +127,6 @@ internal fun SpeechField(
     onChange: (String) -> Unit,
 ) {
     var visible by rememberSaveable(label) { mutableStateOf(false) }
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             val colors = CouiPageDefaults.themeColors()
             CouiTextField(
                 value = value,
@@ -189,39 +159,11 @@ internal fun SpeechField(
                     null
                 },
             )
-        }
-        AppearanceUiStyle.MIUIX -> {
-            TextField(
-                value = value,
-                onValueChange = onChange,
-                label = label,
-                singleLine = singleLine,
-                maxLines = if (singleLine) 1 else Int.MAX_VALUE,
-                enabled = enabled,
-                modifier = Modifier.fillMaxWidth(),
-                visualTransformation = if (secret && !visible) PasswordVisualTransformation() else VisualTransformation.None,
-                trailingIcon = if (secret) {
-                    {
-                        IconButton(onClick = { visible = !visible }) {
-                            Icon(
-                                imageVector = if (visible) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
-                                contentDescription = stringResource(
-                                    if (visible) R.string.page_hide_bb0e7e else R.string.page_show_71b677,
-                                ),
-                            )
-                        }
-                    }
-                } else {
-                    null
-                },
-            )
-        }
-    }
 }
 
 @Composable
 internal fun SpeechSaveBlock(store: SpeechSettingsStore, validate: () -> Unit) {
-    val uiStyle = LocalUiStyle.current
+    val uiStyle = AppearanceUiStyle.COUI
     Column(
         modifier = Modifier
             .fillMaxWidth()

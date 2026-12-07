@@ -79,8 +79,6 @@ internal fun RemoteModelImportSheet(
     } else {
         stringResource(R.string.remote_model_import_confirm, selected.size)
     }
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             val dark = CouiTheme.isDark
             Dialog(
                 visible = pending != null,
@@ -114,28 +112,6 @@ internal fun RemoteModelImportSheet(
                     }
                 }
             }
-        }
-        AppearanceUiStyle.MIUIX -> {
-            OverlayBottomSheet(
-                show = pending != null,
-                title = stringResource(R.string.remote_model_import_title),
-                onDismissRequest = onDismissRequest,
-                insideMargin = DpSize(0.dp, 0.dp),
-            ) {
-                shown?.let { current ->
-                    key(current) {
-                        RemoteModelImportContent(
-                            pending = current,
-                            selected = selected,
-                            onSelectionChange = { selected = it },
-                            confirmText = confirmText,
-                            onConfirm = { selected -> onConfirm(current, selected) },
-                        )
-                    }
-                }
-            }
-        }
-    }
 }
 
 @Composable
@@ -155,7 +131,7 @@ private fun RemoteModelImportContent(
     val allVisibleSelected = visible.isNotEmpty() && visible.all { it.modelId in selected }
     val density = LocalDensity.current
     val sheetHeight = with(density) { LocalWindowInfo.current.containerSize.height.toDp() } * 0.72f
-    val uiStyle = LocalUiStyle.current
+    val uiStyle = AppearanceUiStyle.COUI
 
     Column(
         modifier = Modifier
@@ -304,8 +280,6 @@ private fun RemoteModelRow(
             }
         }
         Spacer(modifier = Modifier.width(12.dp))
-        when (LocalUiStyle.current) {
-            AppearanceUiStyle.COUI -> {
                 val dark = CouiTheme.isDark
                 val colors = CouiPageDefaults.themeColors(dark)
                 CouiCheckbox(
@@ -315,13 +289,5 @@ private fun RemoteModelRow(
                     shape = CouiCheckboxDefaults.shape,
                     borderShape = CouiCheckboxDefaults.borderShape,
                 )
-            }
-            AppearanceUiStyle.MIUIX -> {
-                Checkbox(
-                    state = if (checked) ToggleableState.On else ToggleableState.Off,
-                    onClick = onToggle,
-                )
-            }
-        }
     }
 }

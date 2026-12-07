@@ -93,8 +93,6 @@ internal fun SelectionCopySheet(
     if (target == null && shown == null) return
     val content = (target ?: shown)?.content.orEmpty()
     val dark = CouiTheme.isDark
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             Dialog(
                 visible = target != null,
                 onDismissRequest = onDismissRequest,
@@ -110,18 +108,6 @@ internal fun SelectionCopySheet(
             ) {
                 SelectionCopyContent(content = content, onDismissRequest = onDismissRequest)
             }
-        }
-        AppearanceUiStyle.MIUIX -> {
-            OverlayBottomSheet(
-                show = target != null,
-                title = stringResource(R.string.selection_copy_title),
-                onDismissRequest = onDismissRequest,
-                insideMargin = DpSize(0.dp, 0.dp),
-            ) {
-                SelectionCopyContent(content = content, onDismissRequest = onDismissRequest)
-            }
-        }
-    }
 }
 
 @Composable
@@ -199,7 +185,7 @@ private fun SelectionCopyContent(content: String, onDismissRequest: () -> Unit) 
 /** 单段：文本可拖选，右侧复制整段。 */
 @Composable
 private fun SelectionParagraphRow(index: Int, text: String, onCopy: () -> Unit) {
-    val uiStyle = LocalUiStyle.current
+    val uiStyle = AppearanceUiStyle.COUI
     val indexColor = if (uiStyle == AppearanceUiStyle.COUI) {
         CouiPageDefaults.themeColors(CouiTheme.isDark).summary
     } else {

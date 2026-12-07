@@ -22,8 +22,6 @@ import top.yukonga.miuix.kmp.basic.TextButton
 
 @Composable
 internal fun CharacterPersonaScreen(store: CharacterLibraryStore, onBack: () -> Unit) {
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             CouiScaffoldPage(title = "我的人设", onBack = onBack) {
                 CharacterPageMessage("设置你在故事中的身份。开始对话时可以选择是否使用；已开始的故事保留当时的人设。")
                 CharacterTextField("称呼", store.personaDraft.name, { store.updatePersona(name = it) }, !store.busy, singleLine = true)
@@ -39,30 +37,10 @@ internal fun CharacterPersonaScreen(store: CharacterLibraryStore, onBack: () -> 
                 )
                 CouiPageBottomSpacer()
             }
-        }
-        AppearanceUiStyle.MIUIX -> {
-            MiuixScaffoldPage(title = "我的人设", onBack = onBack, modifier = Modifier.imePadding()) {
-                item { CharacterPageMessage("设置你在故事中的身份。开始对话时可以选择是否使用；已开始的故事保留当时的人设。") }
-                item(key = "name") { CharacterTextField("称呼", store.personaDraft.name, { store.updatePersona(name = it) }, !store.busy, singleLine = true) }
-                item(key = "persona") { CharacterTextField("身份与关系", store.personaDraft.description, { store.updatePersona(description = it) }, !store.busy, minLines = 6) }
-                item(key = "save") {
-                    TextButton(
-                        text = "保存人设",
-                        onClick = { store.savePersona(onBack) },
-                        enabled = !store.busy,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
-                        colors = ButtonDefaults.textButtonColorsPrimary(),
-                    )
-                }
-            }
-        }
-    }
 }
 
 @Composable
 internal fun CharacterMemoryScreen(id: String, store: CharacterLibraryStore, onBack: () -> Unit) {
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             CouiScaffoldPage(title = "剧情记忆", onBack = onBack) {
                 CharacterPageMessage("记录这个角色的重要经历、关系与约定。它由此角色的各次对话共享，受记忆总开关控制。")
                 CharacterTextField("剧情与关系", store.memoryDraft, store::updateMemory, !store.busy, minLines = 10)
@@ -88,34 +66,4 @@ internal fun CharacterMemoryScreen(id: String, store: CharacterLibraryStore, onB
                 }
                 CouiPageBottomSpacer()
             }
-        }
-        AppearanceUiStyle.MIUIX -> {
-            MiuixScaffoldPage(title = "剧情记忆", onBack = onBack, modifier = Modifier.imePadding()) {
-                item { CharacterPageMessage("记录这个角色的重要经历、关系与约定。它由此角色的各次对话共享，受记忆总开关控制。") }
-                item(key = "memory") {
-                    CharacterTextField("剧情与关系", store.memoryDraft, store::updateMemory, !store.busy, minLines = 10)
-                }
-                item(key = "actions") {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        TextButton(
-                            text = "重新载入",
-                            onClick = { store.loadMemory(id, force = true) },
-                            enabled = !store.busy,
-                            modifier = Modifier.weight(1f),
-                        )
-                        TextButton(
-                            text = "保存记忆",
-                            onClick = { store.saveMemory(id) },
-                            enabled = !store.busy,
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.textButtonColorsPrimary(),
-                        )
-                    }
-                }
-            }
-        }
-    }
 }

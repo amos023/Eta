@@ -368,7 +368,7 @@ internal fun AgentChatInputBar(
             }
         }
 
-        val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
+        val isCoui = true
         val couiDark = CouiTheme.isDark
         val couiInputShape = remember { CouiShape(24.dp, 2.3f) }
         val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
@@ -705,7 +705,7 @@ private fun ThinkingEffortChip(
 
     val colors = MiuixTheme.colorScheme
     val isDark = colors.surface.luminance() < 0.5f
-    val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
+    val isCoui = true
     val ink = colors.onSurface.copy(alpha = 1f)
     val contentColor by animateColorAsState(
         targetValue = if (active) {
@@ -797,8 +797,6 @@ private fun ThinkingEffortChip(
             )
         }
         if (binaryToggleTarget == null) {
-            when (LocalUiStyle.current) {
-                AppearanceUiStyle.COUI -> {
                     val menuItems = remember(options, effort) {
                         options.map { option ->
                             CouiMenuItem(
@@ -818,33 +816,6 @@ private fun ThinkingEffortChip(
                         },
                         anchor = anchor,
                     )
-                }
-                AppearanceUiStyle.MIUIX -> {
-                    WindowListPopup(
-                        show = showPopup && interactive && popupAnchorTopPx > 0,
-                        popupPositionProvider = popupPositionProvider,
-                        alignment = PopupPositionProvider.Align.TopStart,
-                        onDismissRequest = { showPopup = false },
-                        maxHeight = popupMaxHeight,
-                    ) {
-                        val dismiss = LocalDismissState.current
-                        ListPopupColumn {
-                            options.forEachIndexed { index, option ->
-                                DropdownImpl(
-                                    text = option.displayName,
-                                    optionSize = options.size,
-                                    isSelected = option == effort,
-                                    index = index,
-                                    onSelectedIndexChange = {
-                                        onEffortChange(option)
-                                        dismiss?.invoke()
-                                    },
-                                )
-                            }
-                        }
-                    }
-                }
-            }
         }
     }
 }
@@ -1088,7 +1059,7 @@ private fun ImageGenerationChip(
 
     val colors = MiuixTheme.colorScheme
     val isDark = colors.surface.luminance() < 0.5f
-    val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
+    val isCoui = true
     val ink = colors.onSurface
     val contentColor = if (active != null) colors.primary else ink.copy(alpha = if (isDark) 0.58f else 0.54f)
     val bgColor = if (active != null) {
@@ -1154,8 +1125,6 @@ private fun ImageGenerationChip(
         }
         val offLabel = stringResource(R.string.image_model_chip_off)
         val settingsLabel = stringResource(R.string.image_settings_title)
-        when (LocalUiStyle.current) {
-            AppearanceUiStyle.COUI -> {
                 val items = remember(options, settings.modelId, offLabel, settingsLabel) {
                     buildList {
                         // 尺寸、数量、画质、自动存相册这些选完基本不动的项挪进独立设置页，
@@ -1195,49 +1164,5 @@ private fun ImageGenerationChip(
                     },
                     anchor = anchor,
                 )
-            }
-            AppearanceUiStyle.MIUIX -> {
-                WindowListPopup(
-                    show = showPopup && enabled && popupAnchorTopPx > 0,
-                    popupPositionProvider = popupPositionProvider,
-                    alignment = PopupPositionProvider.Align.TopStart,
-                    onDismissRequest = { showPopup = false },
-                    maxHeight = popupMaxHeight,
-                ) {
-                    val dismiss = LocalDismissState.current
-                    ListPopupColumn {
-                        val all = buildList {
-                            if (settings.modelId != null) {
-                                add(ACTION_SETTINGS to settingsLabel)
-                            }
-                            add(OFF_VALUE to offLabel)
-                            options.forEach { add(it.id to it.displayName) }
-                        }
-                        all.forEachIndexed { index, (id, label) ->
-                            DropdownImpl(
-                                text = label,
-                                optionSize = all.size,
-                                isSelected = id == settings.modelId || (id == OFF_VALUE && settings.modelId.isNullOrBlank()),
-                                index = index,
-                                onSelectedIndexChange = {
-                                    if (id == ACTION_SETTINGS) {
-                                        dismiss?.invoke()
-                                        onOpenSettings()
-                                    } else {
-                                        scope.launch {
-                                            when (id) {
-                                                OFF_VALUE -> ImageGenerationRepository.selectModel(null)
-                                                else -> ImageGenerationRepository.selectModel(id)
-                                            }
-                                        }
-                                        dismiss?.invoke()
-                                    }
-                                },
-                            )
-                        }
-                    }
-                }
-            }
-        }
     }
 }

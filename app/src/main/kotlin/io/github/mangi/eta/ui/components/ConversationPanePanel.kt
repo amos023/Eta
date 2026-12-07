@@ -157,7 +157,7 @@ internal fun ConversationPanePanel(
     var deleteGroupTarget by remember { mutableStateOf<ConversationDrawerSection.Project?>(null) }
     // 项目说明与项目指令的编辑目标。
     val containerColor = conversationPaneContainerColor()
-    val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
+    val isCoui = true
     val couiBackdrop = if (isCoui) rememberCouiBackdrop() else null
     val miuixBackdrop = if (!isCoui) rememberTopBarBackdrop() else null
     val barInsets = remember { PaneBarInsets() }
@@ -397,8 +397,6 @@ private fun ConversationSectionHeader(
     val horizontalInset = ConversationPanelMetrics.PaneHorizontalPadding +
         ConversationPanelMetrics.RowHorizontalPadding
 
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             val colors = CouiPageDefaults.themeColors()
             CouiText(
                 text = label,
@@ -415,25 +413,6 @@ private fun ConversationSectionHeader(
                     .semantics { heading() },
                 textAlign = TextAlign.Start,
             )
-        }
-        AppearanceUiStyle.MIUIX -> {
-            Text(
-                text = label,
-                style = MiuixTheme.textStyles.footnote1,
-                fontWeight = FontWeight.Medium,
-                color = MiuixTheme.colorScheme.onBackgroundVariant,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(
-                        start = horizontalInset,
-                        top = topPadding,
-                        end = horizontalInset,
-                        bottom = ConversationPanelMetrics.SectionBottomPadding,
-                    )
-                    .semantics { heading() },
-            )
-        }
-    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -451,7 +430,7 @@ private fun ConversationHistoryRow(
     var showActionMenu by remember { mutableStateOf(false) }
     val hapticFeedback = LocalHapticFeedback.current
     val anchor = rememberCouiMenuAnchor()
-    val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
+    val isCoui = true
     val couiDark = CouiTheme.isDark
     val couiRowShape = remember { CouiShape(ConversationPanelMetrics.RowCornerRadius, 2.1f) }
     val miuixColors = MiuixTheme.colorScheme
@@ -624,8 +603,6 @@ private fun ConversationHistoryRow(
         val moveText = "移动"
         val exportText = stringResource(R.string.action_export)
         val deleteText = stringResource(R.string.action_delete)
-        when (LocalUiStyle.current) {
-            AppearanceUiStyle.COUI -> {
                 val destructiveColor = CouiDialogDefaults.themeColors().destructive
                 val menuItems = remember(pinText, renameText, moveText, exportText, deleteText, destructiveColor) {
                     listOf(
@@ -658,120 +635,12 @@ private fun ConversationHistoryRow(
                     },
                     anchor = anchor,
                 )
-            }
-            AppearanceUiStyle.MIUIX -> {
-                WindowListPopup(
-                    show = showActionMenu,
-                    popupPositionProvider = ListPopupDefaults.ContextMenuPositionProvider,
-                    alignment = PopupPositionProvider.Align.BottomEnd,
-                    onDismissRequest = { showActionMenu = false },
-                ) {
-                    val pinItem = remember(pinText) {
-                        DropdownItem(
-                            text = pinText,
-                            icon = { modifier ->
-                                Icon(
-                                    imageVector = Icons.Outlined.PushPin,
-                                    contentDescription = null,
-                                    modifier = modifier.size(ConversationPanelMetrics.ActionIconSize),
-                                )
-                            },
-                        )
-                    }
-                    val renameItem = remember(renameText) {
-                        DropdownItem(
-                            text = renameText,
-                            icon = { modifier ->
-                                Icon(
-                                    imageVector = Icons.Outlined.Edit,
-                                    contentDescription = null,
-                                    modifier = modifier.size(ConversationPanelMetrics.ActionIconSize),
-                                )
-                            },
-                        )
-                    }
-                    val exportItem = remember(exportText) {
-                        DropdownItem(
-                            text = exportText,
-                            icon = { modifier ->
-                                Icon(
-                                    imageVector = Icons.Outlined.Download,
-                                    contentDescription = null,
-                                    modifier = modifier.size(ConversationPanelMetrics.ActionIconSize),
-                                )
-                            },
-                        )
-                    }
-                    val deleteItem = remember(deleteText) {
-                        DropdownItem(
-                            text = deleteText,
-                            icon = { modifier ->
-                                Icon(
-                                    imageVector = Icons.Outlined.Delete,
-                                    contentDescription = null,
-                                    modifier = modifier.size(ConversationPanelMetrics.ActionIconSize),
-                                    tint = MiuixTheme.colorScheme.error,
-                                )
-                            },
-                        )
-                    }
-                    val deleteColors = DropdownDefaults.dropdownColors(
-                        contentColor = MiuixTheme.colorScheme.error,
-                        selectedContentColor = MiuixTheme.colorScheme.error,
-                        selectedIndicatorColor = MiuixTheme.colorScheme.error,
-                    )
-                    ListPopupColumn {
-                        DropdownImpl(
-                            item = pinItem,
-                            optionSize = 4,
-                            isSelected = false,
-                            index = 0,
-                            onSelectedIndexChange = {
-                                showActionMenu = false
-                                onTogglePin()
-                            },
-                        )
-                        DropdownImpl(
-                            item = renameItem,
-                            optionSize = 4,
-                            isSelected = false,
-                            index = 1,
-                            onSelectedIndexChange = {
-                                showActionMenu = false
-                                onRename()
-                            },
-                        )
-                        DropdownImpl(
-                            item = exportItem,
-                            optionSize = 4,
-                            isSelected = false,
-                            index = 2,
-                            onSelectedIndexChange = {
-                                showActionMenu = false
-                                onExport()
-                            },
-                        )
-                        DropdownImpl(
-                            item = deleteItem,
-                            optionSize = 4,
-                            isSelected = false,
-                            index = 3,
-                            dropdownColors = deleteColors,
-                            onSelectedIndexChange = {
-                                showActionMenu = false
-                                onDelete()
-                            },
-                        )
-                    }
-                }
-            }
-        }
     }
 }
 
 @Composable
 private fun EmptyConversations(isSearching: Boolean) {
-    val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
+    val isCoui = true
     val dark = if (isCoui) CouiTheme.isDark else MiuixTheme.colorScheme.surface.luminance() < 0.5f
     val primaryTextColor = if (isCoui) {
         CouiPageDefaults.themeColors(dark).summary

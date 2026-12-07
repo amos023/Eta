@@ -134,8 +134,6 @@ internal fun ModelProviderDetailScreen(
     }
 
     if (provider == null && draft == null) {
-        when (LocalUiStyle.current) {
-            AppearanceUiStyle.COUI -> {
                 CouiScaffoldPage(
                     title = stringResource(R.string.route_provider_details),
                     onBack = onBack,
@@ -156,26 +154,6 @@ internal fun ModelProviderDetailScreen(
                         )
                     }
                 }
-            }
-            AppearanceUiStyle.MIUIX -> {
-                MiuixScaffoldPage(
-                    title = stringResource(R.string.route_provider_details),
-                    onBack = onBack,
-                ) {
-                    item(key = "missing_provider") {
-                        Column(
-                            modifier = Modifier.fillParentMaxSize().padding(24.dp),
-                            verticalArrangement = Arrangement.Center,
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Text(stringResource(R.string.ui_provider_does_not_exist_83cee6))
-                            Spacer(modifier = Modifier.height(12.dp))
-                            TextButton(text = stringResource(R.string.ui_return_11d024), onClick = onBack)
-                        }
-                    }
-                }
-            }
-        }
         return
     }
 
@@ -189,8 +167,6 @@ internal fun ModelProviderDetailScreen(
     }
     val title = if (isNew) context.getString(R.string.page_create_new_provider_36cab9) else initial.name
 
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             CouiScaffold(
                 title = title,
                 onBack = onBack,
@@ -217,35 +193,6 @@ internal fun ModelProviderDetailScreen(
                     }
                 }
             }
-        }
-        AppearanceUiStyle.MIUIX -> {
-            MiuixScaffold(
-                title = title,
-                onBack = onBack,
-            ) { paddingValues, scrollBehavior, sidePadding ->
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .horizontalCutoutPadding()
-                        .padding(top = paddingValues.calculateTopPadding()),
-                ) {
-                    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                        ProviderConfigTab(
-                            provider = initial,
-                            draft = configDraft,
-                            onDraftChange = { configDraft = it },
-                            scope = scope,
-                            isNew = isNew,
-                            scrollBehavior = scrollBehavior,
-                            contentSidePadding = sidePadding,
-                            onCreated = { id -> createdId = id },
-                            onDeleted = onBack,
-                        )
-                    }
-                }
-            }
-        }
-    }
 }
 
 @Composable
@@ -262,7 +209,7 @@ private fun ProviderConfigTab(
     onDeleted: () -> Unit,
 ) {
     val context = LocalContext.current
-    val uiStyle = LocalUiStyle.current
+    val uiStyle = AppearanceUiStyle.COUI
     var headersExpanded by rememberSaveable { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
     var testStatus by remember { mutableStateOf<String?>(null) }

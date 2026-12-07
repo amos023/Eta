@@ -56,8 +56,6 @@ internal fun SpeechVoiceSection(store: SpeechSettingsStore) {
 
     Column {
         SpeechGroupCard(title = stringResource(R.string.speech_group_voice)) {
-            when (LocalUiStyle.current) {
-                AppearanceUiStyle.COUI -> {
                     val labels = presets.map { preset ->
                         listOfNotNull(
                             stringResource(preset.name),
@@ -70,21 +68,6 @@ internal fun SpeechVoiceSection(store: SpeechSettingsStore) {
                         selectedIndex = if (custom) presets.size else presetIndex,
                         onSelectedIndexChange = onSelectIndex,
                     )
-                }
-                AppearanceUiStyle.MIUIX -> {
-                    OverlaySpinnerPreference(
-                        title = stringResource(R.string.speech_voice),
-                        items = presets.map { preset ->
-                            DropdownItem(
-                                text = stringResource(preset.name),
-                                summary = preset.summary?.let { stringResource(it) },
-                            )
-                        } + DropdownItem(text = customLabel),
-                        selectedIndex = if (custom) presets.size else presetIndex,
-                        onSelectedIndexChange = onSelectIndex,
-                    )
-                }
-            }
             AnimatedVisibility(visible = custom) {
                 SpeechFieldColumn {
                     SpeechField(

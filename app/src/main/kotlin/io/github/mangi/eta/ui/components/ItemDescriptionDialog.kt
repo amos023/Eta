@@ -25,8 +25,6 @@ internal fun ItemDescriptionDialog(
     description: String,
     onDismiss: () -> Unit,
 ) {
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             CouiNoticeDialog(
                 visible = true,
                 title = title,
@@ -34,27 +32,4 @@ internal fun ItemDescriptionDialog(
                 confirmText = stringResource(R.string.action_close),
                 onDismissRequest = onDismiss,
             )
-        }
-        AppearanceUiStyle.MIUIX -> {
-            WindowDialog(show = true, title = title, onDismissRequest = onDismiss) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    Text(
-                        text = description,
-                        style = MiuixTheme.textStyles.body2,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        modifier = Modifier.fillMaxWidth().weight(1f, fill = false)
-                            .verticalScroll(rememberScrollState()),
-                    )
-                    TextButton(
-                        text = stringResource(R.string.action_close),
-                        onClick = onDismiss,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            }
-        }
-    }
 }

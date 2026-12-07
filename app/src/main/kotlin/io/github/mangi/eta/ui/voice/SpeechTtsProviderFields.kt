@@ -27,8 +27,6 @@ internal fun GeminiConnectionSection(store: SpeechSettingsStore) {
         onApiKey = { store.credential(SpeechCredentialField.GEMINI_TTS, it) },
         note = stringResource(R.string.speech_gemini_connection_note),
     ) {
-        when (LocalUiStyle.current) {
-            AppearanceUiStyle.COUI -> {
                 CouiDropdownPreference(
                     title = stringResource(R.string.speech_tts_model),
                     items = items,
@@ -40,20 +38,6 @@ internal fun GeminiConnectionSection(store: SpeechSettingsStore) {
                     },
                 )
                 Divider()
-            }
-            AppearanceUiStyle.MIUIX -> {
-                OverlayDropdownPreference(
-                    title = stringResource(R.string.speech_tts_model),
-                    items = items,
-                    selectedIndex = config.model.ordinal,
-                    onSelectedIndexChange = { index ->
-                        GeminiTtsModel.entries.getOrNull(index)?.let {
-                            store.edit(store.settings.copy(geminiTts = config.copy(model = it)))
-                        }
-                    },
-                )
-            }
-        }
     }
 }
 
@@ -71,8 +55,6 @@ internal fun MiniMaxConnectionSection(store: SpeechSettingsStore) {
         onApiKey = { store.credential(SpeechCredentialField.MINIMAX_TTS, it) },
         note = stringResource(R.string.speech_minimax_connection_note),
     ) {
-        when (LocalUiStyle.current) {
-            AppearanceUiStyle.COUI -> {
                 CouiDropdownPreference(
                     title = stringResource(R.string.speech_tts_model),
                     items = items,
@@ -84,20 +66,6 @@ internal fun MiniMaxConnectionSection(store: SpeechSettingsStore) {
                     },
                 )
                 Divider()
-            }
-            AppearanceUiStyle.MIUIX -> {
-                OverlayDropdownPreference(
-                    title = stringResource(R.string.speech_tts_model),
-                    items = items,
-                    selectedIndex = config.model.ordinal,
-                    onSelectedIndexChange = { index ->
-                        MiniMaxTtsModel.entries.getOrNull(index)?.let {
-                            store.edit(store.settings.copy(minimaxTts = config.copy(model = it)))
-                        }
-                    },
-                )
-            }
-        }
     }
 }
 
@@ -138,8 +106,6 @@ internal fun SpeechDeliveryFields(store: SpeechSettingsStore) {
             val speeds = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
                 .plus(config.speed).distinct().sorted()
             val items = speeds.map { "$it×" }
-            when (LocalUiStyle.current) {
-                AppearanceUiStyle.COUI -> {
                     Divider()
                     CouiDropdownPreference(
                         title = stringResource(R.string.speech_speed),
@@ -151,20 +117,6 @@ internal fun SpeechDeliveryFields(store: SpeechSettingsStore) {
                             }
                         },
                     )
-                }
-                AppearanceUiStyle.MIUIX -> {
-                    OverlayDropdownPreference(
-                        title = stringResource(R.string.speech_speed),
-                        items = items,
-                        selectedIndex = speeds.indexOf(config.speed),
-                        onSelectedIndexChange = { index ->
-                            speeds.getOrNull(index)?.let {
-                                store.edit(store.settings.copy(minimaxTts = config.copy(speed = it)))
-                            }
-                        },
-                    )
-                }
-            }
         }
         TtsProvider.NONE, TtsProvider.QWEN, TtsProvider.DOUBAO, TtsProvider.SYSTEM -> Unit
     }

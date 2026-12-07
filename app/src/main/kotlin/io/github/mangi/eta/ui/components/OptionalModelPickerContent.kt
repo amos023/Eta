@@ -59,7 +59,7 @@ internal fun OptionalModelPickerContent(
     }
     val density = LocalDensity.current
     val sheetHeight = with(density) { LocalWindowInfo.current.containerSize.height.toDp() } * 0.68f
-    val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
+    val isCoui = true
 
     Column(
         modifier = Modifier
@@ -67,8 +67,6 @@ internal fun OptionalModelPickerContent(
             .height(sheetHeight)
             .then(if (isCoui) Modifier else Modifier.navigationBarsPadding()),
     ) {
-        when (LocalUiStyle.current) {
-            AppearanceUiStyle.COUI -> {
                 CouiSearchBarBox(
                     query = query,
                     onQueryChange = { query = it },
@@ -86,47 +84,6 @@ internal fun OptionalModelPickerContent(
                         backgroundColor = Color.Transparent,
                     )
                 }
-            }
-            AppearanceUiStyle.MIUIX -> {
-                InputField(
-                    query = query,
-                    onQueryChange = { query = it },
-                    onSearch = {},
-                    expanded = false,
-                    onExpandedChange = {},
-                    label = "搜索模型或服务商",
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                )
-                if (pickerState.providerGroups.size > 1) {
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        item(key = "filter:all") {
-                            EtaChoiceChip(
-                                text = "全部",
-                                selected = providerFilter == null,
-                                onClick = { providerFilter = null },
-                            )
-                        }
-                        items(
-                            items = pickerState.providerGroups,
-                            key = { "filter:${it.providerId}" },
-                        ) { group ->
-                            EtaChoiceChip(
-                                text = group.providerName,
-                                selected = providerFilter == group.providerId,
-                                onClick = {
-                                    providerFilter = if (providerFilter == group.providerId) null else group.providerId
-                                },
-                            )
-                        }
-                    }
-                }
-            }
-        }
 
         LazyColumn(
             modifier = Modifier.fillMaxWidth().weight(1f),

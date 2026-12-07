@@ -148,8 +148,6 @@ internal fun SubagentActivityRow(
         }
     }
 
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             val dark = CouiTheme.isDark
             Dialog(
                 visible = showInspector,
@@ -170,21 +168,6 @@ internal fun SubagentActivityRow(
                     failed = failed,
                 )
             }
-        }
-        AppearanceUiStyle.MIUIX -> {
-            OverlayBottomSheet(
-                show = showInspector,
-                title = taskTitle,
-                onDismissRequest = { showInspector = false },
-            ) {
-                SubagentInspectorContent(
-                    snapshot = snapshot,
-                    running = running,
-                    failed = failed,
-                )
-            }
-        }
-    }
 }
 
 @Composable
@@ -231,7 +214,7 @@ private fun SubagentInspectorContent(
     val maxSheetHeight = with(density) { LocalWindowInfo.current.containerSize.height.toDp() } * 0.76f
     var promptExpanded by rememberSaveable(snapshot.subagentId) { mutableStateOf(false) }
     val pulse = rememberDrawPhasePulse(active = running)
-    val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
+    val isCoui = true
 
     Column(
         modifier = Modifier

@@ -44,30 +44,11 @@ internal fun ProviderSection(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             Group(
                 modifier = modifier,
                 title = title,
                 content = content,
             )
-        }
-        AppearanceUiStyle.MIUIX -> {
-            Column(modifier = modifier) {
-                if (title != null) {
-                    SmallTitle(title)
-                }
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp)
-                        .padding(bottom = 12.dp),
-                ) {
-                    content()
-                }
-            }
-        }
-    }
 }
 
 /** 厂商品牌原色图标；资源已经包含适合圆形裁剪的背景与安全区。 */
@@ -85,8 +66,6 @@ private fun ProviderBrandImage(
     @DrawableRes logo: Int,
     modifier: Modifier = Modifier,
 ) {
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             Box(
                 modifier = modifier.size(CouiPageDefaults.iconSize),
                 contentAlignment = Alignment.Center,
@@ -100,19 +79,6 @@ private fun ProviderBrandImage(
                         .clip(CircleShape),
                 )
             }
-        }
-        AppearanceUiStyle.MIUIX -> {
-            Image(
-                painter = painterResource(logo),
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
-                modifier = modifier
-                    .padding(end = 8.dp)
-                    .size(24.dp)
-                    .clip(CircleShape),
-            )
-        }
-    }
 }
 
 @DrawableRes
@@ -139,8 +105,6 @@ internal fun ProviderIcon(
         is CustomProviderSetting -> Icons.Rounded.Dns
         else -> Icons.Rounded.Language
     }
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             val colors = CouiPageDefaults.themeColors()
             Box(
                 modifier = modifier.size(CouiPageDefaults.iconSize),
@@ -153,23 +117,6 @@ internal fun ProviderIcon(
                     tint = colors.summary,
                 )
             }
-        }
-        AppearanceUiStyle.MIUIX -> {
-            Box(
-                modifier = modifier
-                    .padding(end = 8.dp)
-                    .size(24.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    modifier = Modifier.size(22.dp),
-                    tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
-                )
-            }
-        }
-    }
 }
 
 internal enum class TagChipTone { Normal, Emphasized }
@@ -180,7 +127,7 @@ internal fun TagChip(
     text: String,
     tone: TagChipTone = TagChipTone.Normal,
 ) {
-    val uiStyle = LocalUiStyle.current
+    val uiStyle = AppearanceUiStyle.COUI
     val background: Color
     val foreground: Color
     val weight: FontWeight

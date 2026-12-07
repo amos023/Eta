@@ -36,8 +36,6 @@ internal fun MimoAsrConnectionSection(store: SpeechSettingsStore) {
         onApiKey = { store.credential(SpeechCredentialField.MIMO_ASR, it) },
         note = stringResource(R.string.speech_mimo_asr_connection_note),
     ) {
-        when (LocalUiStyle.current) {
-            AppearanceUiStyle.COUI -> {
                 CouiDropdownPreference(
                     title = stringResource(R.string.speech_recognition_language),
                     items = items,
@@ -45,15 +43,5 @@ internal fun MimoAsrConnectionSection(store: SpeechSettingsStore) {
                     onSelectedIndexChange = onLanguageChange,
                 )
                 Divider()
-            }
-            AppearanceUiStyle.MIUIX -> {
-                OverlayDropdownPreference(
-                    title = stringResource(R.string.speech_recognition_language),
-                    items = items,
-                    selectedIndex = config.language.ordinal,
-                    onSelectedIndexChange = onLanguageChange,
-                )
-            }
-        }
     }
 }

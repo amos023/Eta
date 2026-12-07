@@ -67,8 +67,6 @@ internal fun DaemonTasksDialog(
         }
     }
 
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             CouiNoticeDialog(
                 visible = true,
                 title = stringResource(R.string.terminal_daemon_tasks),
@@ -77,17 +75,6 @@ internal fun DaemonTasksDialog(
             ) {
                 body()
             }
-        }
-        AppearanceUiStyle.MIUIX -> {
-            WindowDialog(
-                show = true,
-                title = stringResource(R.string.terminal_daemon_tasks),
-                onDismissRequest = onDismiss,
-            ) {
-                body()
-            }
-        }
-    }
 }
 
 @Composable

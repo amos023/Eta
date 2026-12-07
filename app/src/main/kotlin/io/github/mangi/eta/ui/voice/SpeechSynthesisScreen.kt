@@ -40,8 +40,6 @@ internal fun SpeechSynthesisScreen(onBack: () -> Unit) {
     val settings = store.settings
     val ttsLabels = TtsProvider.entries.map { it.label() }
 
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             CouiScaffoldPage(
                 title = stringResource(R.string.speech_synthesis_title),
                 onBack = onBack,
@@ -72,50 +70,6 @@ internal fun SpeechSynthesisScreen(onBack: () -> Unit) {
                 }
                 CouiPageBottomSpacer()
             }
-        }
-        AppearanceUiStyle.MIUIX -> {
-            MiuixScaffoldPage(
-                title = stringResource(R.string.speech_synthesis_title),
-                onBack = onBack,
-                modifier = Modifier.imePadding(),
-            ) {
-                if (!store.loaded) {
-                    item(key = "loading") { SpeechLoadingState(store.message) }
-                    return@MiuixScaffoldPage
-                }
-                item(key = "service") {
-                    SpeechGroupCard(title = stringResource(R.string.speech_group_service)) {
-                        OverlayDropdownPreference(
-                            title = stringResource(R.string.speech_tts_service),
-                            items = ttsLabels,
-                            selectedIndex = settings.tts.ordinal,
-                            onSelectedIndexChange = { index ->
-                                TtsProvider.entries.getOrNull(index)?.let { store.edit(settings.copy(tts = it)) }
-                            },
-                        )
-                    }
-                }
-                if (settings.tts != TtsProvider.NONE) {
-                    item(key = "connection") {
-                        SpeechConnectionSection(store, synthesis = true)
-                    }
-                    item(key = "voice") {
-                        SpeechVoiceSection(store)
-                    }
-                    item(key = "preview") {
-                        SpeechPreviewSection(store)
-                    }
-                }
-                item(key = "save") {
-                    SpeechSaveBlock(store) {
-                        if (store.settings.tts != TtsProvider.NONE) {
-                            validateSpeechSettings(store.settings, store.credentials, synthesis = true)
-                        }
-                    }
-                }
-            }
-        }
-    }
 }
 
 @Composable
@@ -155,8 +109,6 @@ private fun SpeechPreviewSection(store: SpeechSettingsStore) {
                     },
                 )
             }
-            when (LocalUiStyle.current) {
-                AppearanceUiStyle.COUI -> {
                     val dialogColors = CouiDialogDefaults.themeColors()
                     Divider()
                     CouiPreference(
@@ -167,21 +119,6 @@ private fun SpeechPreviewSection(store: SpeechSettingsStore) {
                         showChevron = false,
                         onClick = onPreviewClick,
                     )
-                }
-                AppearanceUiStyle.MIUIX -> {
-                    BasicComponent(
-                        title = title,
-                        summary = summary,
-                        summaryColor = if (playback.error != null) {
-                            BasicComponentDefaults.summaryColor(color = MiuixTheme.colorScheme.error)
-                        } else {
-                            BasicComponentDefaults.summaryColor()
-                        },
-                        enabled = !store.saving && text.isNotBlank(),
-                        onClick = onPreviewClick,
-                    )
-                }
-            }
         }
         SpeechNote(stringResource(R.string.speech_preview_note))
     }

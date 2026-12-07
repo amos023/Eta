@@ -258,8 +258,6 @@ private fun BrowserOverflowMenu(items: List<DropdownItem>) {
             onClick = { anchor.open { expanded = true } },
             modifier = Modifier.couiMenuAnchor(anchor),
         )
-        when (LocalUiStyle.current) {
-            AppearanceUiStyle.COUI -> {
                 val menuItems = remember(items) {
                     items.mapIndexed { index, item ->
                         CouiMenuItem(
@@ -279,30 +277,6 @@ private fun BrowserOverflowMenu(items: List<DropdownItem>) {
                     },
                     anchor = anchor,
                 )
-            }
-            AppearanceUiStyle.MIUIX -> {
-                WindowListPopup(
-                    show = expanded,
-                    alignment = PopupPositionProvider.Align.End,
-                    onDismissRequest = { expanded = false },
-                ) {
-                    ListPopupColumn {
-                        items.forEachIndexed { index, item ->
-                            DropdownImpl(
-                                item = item,
-                                optionSize = items.size,
-                                isSelected = false,
-                                index = index,
-                                onSelectedIndexChange = {
-                                    expanded = false
-                                    item.onClick?.invoke()
-                                },
-                            )
-                        }
-                    }
-                }
-            }
-        }
     }
 }
 

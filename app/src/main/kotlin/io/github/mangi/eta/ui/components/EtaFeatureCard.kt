@@ -43,8 +43,6 @@ internal fun EtaFeatureCard(
     action: (@Composable () -> Unit)? = null,
     footer: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             val dark = CouiTheme.isDark
             val colors = CouiPageDefaults.themeColors(dark)
             val source = remember { MutableInteractionSource() }
@@ -90,34 +88,4 @@ internal fun EtaFeatureCard(
                 )
                 footer?.invoke(this)
             }
-        }
-        AppearanceUiStyle.MIUIX -> {
-            Card(
-                modifier = modifier.heightIn(min = 136.dp),
-                insideMargin = PaddingValues(16.dp),
-                pressFeedbackType = PressFeedbackType.Sink,
-                showIndication = true,
-                onClick = onClick,
-            ) {
-                Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
-                    icon()
-                    Spacer(Modifier.weight(1f))
-                    action?.invoke()
-                }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = title, style = MiuixTheme.textStyles.body1, fontWeight = FontWeight.Medium,
-                    color = MiuixTheme.colorScheme.onSurfaceContainer,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = summary, style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    maxLines = 3, overflow = TextOverflow.Ellipsis,
-                )
-                footer?.invoke(this)
-            }
-        }
-    }
 }

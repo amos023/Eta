@@ -44,7 +44,7 @@ internal fun LinuxEnvironmentStatusCard(
     actionEnabled: Boolean,
     onAction: () -> Unit,
 ) {
-    val uiStyle = LocalUiStyle.current
+    val uiStyle = AppearanceUiStyle.COUI
     val body: @Composable () -> Unit = {
         Column(
             modifier = if (uiStyle == AppearanceUiStyle.COUI) {
@@ -133,8 +133,6 @@ internal fun LinuxEnvironmentConfiguration(
 ) {
     val distributions = LinuxDistribution.entries
     val backends = listOf(LinuxExecutionBackend.PROOT, LinuxExecutionBackend.CHROOT)
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             Group(title = stringResource(R.string.linux_environment_configuration)) {
                 CouiDropdownPreference(
                     title = stringResource(R.string.linux_distribution_title),
@@ -165,64 +163,6 @@ internal fun LinuxEnvironmentConfiguration(
                     )
                 }
             }
-        }
-        AppearanceUiStyle.MIUIX -> {
-            Card(
-                modifier = Modifier
-                    .padding(horizontal = 12.dp)
-                    .padding(bottom = 12.dp),
-            ) {
-                WindowSpinnerPreference(
-                    title = stringResource(R.string.linux_distribution_title),
-                    items = distributions.map {
-                        DropdownItem(
-                            text = it.displayName(),
-                            summary = stringResource(
-                                when (it) {
-                                    LinuxDistribution.ALPINE -> R.string.linux_distribution_alpine_summary
-                                    LinuxDistribution.DEBIAN -> R.string.linux_distribution_debian_summary
-                                },
-                            ),
-                        )
-                    },
-                    selectedIndex = distributions.indexOf(distribution),
-                    enabled = enabled,
-                    onSelectedIndexChange = { onDistributionSelected(distributions[it]) },
-                )
-                if (rootGranted || backend == LinuxExecutionBackend.CHROOT) {
-                    WindowSpinnerPreference(
-                        title = stringResource(R.string.capability_linux_backend),
-                        items = backends.map {
-                            DropdownItem(
-                                text = it.displayName(),
-                                summary = stringResource(
-                                    when (it) {
-                                        LinuxExecutionBackend.PROOT -> R.string.capability_linux_proot_summary
-                                        LinuxExecutionBackend.CHROOT -> R.string.capability_linux_chroot_summary
-                                    },
-                                ),
-                                enabled = it == LinuxExecutionBackend.PROOT || rootGranted,
-                            )
-                        },
-                        selectedIndex = backends.indexOf(backend),
-                        enabled = enabled,
-                        onSelectedIndexChange = { onBackendSelected(backends[it]) },
-                    )
-                } else {
-                    BasicComponent(
-                        title = stringResource(R.string.capability_linux_backend),
-                        endActions = {
-                            Text(
-                                text = backend.displayName(),
-                                style = MiuixTheme.textStyles.body2,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantActions,
-                            )
-                        },
-                    )
-                }
-            }
-        }
-    }
 }
 
 @Composable

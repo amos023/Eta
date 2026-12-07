@@ -58,8 +58,6 @@ internal fun SkillSwitchRow(
     var showDescription by remember(skill.id) { mutableStateOf(false) }
     val description = skill.description.ifBlank { stringResource(R.string.skills_no_description) }
 
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             val dark = CouiTheme.isDark
             val colors = CouiPageDefaults.themeColors(dark)
             val destructiveColor = CouiDialogDefaults.themeColors(dark).destructive
@@ -144,63 +142,6 @@ internal fun SkillSwitchRow(
                     )
                 },
             )
-        }
-        AppearanceUiStyle.MIUIX -> {
-            BasicComponent(
-                enabled = enabled,
-                onClick = { onToggle(!skill.enabled) },
-                endActions = {
-                    OverlayIconDropdownMenu(
-                        modifier = Modifier.align(Alignment.CenterVertically),
-                        entry = DropdownEntry(
-                            items = listOfNotNull(
-                                DropdownItem(
-                                    text = stringResource(R.string.ui_view_description),
-                                    onClick = { showDescription = true },
-                                ),
-                                onDelete?.let { delete ->
-                                    DropdownItem(
-                                        text = stringResource(R.string.ui_delete_3755f5),
-                                        enabled = enabled,
-                                        onClick = { if (enabled) delete() },
-                                    )
-                                },
-                            ),
-                        ),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.MoreHoriz,
-                            contentDescription = stringResource(R.string.skills_more_named, skill.name),
-                            modifier = Modifier.size(20.dp),
-                            tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Switch(
-                        checked = skill.enabled,
-                        onCheckedChange = onToggle,
-                        enabled = enabled,
-                        modifier = Modifier.align(Alignment.CenterVertically),
-                    )
-                },
-            ) {
-                Text(
-                    text = skill.name,
-                    fontSize = MiuixTheme.textStyles.headline1.fontSize,
-                    fontWeight = FontWeight.Medium,
-                    color = if (enabled) MiuixTheme.colorScheme.onBackground else MiuixTheme.colorScheme.disabledOnSecondaryVariant,
-                )
-                Text(
-                    text = description,
-                    style = MiuixTheme.textStyles.body2,
-                    color = if (enabled) MiuixTheme.colorScheme.onSurfaceVariantSummary else MiuixTheme.colorScheme.disabledOnSecondaryVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
-            }
-        }
-    }
     if (showDescription) {
         ItemDescriptionDialog(
             title = skill.name,

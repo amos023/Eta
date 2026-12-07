@@ -33,8 +33,6 @@ fun PermissionHealthScreen(
     onAction: (PermissionHealthAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             CouiScaffoldPage(
                 title = stringResource(R.string.ui_permission_health_3048bb),
                 onBack = { onAction(PermissionHealthAction.NavigateBack) },
@@ -53,31 +51,6 @@ fun PermissionHealthScreen(
                 }
                 CouiPageBottomSpacer()
             }
-        }
-        AppearanceUiStyle.MIUIX -> {
-            MiuixScaffoldPage(
-                title = stringResource(R.string.ui_permission_health_3048bb),
-                onBack = { onAction(PermissionHealthAction.NavigateBack) },
-                modifier = modifier,
-            ) {
-                item(key = "card") {
-                    SmallTitle(stringResource(R.string.ui_permissions_and_status_35f368))
-                    Card(
-                        modifier = Modifier
-                            .padding(horizontal = 12.dp)
-                            .padding(bottom = 12.dp),
-                    ) {
-                        state.items.forEach { item ->
-                            PermissionItemRow(
-                                item = item,
-                                onActionClick = { onAction(PermissionHealthAction.OpenItemAction(item.id)) },
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
 }
 
 @Composable
@@ -85,8 +58,6 @@ private fun PermissionItemRow(
     item: PermissionHealthItemUi,
     onActionClick: () -> Unit,
 ) {
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             CouiPreference(
                 title = item.title,
                 summary = item.summary.takeIf { it.isNotBlank() },
@@ -94,20 +65,4 @@ private fun PermissionItemRow(
                 valueColor = item.status.color(),
                 onClick = onActionClick,
             )
-        }
-        AppearanceUiStyle.MIUIX -> {
-            ArrowPreference(
-                title = item.title,
-                summary = item.summary.takeIf { it.isNotBlank() },
-                endActions = {
-                    Text(
-                        text = item.status.label(),
-                        fontSize = MiuixTheme.textStyles.body2.fontSize,
-                        color = item.status.color(),
-                    )
-                },
-                onClick = onActionClick,
-            )
-        }
-    }
 }

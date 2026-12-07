@@ -55,8 +55,6 @@ internal fun rememberLocalNetworkPermissionRequest(onResult: () -> Unit): () -> 
             showSettingsGuide = false
             openLocalNetworkPermissionSettings(context)
         }
-        when (LocalUiStyle.current) {
-            AppearanceUiStyle.COUI -> {
                 CouiConfirmDialog(
                     visible = true,
                     title = stringResource(R.string.permission_local_network_title),
@@ -65,23 +63,6 @@ internal fun rememberLocalNetworkPermissionRequest(onResult: () -> Unit): () -> 
                     onConfirm = onConfirmSettings,
                     onDismissRequest = { showSettingsGuide = false },
                 )
-            }
-            AppearanceUiStyle.MIUIX -> {
-                WindowDialog(
-                    show = true,
-                    cornerRadius = DialogDefaults.CornerRadius,
-                    title = stringResource(R.string.permission_local_network_title),
-                    summary = stringResource(R.string.permission_local_network_denied),
-                    onDismissRequest = { showSettingsGuide = false },
-                ) {
-                    MiuixDialogActions(
-                        confirmText = stringResource(R.string.state_ui_go_to_settings_1f2998),
-                        onCancel = { showSettingsGuide = false },
-                        onConfirm = onConfirmSettings,
-                    )
-                }
-            }
-        }
     }
     return {
         when (LocalNetworkPermission.accessState(context)) {

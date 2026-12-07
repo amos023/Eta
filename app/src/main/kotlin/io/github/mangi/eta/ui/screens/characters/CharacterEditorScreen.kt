@@ -55,7 +55,7 @@ internal fun CharacterEditorScreen(
     val card = store.draft
     val pageTitle = if (id == null) "创建角色" else "编辑角色"
     val canSave = !store.busy && store.draftName.isNotBlank()
-    val uiStyle = LocalUiStyle.current
+    val uiStyle = AppearanceUiStyle.COUI
 
     val listContent: LazyListScope.() -> Unit = {
         if (card == null) {
@@ -237,8 +237,6 @@ internal fun CharacterTextField(
     minLines: Int = 2,
     inGroup: Boolean = false,
 ) {
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             val fieldContent: @Composable () -> Unit = {
                 Box(
                     modifier = Modifier
@@ -263,26 +261,11 @@ internal fun CharacterTextField(
                     fieldContent()
                 }
             }
-        }
-        AppearanceUiStyle.MIUIX -> {
-            TextField(
-                value = value,
-                onValueChange = onChange,
-                label = label,
-                useLabelAsPlaceholder = !singleLine,
-                enabled = enabled,
-                singleLine = singleLine,
-                minLines = if (singleLine) 1 else minLines,
-                maxLines = if (singleLine) 1 else Int.MAX_VALUE,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
-            )
-        }
-    }
 }
 
 @Composable
 internal fun CharacterSectionHeader(text: String) {
-    if (LocalUiStyle.current == AppearanceUiStyle.COUI) {
+    if (true) {
         CouiSectionTitle(text = text)
     } else {
         SmallTitle(text)
@@ -291,7 +274,7 @@ internal fun CharacterSectionHeader(text: String) {
 
 @Composable
 internal fun CharacterFieldGroupLabel(text: String) {
-    if (LocalUiStyle.current == AppearanceUiStyle.COUI) {
+    if (true) {
         CouiSectionTitle(text = text)
     } else {
         Text(

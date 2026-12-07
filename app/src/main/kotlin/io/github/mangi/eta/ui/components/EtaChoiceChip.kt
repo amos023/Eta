@@ -44,8 +44,6 @@ internal fun EtaChoiceChip(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             val dark = CouiTheme.isDark
             val colors = CouiPageDefaults.themeColors(dark)
             val source = remember { MutableInteractionSource() }
@@ -90,43 +88,4 @@ internal fun EtaChoiceChip(
                     maxLines = 1,
                 )
             }
-        }
-        AppearanceUiStyle.MIUIX -> {
-            val container by animateColorAsState(
-                targetValue = if (selected) {
-                    MiuixTheme.colorScheme.tertiaryContainer
-                } else {
-                    Color.Transparent
-                },
-                animationSpec = tween(durationMillis = 160),
-                label = "choice_chip_container",
-            )
-            val content by animateColorAsState(
-                targetValue = when {
-                    !enabled -> MiuixTheme.colorScheme.disabledOnSecondaryVariant
-                    selected -> MiuixTheme.colorScheme.onTertiaryContainer
-                    else -> MiuixTheme.colorScheme.onSurface
-                },
-                animationSpec = tween(durationMillis = 160),
-                label = "choice_chip_content",
-            )
-            val border by animateColorAsState(
-                targetValue = if (selected) Color.Transparent else MiuixTheme.colorScheme.dividerLine,
-                animationSpec = tween(durationMillis = 160),
-                label = "choice_chip_border",
-            )
-            Text(
-                text = text,
-                style = MiuixTheme.textStyles.footnote1,
-                color = content,
-                maxLines = 1,
-                modifier = modifier
-                    .semantics { this.selected = selected }
-                    .squircleBorder(width = 1.dp, color = border, cornerRadius = 16.dp)
-                    .squircleSurface(color = container, cornerRadius = 16.dp)
-                    .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-                    .padding(horizontal = 14.dp, vertical = 7.dp),
-            )
-        }
-    }
 }

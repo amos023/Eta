@@ -62,8 +62,6 @@ internal fun LanguagePreference(
         }
     }
 
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             CouiDropdownPreference(
                 title = stringResource(R.string.settings_language),
                 items = labels,
@@ -75,15 +73,4 @@ internal fun LanguagePreference(
                 },
                 onSelectedIndexChange = onSelect,
             )
-        }
-        AppearanceUiStyle.MIUIX -> {
-            OverlayDropdownPreference(
-                title = stringResource(R.string.settings_language),
-                items = labels,
-                selectedIndex = selectedIndex,
-                startAction = startAction,
-                onSelectedIndexChange = onSelect,
-            )
-        }
-    }
 }

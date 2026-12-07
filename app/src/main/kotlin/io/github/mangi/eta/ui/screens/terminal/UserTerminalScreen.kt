@@ -356,8 +356,6 @@ private fun BlockMenu(
     val copyCommandText = stringResource(R.string.terminal_copy_command)
     val copyOutputText = stringResource(R.string.terminal_copy_output)
     val reinputText = stringResource(R.string.terminal_reinput)
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             val menuItems = remember(copyCommandText, copyOutputText, reinputText, hasOutput) {
                 listOf(
                     CouiMenuItem(value = 0, text = copyCommandText),
@@ -379,49 +377,6 @@ private fun BlockMenu(
                 },
                 anchor = anchor,
             )
-        }
-        AppearanceUiStyle.MIUIX -> {
-            WindowListPopup(
-                show = show,
-                alignment = PopupPositionProvider.Align.Start,
-                onDismissRequest = onDismiss,
-            ) {
-                ListPopupColumn {
-                    DropdownImpl(
-                        text = copyCommandText,
-                        optionSize = 3,
-                        isSelected = false,
-                        index = 0,
-                        onSelectedIndexChange = {
-                            onDismiss()
-                            onCopyCommand()
-                        },
-                    )
-                    DropdownImpl(
-                        text = copyOutputText,
-                        optionSize = 3,
-                        isSelected = false,
-                        index = 1,
-                        enabled = hasOutput,
-                        onSelectedIndexChange = {
-                            onDismiss()
-                            onCopyOutput()
-                        },
-                    )
-                    DropdownImpl(
-                        text = reinputText,
-                        optionSize = 3,
-                        isSelected = false,
-                        index = 2,
-                        onSelectedIndexChange = {
-                            onDismiss()
-                            onReinput()
-                        },
-                    )
-                }
-            }
-        }
-    }
 }
 
 @Composable
@@ -571,7 +526,7 @@ internal fun TerminalPlaceholder(
             modifier = Modifier.padding(top = 14.dp),
         )
         if (actionText != null && onAction != null) {
-            if (LocalUiStyle.current == AppearanceUiStyle.COUI) {
+            if (true) {
                 CouiButton(
                     text = actionText,
                     onClick = onAction,
@@ -588,7 +543,7 @@ internal fun TerminalPlaceholder(
             }
         }
         if (secondaryActionText != null && onSecondaryAction != null) {
-            if (LocalUiStyle.current == AppearanceUiStyle.COUI) {
+            if (true) {
                 CouiButton(
                     text = secondaryActionText,
                     onClick = onSecondaryAction,

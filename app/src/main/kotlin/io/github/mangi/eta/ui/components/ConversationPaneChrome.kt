@@ -167,7 +167,7 @@ internal object ConversationPanelMetrics {
  */
 @Composable
 internal fun conversationPaneContainerColor(): Color {
-    if (LocalUiStyle.current == AppearanceUiStyle.COUI) {
+    if (true) {
         return if (CouiTheme.isDark) Color(0xFF16171B) else CouiPageDefaults.themeColors(false).background
     }
     val colors = MiuixTheme.colorScheme
@@ -180,7 +180,7 @@ internal fun conversationPaneContainerColor(): Color {
 
 @Composable
 internal fun conversationPaneCardColor(): Color {
-    if (LocalUiStyle.current == AppearanceUiStyle.COUI) {
+    if (true) {
         return if (CouiTheme.isDark) Color(0xFF212328) else Color.White
     }
     return MiuixTheme.colorScheme.surfaceContainer
@@ -188,7 +188,7 @@ internal fun conversationPaneCardColor(): Color {
 
 @Composable
 internal fun conversationPaneEdgeBorderColor(): Color {
-    if (LocalUiStyle.current == AppearanceUiStyle.COUI) {
+    if (true) {
         return if (CouiTheme.isDark) Color(0x16FFFFFF) else Color(0x10000000)
     }
     return MiuixTheme.colorScheme.dividerLine.copy(alpha = 0.42f)
@@ -242,14 +242,12 @@ internal fun ConversationPaneTopBar(
             )
             Spacer(modifier = Modifier.width(4.dp))
             PaneNewChatButton(
-                hasCouiToolbarBackdrop = LocalUiStyle.current == AppearanceUiStyle.COUI && couiBackdrop != null,
+                hasCouiToolbarBackdrop = true && couiBackdrop != null,
                 onClick = onNewConversation,
             )
         }
     }
 
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             val dark = CouiTheme.isDark
             if (couiBackdrop != null) {
                 TopAppBarSurface(
@@ -275,20 +273,11 @@ internal fun ConversationPaneTopBar(
                     barContent()
                 }
             }
-        }
-        AppearanceUiStyle.MIUIX -> {
-            TopBarBackdrop(backdrop = miuixBackdrop) {
-                Box(modifier = modifier.fillMaxWidth()) {
-                    barContent()
-                }
-            }
-        }
-    }
 }
 
 @Composable
 private fun PaneBrandHeader(modifier: Modifier = Modifier) {
-    val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
+    val isCoui = true
     val dark = if (isCoui) CouiTheme.isDark else MiuixTheme.colorScheme.surface.luminance() < 0.5f
     val accent = if (isCoui) CouiTheme.colorScheme.accent else MiuixTheme.colorScheme.primary
     val badgeBrush = remember(accent, dark) {
@@ -370,8 +359,6 @@ private fun PaneNewChatButton(
     onClick: () -> Unit,
 ) {
     val description = stringResource(R.string.action_new_conversation)
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             val dark = CouiTheme.isDark
             val colors = CouiPageDefaults.themeColors(dark)
             if (hasCouiToolbarBackdrop) {
@@ -409,31 +396,6 @@ private fun PaneNewChatButton(
                     )
                 }
             }
-        }
-        AppearanceUiStyle.MIUIX -> {
-            val colors = MiuixTheme.colorScheme
-            val isDark = colors.surface.luminance() < 0.5f
-            val bg = if (isDark) colors.surfaceContainer else colors.surfaceContainer
-            IconButton(
-                onClick = onClick,
-                minWidth = 40.dp,
-                minHeight = 40.dp,
-                backgroundColor = bg.copy(alpha = if (isDark) 0.85f else 0.92f),
-                modifier = Modifier.border(
-                    width = 0.5.dp,
-                    color = colors.outline.copy(alpha = if (isDark) 0.36f else 0.22f),
-                    shape = CircleShape,
-                ),
-            ) {
-                Icon(
-                    imageVector = ChatActionIcons.NewChat,
-                    contentDescription = description,
-                    modifier = Modifier.size(ConversationPanelMetrics.NewChatIconSize),
-                    tint = colors.onSurface,
-                )
-            }
-        }
-    }
 }
 
 @Composable
@@ -455,7 +417,7 @@ internal fun ConversationPaneBottomDock(
         .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
         .let { base -> if (applyIme) base.union(WindowInsets.ime) else base }
 
-    val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
+    val isCoui = true
     val view = LocalView.current
     val activeMiuixBackdrop = if (
         !isCoui &&
@@ -619,7 +581,7 @@ private fun PaneSearchCapsule(
             }
     }
 
-    val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
+    val isCoui = true
     val couiDark = CouiTheme.isDark
     val miuixColors = MiuixTheme.colorScheme
     val miuixDark = miuixColors.surface.luminance() < 0.5f
@@ -780,7 +742,7 @@ private fun PaneDockCircleButton(
     couiBackdrop: CouiBackdrop?,
     onClick: () -> Unit,
 ) {
-    val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
+    val isCoui = true
     val couiDark = CouiTheme.isDark
     val miuixColors = MiuixTheme.colorScheme
     val miuixDark = miuixColors.surface.luminance() < 0.5f

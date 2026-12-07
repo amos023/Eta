@@ -41,8 +41,6 @@ internal fun ListEmptyState(
     icon: ImageVector? = null,
     action: (@Composable () -> Unit)? = null,
 ) {
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             val colors = CouiPageDefaults.themeColors()
             Column(
                 modifier = modifier
@@ -87,50 +85,4 @@ internal fun ListEmptyState(
                     it()
                 }
             }
-        }
-        AppearanceUiStyle.MIUIX -> {
-            val colors = MiuixTheme.colorScheme
-            Column(
-                modifier = modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 40.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                icon?.let {
-                    Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .squircleBackground(colors.surfaceContainerHigh, 16.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = it,
-                            contentDescription = null,
-                            modifier = Modifier.size(24.dp),
-                            tint = colors.onSurfaceVariantSummary,
-                        )
-                    }
-                    Spacer(Modifier.height(6.dp))
-                }
-                Text(
-                    text = title,
-                    style = if (summary != null) MiuixTheme.textStyles.body1 else MiuixTheme.textStyles.body2,
-                    fontWeight = if (summary != null) FontWeight.Medium else null,
-                    color = if (summary != null) colors.onSurface else colors.onSurfaceVariantSummary,
-                    textAlign = TextAlign.Center,
-                )
-                summary?.let {
-                    Text(
-                        text = it,
-                        style = MiuixTheme.textStyles.body2,
-                        color = colors.onSurfaceVariantSummary,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-                action?.let {
-                    Spacer(Modifier.height(10.dp))
-                    it()
-                }
-            }
-        }
-    }
 }

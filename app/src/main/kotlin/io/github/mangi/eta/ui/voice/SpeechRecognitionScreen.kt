@@ -62,8 +62,6 @@ internal fun SpeechRecognitionScreen(onBack: () -> Unit, onOpenOss: () -> Unit) 
         AsrProvider.DOUBAO, AsrProvider.MIMO, AsrProvider.LOCAL -> false
     }
 
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             CouiScaffoldPage(
                 title = stringResource(R.string.speech_recognition_title),
                 onBack = onBack,
@@ -123,88 +121,6 @@ internal fun SpeechRecognitionScreen(onBack: () -> Unit, onOpenOss: () -> Unit) 
                 }
                 CouiPageBottomSpacer()
             }
-        }
-        AppearanceUiStyle.MIUIX -> {
-            MiuixScaffoldPage(
-                title = stringResource(R.string.speech_recognition_title),
-                onBack = onBack,
-                modifier = Modifier.imePadding(),
-            ) {
-                if (!store.loaded) {
-                    item(key = "loading") { SpeechLoadingState(store.message) }
-                    return@MiuixScaffoldPage
-                }
-                item(key = "recognition_enabled") {
-                    SpeechGroupCard {
-                        SwitchPreference(
-                            title = stringResource(R.string.speech_recognition_enabled),
-                            checked = settings.recognitionEnabled,
-                            onCheckedChange = { store.edit(settings.copy(recognitionEnabled = it)) },
-                        )
-                    }
-                }
-                if (settings.recognitionEnabled) {
-                    item(key = "service") {
-                        Column {
-                            SpeechGroupCard(title = stringResource(R.string.speech_group_service)) {
-                                OverlayDropdownPreference(
-                                    title = stringResource(R.string.speech_service_and_model),
-                                    items = asrLabels,
-                                    selectedIndex = settings.asr.ordinal,
-                                    onSelectedIndexChange = { index ->
-                                        AsrProvider.entries.getOrNull(index)?.let { store.edit(settings.copy(asr = it)) }
-                                    },
-                                )
-                            }
-                            SpeechNote(stringResource(asrNoteRes))
-                        }
-                    }
-                    item(key = "connection") {
-                        SpeechConnectionSection(store, synthesis = false)
-                    }
-                    if (showQwenLanguage) {
-                        item(key = "language") {
-                            SpeechGroupCard {
-                                SpeechFieldColumn {
-                                    SpeechField(
-                                        label = stringResource(R.string.speech_language_hint),
-                                        value = settings.language,
-                                        onChange = { store.edit(settings.copy(language = it.trim())) },
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    item(key = "result") {
-                        SpeechResultSection(store)
-                    }
-                    if (settings.asr == AsrProvider.QWEN_FILE) {
-                        item(key = "oss") {
-                            SpeechGroupCard {
-                                ArrowPreference(
-                                    title = stringResource(R.string.speech_oss_title),
-                                    summary = settings.oss.bucket.ifBlank { stringResource(R.string.speech_oss_configure) },
-                                    onClick = onOpenOss,
-                                )
-                            }
-                        }
-                    }
-                    item(key = "test") {
-                        SpeechRecognitionTestSection(store)
-                    }
-                } else {
-                    item(key = "recognition_disabled_note") {
-                        SpeechNote(stringResource(R.string.speech_recognition_disabled_note))
-                    }
-                }
-                item(key = "save") {
-                    SpeechSaveBlock(store) {
-                        validateSpeechSettings(store.settings, store.credentials, synthesis = false)
-                    }
-                }
-            }
-        }
-    }
 }
 
 @Composable
@@ -222,7 +138,7 @@ private fun SpeechResultSection(store: SpeechSettingsStore) {
     val selectedOptionIndex = options.indexOf(settings.autoSendSilenceMs)
         .takeIf { it >= 0 }
         ?: options.indexOf(SpeechSettings.DEFAULT_AUTO_SEND_SILENCE_MS)
-    val uiStyle = LocalUiStyle.current
+    val uiStyle = AppearanceUiStyle.COUI
 
     Column {
         SpeechGroupCard(title = stringResource(R.string.speech_group_result)) {
@@ -368,8 +284,6 @@ private fun SpeechRecognitionTestSection(store: SpeechSettingsStore) {
 
     Column {
         SpeechGroupCard(title = stringResource(R.string.speech_test_recognition)) {
-            when (LocalUiStyle.current) {
-                AppearanceUiStyle.COUI -> {
                     CouiPreference(
                         title = title,
                         summary = summary,
@@ -390,30 +304,6 @@ private fun SpeechRecognitionTestSection(store: SpeechSettingsStore) {
                         },
                         onClick = { if (state.active) store.recognition.finish() else request() },
                     )
-                }
-                AppearanceUiStyle.MIUIX -> {
-                    BasicComponent(
-                        title = title,
-                        summary = summary,
-                        summaryColor = BasicComponentDefaults.summaryColor(
-                            color = if (state.error != null) StatusError else MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        ),
-                        enabled = !store.saving,
-                        onClick = { if (state.active) store.recognition.finish() else request() },
-                        endActions = if (state.active) {
-                            {
-                                TextButton(
-                                    text = stringResource(R.string.action_cancel),
-                                    onClick = { store.recognition.cancel() },
-                                    minWidth = 0.dp,
-                                    minHeight = 32.dp,
-                                    insideMargin = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                )
-                            }
-                        } else null,
-                    )
-                }
-            }
         }
         SpeechNote(stringResource(R.string.speech_test_note))
     }

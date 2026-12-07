@@ -152,7 +152,7 @@ internal fun AgentTopBarChatHeader(
     val currentModel = selected?.displayName ?: stringResource(R.string.model_not_selected)
     val switchModelDescription = stringResource(R.string.model_switch_current, currentModel)
     val anchor = rememberCouiMenuAnchor()
-    val uiStyle = LocalUiStyle.current
+    val uiStyle = AppearanceUiStyle.COUI
     val isCoui = uiStyle == AppearanceUiStyle.COUI
     val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
     val ink = MiuixTheme.colorScheme.onSurface.copy(alpha = 1f)
@@ -535,7 +535,7 @@ private fun ModelSheetContent(
     val selectedId = select.pendingId ?: state.selectedModel?.id
     val density = LocalDensity.current
     val sheetHeight = with(density) { LocalWindowInfo.current.containerSize.height.toDp() } * 0.68f
-    val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
+    val isCoui = true
     val context = LocalContext.current
     // 这些提示都在协程/回调里弹，拿不到 composable 作用域；
     // 先在这里取好文案，避免在回调里用 LocalContext 取资源（lint: LocalContextGetResourceValueCall）。
@@ -617,30 +617,12 @@ private fun ModelSheetContent(
             .height(sheetHeight)
             .then(if (isCoui) Modifier else Modifier.navigationBarsPadding()),
     ) {
-        when (LocalUiStyle.current) {
-            AppearanceUiStyle.COUI -> {
                 CouiSearchBarBox(
                     query = query,
                     onQueryChange = { query = it },
                     placeholder = stringResource(R.string.ui_search_model_df5586),
                     backgroundColor = Color.Transparent,
                 )
-            }
-            AppearanceUiStyle.MIUIX -> {
-                InputField(
-                    query = query,
-                    onQueryChange = { query = it },
-                    onSearch = {},
-                    expanded = false,
-                    onExpandedChange = {},
-                    label = stringResource(R.string.ui_search_model_df5586),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                        .padding(top = 4.dp, bottom = 8.dp),
-                )
-            }
-        }
         LazyColumn(
             state = listState,
             contentPadding = PaddingValues(top = 6.dp, bottom = 104.dp),
@@ -858,7 +840,7 @@ private fun ModelGroupCaption(
     onOpenConsole: () -> Unit = {},
 ) {
     val title = name.ifBlank { "未命名服务商" }
-    val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
+    val isCoui = true
     val colors = CouiPageDefaults.themeColors(CouiTheme.isDark)
     val color = if (isCoui) colors.summary else MiuixTheme.colorScheme.onSurfaceVariantSummary
     // 与服务商卡片内图标的左缘对齐，标题不会比图标更靠外。

@@ -978,8 +978,6 @@ fun AgentAppRoot(
     }
 
     characterStore.notice?.let { notice ->
-        when (LocalUiStyle.current) {
-            AppearanceUiStyle.COUI -> {
                 CouiNoticeDialog(
                     visible = true,
                     title = "角色",
@@ -987,27 +985,10 @@ fun AgentAppRoot(
                     confirmText = "知道了",
                     onDismissRequest = characterStore::dismissNotice,
                 )
-            }
-            AppearanceUiStyle.MIUIX -> {
-                WindowDialog(
-                    show = true,
-                    title = "角色",
-                    summary = notice,
-                    cornerRadius = DialogDefaults.CornerRadius,
-                    onDismissRequest = characterStore::dismissNotice,
-                ) {
-                    top.yukonga.miuix.kmp.basic.TextButton(
-                        text = "知道了", onClick = characterStore::dismissNotice, modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            }
-        }
     }
 
     conversationRenameTarget?.let { conversation ->
         var renameInput by remember(conversation.id) { mutableStateOf(conversation.title) }
-        when (LocalUiStyle.current) {
-            AppearanceUiStyle.COUI -> {
                 CouiInputDialog(
                     visible = true,
                     title = stringResource(R.string.conversation_rename_title),
@@ -1022,36 +1003,6 @@ fun AgentAppRoot(
                     },
                     onDismissRequest = { conversationRenameTarget = null },
                 )
-            }
-            AppearanceUiStyle.MIUIX -> {
-                WindowDialog(
-                    show = true,
-                    cornerRadius = DialogDefaults.CornerRadius,
-                    title = stringResource(R.string.conversation_rename_title),
-                    onDismissRequest = { conversationRenameTarget = null },
-                ) {
-                    Column {
-                        TextField(
-                            value = renameInput,
-                            onValueChange = { renameInput = it },
-                            label = stringResource(R.string.conversation_rename_hint),
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        MiuixDialogActions(
-                            confirmText = stringResource(R.string.action_save),
-                            confirmEnabled = renameInput.isNotBlank(),
-                            onCancel = { conversationRenameTarget = null },
-                            onConfirm = {
-                                agentState.renameConversation(conversation.id, renameInput)
-                                conversationRenameTarget = null
-                            },
-                            modifier = Modifier.padding(top = 16.dp),
-                        )
-                    }
-                }
-            }
-        }
     }
 
     conversationDeleteTarget?.let { conversation ->
@@ -1068,8 +1019,6 @@ fun AgentAppRoot(
             agentState.deleteConversation(conversation.id)
             conversationDeleteTarget = null
         }
-        when (LocalUiStyle.current) {
-            AppearanceUiStyle.COUI -> {
                 CouiConfirmDialog(
                     visible = true,
                     title = stringResource(R.string.conversation_delete_title),
@@ -1079,24 +1028,6 @@ fun AgentAppRoot(
                     onConfirm = onConfirmDelete,
                     onDismissRequest = { conversationDeleteTarget = null },
                 )
-            }
-            AppearanceUiStyle.MIUIX -> {
-                WindowDialog(
-                    show = true,
-                    cornerRadius = DialogDefaults.CornerRadius,
-                    title = stringResource(R.string.conversation_delete_title),
-                    summary = message,
-                    onDismissRequest = { conversationDeleteTarget = null },
-                ) {
-                    MiuixDialogActions(
-                        confirmText = confirmText,
-                        destructive = true,
-                        onCancel = { conversationDeleteTarget = null },
-                        onConfirm = onConfirmDelete,
-                    )
-                }
-            }
-        }
     }
 
     messageDeleteTarget?.let { target ->
@@ -1113,8 +1044,6 @@ fun AgentAppRoot(
             agentState.deleteMessageTurn(target.messageId)
             messageDeleteTarget = null
         }
-        when (LocalUiStyle.current) {
-            AppearanceUiStyle.COUI -> {
                 CouiConfirmDialog(
                     visible = true,
                     title = stringResource(R.string.conversation_delete_message_title),
@@ -1124,24 +1053,6 @@ fun AgentAppRoot(
                     onConfirm = onConfirmDeleteMessage,
                     onDismissRequest = { messageDeleteTarget = null },
                 )
-            }
-            AppearanceUiStyle.MIUIX -> {
-                WindowDialog(
-                    show = true,
-                    cornerRadius = DialogDefaults.CornerRadius,
-                    title = stringResource(R.string.conversation_delete_message_title),
-                    summary = summary,
-                    onDismissRequest = { messageDeleteTarget = null },
-                ) {
-                    MiuixDialogActions(
-                        confirmText = stringResource(R.string.action_delete),
-                        destructive = true,
-                        onCancel = { messageDeleteTarget = null },
-                        onConfirm = onConfirmDeleteMessage,
-                    )
-                }
-            }
-        }
     }
 
     messageRegenerateTarget?.let { target ->
@@ -1158,8 +1069,6 @@ fun AgentAppRoot(
             agentState.regenerateMessage(target.messageId)
             messageRegenerateTarget = null
         }
-        when (LocalUiStyle.current) {
-            AppearanceUiStyle.COUI -> {
                 CouiConfirmDialog(
                     visible = true,
                     title = stringResource(R.string.conversation_regenerate_title),
@@ -1169,24 +1078,6 @@ fun AgentAppRoot(
                     onConfirm = onConfirmRegenerate,
                     onDismissRequest = { messageRegenerateTarget = null },
                 )
-            }
-            AppearanceUiStyle.MIUIX -> {
-                WindowDialog(
-                    show = true,
-                    cornerRadius = DialogDefaults.CornerRadius,
-                    title = stringResource(R.string.conversation_regenerate_title),
-                    summary = summary,
-                    onDismissRequest = { messageRegenerateTarget = null },
-                ) {
-                    MiuixDialogActions(
-                        confirmText = stringResource(R.string.action_regenerate),
-                        destructive = true,
-                        onCancel = { messageRegenerateTarget = null },
-                        onConfirm = onConfirmRegenerate,
-                    )
-                }
-            }
-        }
     }
 }
 

@@ -61,8 +61,6 @@ internal fun ProviderAccountControls(
         }
     }
 
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             CouiPreference(
                 title = title,
                 summary = summary,
@@ -124,46 +122,6 @@ internal fun ProviderAccountControls(
                     }
                 }
             }
-        }
-        AppearanceUiStyle.MIUIX -> {
-            BasicComponent(title = title, summary = summary)
-            Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
-                prompt?.userCode?.let { userCode ->
-                    SelectionContainer {
-                        Text(
-                            text = userCode,
-                            style = MiuixTheme.textStyles.headline1,
-                            modifier = Modifier.padding(bottom = 12.dp),
-                        )
-                    }
-                }
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (state.isBusy) {
-                        if (prompt != null) {
-                            TextButton(text = "打开浏览器", onClick = onOpenBrowser, modifier = Modifier.weight(1f))
-                        }
-                        if (state.phase in setOf(ProviderLoginPhase.Saving, ProviderLoginPhase.Authorizing, ProviderLoginPhase.SyncingModels)) {
-                            TextButton(text = "取消", onClick = onCancel, modifier = Modifier.weight(1f))
-                        }
-                    } else {
-                        if (needsLogin) {
-                            TextButton(
-                                text = if (loggedIn) "重新授权" else "使用 $brand 登录",
-                                enabled = enabled,
-                                onClick = onLogin,
-                                modifier = Modifier.weight(1f),
-                            )
-                        } else if (authMode == ProviderAuthModes.OPENAI_CHATGPT) {
-                            TextButton(text = "管理用量", enabled = enabled, onClick = onManageUsage, modifier = Modifier.weight(1f))
-                        }
-                        if (loggedIn) {
-                            TextButton(text = "退出登录", enabled = enabled, onClick = onDisconnect, modifier = Modifier.weight(1f))
-                        }
-                    }
-                }
-            }
-        }
-    }
 }
 
 internal fun openProviderAccountLink(context: Context, url: String): String? = try {

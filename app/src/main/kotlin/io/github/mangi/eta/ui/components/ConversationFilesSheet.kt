@@ -176,8 +176,6 @@ internal fun ConversationFilesSheet(
 ) {
     if (!visible) return
     val dark = CouiTheme.isDark
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             Dialog(
                 visible = true,
                 onDismissRequest = onDismissRequest,
@@ -197,22 +195,6 @@ internal fun ConversationFilesSheet(
                     onLaunch = onDismissRequest,
                 )
             }
-        }
-        AppearanceUiStyle.MIUIX -> {
-            OverlayBottomSheet(
-                show = true,
-                title = stringResource(R.string.conversation_files_title),
-                onDismissRequest = onDismissRequest,
-                insideMargin = DpSize(0.dp, 0.dp),
-            ) {
-                FilesContent(
-                    files = files,
-                    onOpen = onOpen,
-                    onLaunch = onDismissRequest,
-                )
-            }
-        }
-    }
 }
 
 private enum class ConversationFileCategory {
@@ -454,7 +436,7 @@ private fun ImageFileTile(entry: ConversationFileEntry, onClick: (ConversationFi
 @Composable
 private fun FileRow(entry: ConversationFileEntry, onClick: (ConversationFileEntry) -> Unit) {
     val reference = entry.reference
-    val uiStyle = LocalUiStyle.current
+    val uiStyle = AppearanceUiStyle.COUI
     val meta = remember(reference, entry.imageDataUrl) {
         if (entry.imageDataUrl.isNotBlank()) {
             imageMetaLabel(entry.imageDataUrl)

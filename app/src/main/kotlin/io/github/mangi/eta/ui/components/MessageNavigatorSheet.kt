@@ -102,8 +102,6 @@ internal fun MessageNavigatorSheet(
     if (!visible) return
     var query by remember { mutableStateOf("") }
     val dark = CouiTheme.isDark
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             Dialog(
                 visible = true,
                 onDismissRequest = onDismissRequest,
@@ -125,24 +123,6 @@ internal fun MessageNavigatorSheet(
                     onJumpToLatest = onJumpToLatest,
                 )
             }
-        }
-        AppearanceUiStyle.MIUIX -> {
-            OverlayBottomSheet(
-                show = true,
-                title = stringResource(R.string.message_nav_title),
-                onDismissRequest = onDismissRequest,
-                insideMargin = DpSize(0.dp, 0.dp),
-            ) {
-                MessageNavContent(
-                    items = items,
-                    query = query,
-                    onQueryChange = { query = it },
-                    onJump = onJump,
-                    onJumpToLatest = onJumpToLatest,
-                )
-            }
-        }
-    }
 }
 
 @Composable
@@ -154,7 +134,7 @@ private fun MessageNavContent(
     onJumpToLatest: () -> Unit,
 ) {
     val colors = CouiPageDefaults.themeColors(CouiTheme.isDark)
-    val uiStyle = LocalUiStyle.current
+    val uiStyle = AppearanceUiStyle.COUI
     val rowInteraction = remember { MutableInteractionSource() }
     val keyword = query.trim()
     val filtered = remember(items, keyword) {

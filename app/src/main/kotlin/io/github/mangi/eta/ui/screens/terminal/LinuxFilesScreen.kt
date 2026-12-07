@@ -121,7 +121,7 @@ internal fun LinuxFilesScreen(
         isBackEnabled = openFilePath != null,
         onBackCompleted = { closeFile() },
     )
-    val uiStyle = LocalUiStyle.current
+    val uiStyle = AppearanceUiStyle.COUI
 
     val listContent: LazyListScope.() -> Unit = {
         when {
@@ -328,8 +328,6 @@ private fun FileRow(
 ) {
     val icon = if (isDir) Icons.Rounded.Folder else Icons.AutoMirrored.Rounded.InsertDriveFile
     EtaPreferenceGroupItem(isFirst = isFirst, isLast = isLast, hasLeadingIcon = true) {
-        when (LocalUiStyle.current) {
-            AppearanceUiStyle.COUI -> {
                 val colors = CouiPageDefaults.themeColors()
                 CouiPreference(
                     title = name,
@@ -342,22 +340,5 @@ private fun FileRow(
                     },
                     onClick = onClick,
                 )
-            }
-            AppearanceUiStyle.MIUIX -> {
-                BasicComponent(
-                    title = name,
-                    summary = summary,
-                    startAction = {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = null,
-                            modifier = Modifier.padding(end = 8.dp).size(24.dp),
-                            tint = if (isDir) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceVariantActions,
-                        )
-                    },
-                    onClick = onClick,
-                )
-            }
-        }
     }
 }

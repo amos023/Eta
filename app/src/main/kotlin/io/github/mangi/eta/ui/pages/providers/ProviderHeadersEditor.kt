@@ -69,8 +69,6 @@ internal fun ProviderHeadersSection(
 ) {
     ProviderSection(title = "自定义请求头") {
         val chevronRotation by animateFloatAsState(if (expanded) 180f else 0f)
-        when (LocalUiStyle.current) {
-            AppearanceUiStyle.COUI -> {
                 val colors = CouiPageDefaults.themeColors()
                 CouiPreference(
                     title = if (headers.isEmpty()) "未设置" else "已设置 ${headers.size} 项",
@@ -114,54 +112,6 @@ internal fun ProviderHeadersSection(
                         onClick = { onHeadersChange(headers + ProviderHeaderDraft()) },
                     )
                 }
-            }
-            AppearanceUiStyle.MIUIX -> {
-                BasicComponent(
-                    title = if (headers.isEmpty()) "未设置" else "已设置 ${headers.size} 项",
-                    summary = "可覆盖 User-Agent；认证与传输请求头由系统管理。",
-                    endActions = {
-                        Icon(
-                            imageVector = Icons.Rounded.ExpandMore,
-                            contentDescription = if (expanded) "收起" else "展开",
-                            tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
-                            modifier = Modifier.rotate(chevronRotation),
-                        )
-                    },
-                    onClick = { onExpandedChange(!expanded) },
-                )
-                if (expanded) {
-                    headers.forEach { row ->
-                        ProviderHeaderRow(
-                            row = row,
-                            onNameChange = { value ->
-                                onHeadersChange(headers.map {
-                                    if (it.id == row.id) it.copy(header = it.header.copy(name = value)) else it
-                                })
-                            },
-                            onValueChange = { value ->
-                                onHeadersChange(headers.map {
-                                    if (it.id == row.id) it.copy(header = it.header.copy(value = value)) else it
-                                })
-                            },
-                            onRemove = { onHeadersChange(headers.filterNot { it.id == row.id }) },
-                        )
-                    }
-                    BasicComponent(
-                        title = "添加请求头",
-                        titleColor = BasicComponentDefaults.titleColor(color = MiuixTheme.colorScheme.primary),
-                        startAction = {
-                            Icon(
-                                imageVector = Icons.Rounded.Add,
-                                contentDescription = null,
-                                tint = MiuixTheme.colorScheme.primary,
-                                modifier = Modifier.padding(end = 8.dp),
-                            )
-                        },
-                        onClick = { onHeadersChange(headers + ProviderHeaderDraft()) },
-                    )
-                }
-            }
-        }
     }
 }
 
@@ -173,8 +123,6 @@ private fun ProviderHeaderRow(
     onRemove: () -> Unit,
 ) {
     var visible by remember(row.id) { mutableStateOf(false) }
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             val colors = CouiPageDefaults.themeColors()
             Row(
                 modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 6.dp),
@@ -230,52 +178,4 @@ private fun ProviderHeaderRow(
                     )
                 }
             }
-        }
-        AppearanceUiStyle.MIUIX -> {
-            Row(
-                modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    TextField(
-                        value = row.header.name,
-                        onValueChange = onNameChange,
-                        label = "名称",
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    TextField(
-                        value = row.header.value,
-                        onValueChange = onValueChange,
-                        label = "值",
-                        singleLine = true,
-                        visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
-                        trailingIcon = {
-                            IconButton(onClick = { visible = !visible }) {
-                                Icon(
-                                    imageVector = if (visible) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
-                                    contentDescription = if (visible) {
-                                        stringResource(R.string.page_hide_bb0e7e)
-                                    } else {
-                                        stringResource(R.string.page_show_71b677)
-                                    },
-                                )
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                IconButton(onClick = onRemove) {
-                    Icon(
-                        imageVector = Icons.Rounded.Delete,
-                        contentDescription = stringResource(R.string.ui_delete_3755f5),
-                        tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
-                    )
-                }
-            }
-        }
-    }
 }

@@ -25,8 +25,6 @@ internal fun EtaPreferenceGroupItem(
     hasLeadingIcon: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
             CouiGroupItem(
                 isFirst = isFirst,
                 isLast = isLast,
@@ -34,32 +32,4 @@ internal fun EtaPreferenceGroupItem(
                 hasLeadingIcon = hasLeadingIcon,
                 content = content,
             )
-        }
-        AppearanceUiStyle.MIUIX -> {
-            val colors = MiuixTheme.colorScheme
-            val radius = CardDefaults.CornerRadius
-            val surface = if (isFirst || isLast) {
-                Modifier.squircleSurface(
-                    color = colors.surfaceContainer,
-                    topStart = if (isFirst) radius else 0.dp,
-                    topEnd = if (isFirst) radius else 0.dp,
-                    bottomStart = if (isLast) radius else 0.dp,
-                    bottomEnd = if (isLast) radius else 0.dp,
-                )
-            } else {
-                Modifier.background(colors.surfaceContainer)
-            }
-            CompositionLocalProvider(LocalContentColor provides colors.onSurfaceContainer) {
-                Column(
-                    modifier = modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp)
-                        .padding(bottom = if (isLast) 12.dp else 0.dp)
-                        .then(surface),
-                ) {
-                    content()
-                }
-            }
-        }
-    }
 }
