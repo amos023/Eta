@@ -201,6 +201,13 @@ fun AgentAppRoot(
     }
 
     var conversationPaneOpen by rememberSaveable { mutableStateOf(false) }
+    // 每次要求关闭侧栏就 +1。只看布尔值不够：内外状态一旦不同步，把 false 再赋一次
+    // 不会产生任何变化，界面就停在打开状态——快速点会话时偶发不关正是这条路径。
+    var conversationPaneCloseEpoch by remember { mutableStateOf(0) }
+    fun closeConversationPane() {
+        conversationPaneOpen = false
+        conversationPaneCloseEpoch += 1
+    }
     var conversationRenameTarget by remember { mutableStateOf<ConversationSummaryUi?>(null) }
     var conversationDeleteTarget by remember { mutableStateOf<ConversationSummaryUi?>(null) }
     var conversationExportTarget by remember { mutableStateOf<ConversationSummaryUi?>(null) }
@@ -248,7 +255,7 @@ fun AgentAppRoot(
     LaunchedEffect(requestedConversationId) {
         val conversationId = requestedConversationId ?: return@LaunchedEffect
         agentState.selectConversation(conversationId)
-        conversationPaneOpen = false
+        closeConversationPane()
         navigator.popToHome()
         onRequestedConversationOpened()
     }
@@ -257,7 +264,7 @@ fun AgentAppRoot(
         val request = requestedArchivedConversation ?: return@LaunchedEffect
         // 外部入口的结果要先导入归档才有会话；找不到时停在当前界面，不切到无关的会话。
         if (agentState.openArchivedConversation(request.source, request.conversationKey)) {
-            conversationPaneOpen = false
+            closeConversationPane()
             navigator.popToHome()
         }
         onArchivedConversationOpened()
@@ -267,7 +274,7 @@ fun AgentAppRoot(
         val conversationKey = assistantConversationKey ?: return@LaunchedEffect
         val opened = agentState.openAssistantConversation(conversationKey)
         if (opened) {
-            conversationPaneOpen = false
+            closeConversationPane()
             // 接管落到主聊天舞台：与主界面同一页面、同一侧边对话列表，不再开独立对话页。
             navigator.popToHome()
         }
@@ -277,7 +284,7 @@ fun AgentAppRoot(
     LaunchedEffect(sharedContent) {
         val request = sharedContent ?: return@LaunchedEffect
         focusManager.clearFocus()
-        conversationPaneOpen = false
+        closeConversationPane()
         if (backStack.lastOrNull() != AppRoute.Home) {
             navigator.popToHome()
             navigationResetKey++
@@ -304,14 +311,14 @@ fun AgentAppRoot(
         focusManager.clearFocus()
         agentState.selectConversation(conversationId)
         navigator.popToHome()
-        conversationPaneOpen = false
+        closeConversationPane()
     }
 
     fun createConversation() {
         focusManager.clearFocus()
         agentState.createConversation()
         navigator.popToHome()
-        conversationPaneOpen = false
+        closeConversationPane()
     }
 
     fun openConversationBrowser() {
@@ -337,9 +344,10 @@ fun AgentAppRoot(
             isCurrentRoute = backStack.lastOrNull() == route,
             conversationPaneState = agentState.conversationPaneState,
             isConversationPaneOpen = conversationPaneOpen,
+            conversationPaneCloseEpoch = conversationPaneCloseEpoch,
             onBack = { popRoute() },
             onOpenConversationPane = { conversationPaneOpen = true },
-            onDismissConversationPane = { conversationPaneOpen = false },
+            onDismissConversationPane = { closeConversationPane() },
             onSearchConversations = { query -> agentState.updateSearchQuery(query) },
             onNewConversation = { createConversation() },
             onOpenTerminal = { pushRoute(AppRoute.Terminal) },
@@ -367,7 +375,7 @@ fun AgentAppRoot(
             onSelectConversation = { conversationId ->
                 selectConversation(conversationId)
                 // 选中会话后收起侧栏，否则会停在抽屉里看不到对话内容。
-                conversationPaneOpen = false
+                closeConversationPane()
             },
             onConversationTogglePin = { conversation ->
                 agentState.toggleConversationPin(conversation.id)
@@ -606,7 +614,7 @@ fun AgentAppRoot(
                             return@CharacterDetailScreen
                         }
                         agentState.startCharacterConversation(binding, greeting)
-                        conversationPaneOpen = false
+                        closeConversationPane()
                         navigator.popToHome()
                         // 开始新故事直接呈现首页；重置导航呈现态，避免多层退栈扫过角色列表。
                         navigationResetKey++

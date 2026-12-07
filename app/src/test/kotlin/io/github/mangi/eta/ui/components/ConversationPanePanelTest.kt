@@ -140,6 +140,7 @@ class ConversationPanePanelTest {
                     ConversationSidePaneScaffold(
                         state = paneState,
                         visible = true,
+                        closeEpoch = 0,
                         backHandlerEnabled = true,
                         onOpen = {},
                         onDismiss = {},
@@ -304,6 +305,7 @@ class ConversationPanePanelTest {
                             searchQuery = "",
                         ),
                         visible = true,
+                        closeEpoch = 0,
                         backHandlerEnabled = true,
                         onOpen = {},
                         onDismiss = {},
