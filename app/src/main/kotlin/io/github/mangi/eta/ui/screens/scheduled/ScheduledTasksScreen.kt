@@ -553,3 +553,11 @@ private val TEMPLATES = listOf(
         ),
     ),
 )
+
+private val DELIVERY_MODES = listOf(
+    ScheduledTaskDeliveryMode.ALWAYS,
+    ScheduledTaskDeliveryMode.ON_CHANGE,
+    ScheduledTaskDeliveryMode.SILENT,
+)
+
+private val DELIVERY_LABELS = listOf("每次完成后通知", "仅变动提醒", "静默归档")
