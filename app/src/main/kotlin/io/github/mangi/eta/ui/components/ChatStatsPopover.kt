@@ -257,6 +257,14 @@ internal fun ContextUsageStatsPopoverPopup(
                         reasoningTokens = stats.reasoningTokens,
                     )
                 }
+                // 花费只能按「当前模型的单价」估算：消息里没有记录每条用的是哪个模型，
+                // 会话中途换过模型时会有偏差，所以文案只说约数。
+                if (usage.sessionCost.configured) {
+                    StatsDetailRow(
+                        label = if (usage.sessionCost.incomplete) "本会话花费（部分未配单价）" else "本会话花费",
+                        value = "≈ " + usage.sessionCost.display,
+                    )
+                }
                 if (stats.compactionCount > 0) {
                     val lastIn = stats.lastCompactionPromptTokens ?: stats.compactionPromptTokens
                     val lastCached = stats.lastCompactionCachedTokens ?: stats.compactionCachedTokens

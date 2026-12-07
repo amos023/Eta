@@ -3,6 +3,7 @@ package io.github.mangi.eta.ui.model
 import androidx.compose.runtime.Immutable
 import io.github.mangi.eta.agent.subagent.SubagentActivitySnapshot
 import io.github.mangi.eta.data.model.Model
+import io.github.mangi.eta.data.model.ModelPricing
 import io.github.mangi.eta.data.model.ProviderAuthModes
 import io.github.mangi.eta.data.model.ProviderSetting
 import io.github.mangi.eta.data.provider.ProviderSourceRegistry
@@ -41,6 +42,8 @@ internal data class AgentModelOptionUi(
     val reasoning: Boolean = false,
     /** 是否属于生图模型；生图模型不进聊天模型面板。 */
     val imageGeneration: Boolean = false,
+    /** 计费单价；为空表示没配，会话统计不显示金额。 */
+    val pricing: ModelPricing? = null,
 )
 
 @Immutable
@@ -99,6 +102,8 @@ internal data class AgentContextUsageUi(
     val contextTokens: Int?,
     val contextWindow: Int?,
     val sessionStats: SessionStatsSummaryUi = SessionStatsSummaryUi(),
+    /** 按模型单价估算出的会话花费；未配置单价时 configured 为 false。 */
+    val sessionCost: SessionCostEstimate = SessionCostEstimate(),
 ) {
     val progress: Float?
         get() = contextUsageProgress(contextTokens, contextWindow)
@@ -213,6 +218,7 @@ internal object AgentModelPickerProjector {
             vision = model.supportsVision,
             reasoning = model.effectiveReasoning == true,
             imageGeneration = model.supportsImageGeneration,
+            pricing = model.pricing,
         )
 }
 
@@ -236,18 +242,19 @@ internal fun latestContextUsage(
     selectedModel: AgentModelOptionUi?,
 ): AgentContextUsageUi {
     val sessionStats = deriveSessionStatsSummary(messages)
+    val sessionCost = UsageCostEstimator.estimate(sessionStats, selectedModel?.pricing)
     for (message in messages.asReversed()) {
         when (message) {
             is AgentMessageUi -> message.usage?.contextTokens?.let {
-                return AgentContextUsageUi(it, selectedModel?.contextWindow, sessionStats)
+                return AgentContextUsageUi(it, selectedModel?.contextWindow, sessionStats, sessionCost)
             }
             is SystemNoticeMessageUi -> if (message.code == SystemNoticeCode.ContextCompaction) {
-                return AgentContextUsageUi(null, selectedModel?.contextWindow, sessionStats)
+                return AgentContextUsageUi(null, selectedModel?.contextWindow, sessionStats, sessionCost)
             }
             else -> Unit
         }
     }
-    return AgentContextUsageUi(null, selectedModel?.contextWindow, sessionStats)
+    return AgentContextUsageUi(null, selectedModel?.contextWindow, sessionStats, sessionCost)
 }
 
 internal fun deriveSessionStatsSummary(messages: List<AgentChatMessageUi>): SessionStatsSummaryUi {

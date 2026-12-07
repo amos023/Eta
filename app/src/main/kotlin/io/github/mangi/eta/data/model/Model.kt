@@ -35,6 +35,8 @@ data class Model(
     val defaultImageFormat: String? = null,
     val customHeaders: List<CustomHeader> = emptyList(),
     val customBody: List<CustomBody> = emptyList(),
+    /** 计费单价；为空表示未配置，会话统计不显示金额。中转站按自己的价格填这里。 */
+    val pricing: ModelPricing? = null,
     val source: ModelSource = ModelSource.MANUAL,
     val createdAt: Long = System.currentTimeMillis()
 ) {
@@ -104,4 +106,34 @@ enum class ModelSource {
     MANUAL,
     REMOTE,
     CATALOG,
+}
+
+/**
+ * 模型的计费单价，单位一律是「每百万 token」，币种由 [currency] 决定。
+ *
+ * 之所以挂在模型上而不是服务商上：中转站和官方站卖同一个 modelId，价格完全不同，
+ * 同一个服务商下不同模型的单价也差很多。
+ */
+@Serializable
+data class ModelPricing(
+    /** 未命中缓存的输入单价。 */
+    val inputPerMillion: Double = 0.0,
+    /** 缓存命中的输入单价；留 0 表示按 [inputPerMillion] 计。 */
+    val cachedInputPerMillion: Double = 0.0,
+    /** 输出单价。 */
+    val outputPerMillion: Double = 0.0,
+    /** 币种符号前的标识，例如 CNY / USD。 */
+    val currency: String = DEFAULT_CURRENCY,
+) {
+    val isConfigured: Boolean
+        get() = inputPerMillion > 0.0 || cachedInputPerMillion > 0.0 || outputPerMillion > 0.0
+
+    /** 缓存命中价没单独填时按输入价算。 */
+    val effectiveCachedInputPerMillion: Double
+        get() = if (cachedInputPerMillion > 0.0) cachedInputPerMillion else inputPerMillion
+
+    companion object {
+        const val DEFAULT_CURRENCY = "CNY"
+        val CURRENCIES = listOf("CNY", "USD")
+    }
 }

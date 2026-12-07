@@ -87,6 +87,7 @@ import io.github.mangi.eta.agent.auth.ProviderAuthException
 import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.data.model.ImageGenerationSettings
 import io.github.mangi.eta.data.model.Model
+import io.github.mangi.eta.data.model.ModelPricing
 import io.github.mangi.eta.data.model.ModelReasoningCapabilities
 import io.github.mangi.eta.data.model.ProviderAuthModes
 import io.github.mangi.eta.data.model.GeminiProviderSetting
@@ -1047,6 +1048,31 @@ private fun ModelEditDialog(
     var imageSizeText by remember(model.id, isNew) { mutableStateOf(model.defaultImageSize.orEmpty()) }
     var imageFormatText by remember(model.id, isNew) { mutableStateOf(model.defaultImageFormat.orEmpty()) }
     var imageEndpointText by remember(model.id, isNew) { mutableStateOf(model.imageEndpoint.orEmpty()) }
+    // 计费单价：中转站和官方站同模型不同价，所以挂在模型上单独填，单位是每百万 token。
+    var priceInputText by remember(model.id, isNew) {
+        mutableStateOf(formatPriceInput(model.pricing?.inputPerMillion))
+    }
+    var priceCachedText by remember(model.id, isNew) {
+        mutableStateOf(formatPriceInput(model.pricing?.cachedInputPerMillion))
+    }
+    var priceOutputText by remember(model.id, isNew) {
+        mutableStateOf(formatPriceInput(model.pricing?.outputPerMillion))
+    }
+    var priceCurrency by remember(model.id, isNew) {
+        mutableStateOf(model.pricing?.currency ?: ModelPricing.DEFAULT_CURRENCY)
+    }
+    fun editedPricing(): ModelPricing? {
+        val input = priceInputText.trim().toDoubleOrNull() ?: 0.0
+        val cached = priceCachedText.trim().toDoubleOrNull() ?: 0.0
+        val output = priceOutputText.trim().toDoubleOrNull() ?: 0.0
+        if (input <= 0.0 && cached <= 0.0 && output <= 0.0) return null
+        return ModelPricing(
+            inputPerMillion = input.coerceAtLeast(0.0),
+            cachedInputPerMillion = cached.coerceAtLeast(0.0),
+            outputPerMillion = output.coerceAtLeast(0.0),
+            currency = priceCurrency,
+        )
+    }
     val contextError = contextWindowInputError(contextWindowOverrideText)
     // 生图模型不参与对话，不需要上下文窗口：调用图像接口只用 model/prompt/size/n，
     // 因此不校验窗口，保存按钮也不会因为窗口留空而禁用。
@@ -1098,6 +1124,7 @@ private fun ModelEditDialog(
         imageEndpoint = imageEndpointText.trim().takeIf(String::isNotEmpty),
         defaultImageSize = imageSizeText.trim().takeIf(String::isNotEmpty),
         defaultImageFormat = imageFormatText.trim().takeIf(String::isNotEmpty),
+        pricing = editedPricing(),
         reasoningCapabilitiesOverride = if (reasoningOverrideActive && reasoningEnabled) {
             val canDisable = !nativeGemini && ReasoningEffort.OFF in selectedReasoningEfforts
             (model.effectiveReasoningCapabilities ?: ModelReasoningCapabilities()).copy(
@@ -1211,6 +1238,60 @@ private fun ModelEditDialog(
 
                         Divider(startIndent = 0.dp, endIndent = 0.dp)
                     }
+
+                    // 计费单价：留空表示不计费，会话统计里就不会显示金额。
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        CouiTextField(
+                            value = priceInputText,
+                            onValueChange = { value -> priceInputText = filterPriceInput(value) },
+                            label = "输入单价（每百万 token，缓存未命中）",
+                            placeholder = "0",
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Decimal,
+                                imeAction = ImeAction.Next,
+                            ),
+                        )
+                        CouiTextField(
+                            value = priceCachedText,
+                            onValueChange = { value -> priceCachedText = filterPriceInput(value) },
+                            label = "缓存命中单价（留空按输入价）",
+                            placeholder = "0",
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Decimal,
+                                imeAction = ImeAction.Next,
+                            ),
+                        )
+                        CouiTextField(
+                            value = priceOutputText,
+                            onValueChange = { value -> priceOutputText = filterPriceInput(value) },
+                            label = "输出单价（每百万 token）",
+                            placeholder = "0",
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Decimal,
+                                imeAction = ImeAction.Done,
+                            ),
+                        )
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ModelPricing.CURRENCIES.forEach { currency ->
+                                EtaChoiceChip(
+                                    text = currency,
+                                    selected = priceCurrency == currency,
+                                    onClick = { priceCurrency = currency },
+                                    enabled = !isSaving,
+                                )
+                            }
+                        }
+                        Text(
+                            text = "只影响会话花费估算，不会影响任何请求。",
+                            style = MiuixTheme.textStyles.footnote2,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                    }
+
+                    Divider(startIndent = 0.dp, endIndent = 0.dp)
 
                     // 生图模型不参与对话，没有推理档位，整块思考配置隐藏。
                     if (!isImageModel) {
@@ -1409,6 +1490,62 @@ private fun ModelEditDialog(
                                 modifier = Modifier.padding(start = 4.dp, top = 8.dp),
                             )
                         }
+                        Spacer(modifier = Modifier.height(16.dp))
+                        // 计费单价：中转站和官方站同模型不同价，留空表示不计费。
+                        TextField(
+                            value = priceInputText,
+                            onValueChange = { value -> priceInputText = filterPriceInput(value) },
+                            label = "输入单价（每百万 token）",
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Decimal,
+                                imeAction = ImeAction.Next,
+                            ),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        TextField(
+                            value = priceCachedText,
+                            onValueChange = { value -> priceCachedText = filterPriceInput(value) },
+                            label = "缓存命中单价（留空按输入价）",
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Decimal,
+                                imeAction = ImeAction.Next,
+                            ),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        TextField(
+                            value = priceOutputText,
+                            onValueChange = { value -> priceOutputText = filterPriceInput(value) },
+                            label = "输出单价（每百万 token）",
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Decimal,
+                                imeAction = ImeAction.Done,
+                            ),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.padding(top = 10.dp),
+                        ) {
+                            ModelPricing.CURRENCIES.forEach { currency ->
+                                EtaChoiceChip(
+                                    text = currency,
+                                    selected = priceCurrency == currency,
+                                    onClick = { priceCurrency = currency },
+                                    enabled = !isSaving,
+                                )
+                            }
+                        }
+                        Text(
+                            text = "只影响会话花费估算，不会影响任何请求。",
+                            style = MiuixTheme.textStyles.footnote2,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            modifier = Modifier.padding(start = 4.dp, top = 8.dp),
+                        )
                         Spacer(modifier = Modifier.height(16.dp))
                         Row(
                             modifier = Modifier
@@ -1974,4 +2111,26 @@ internal fun ProviderModelsSection(
             }
         },
     )
+}
+
+/** 单价输入：只留数字和一个小数点。 */
+private fun filterPriceInput(raw: String): String {
+    val builder = StringBuilder()
+    var dot = false
+    for (ch in raw) {
+        when {
+            ch.isDigit() -> builder.append(ch)
+            (ch == '.' || ch == '。') && !dot -> {
+                dot = true
+                builder.append('.')
+            }
+        }
+    }
+    return builder.toString()
+}
+
+/** 把已存单价写成输入框内容；0 或空显示为空串，避免一堆 0.00。 */
+private fun formatPriceInput(value: Double?): String {
+    if (value == null || value <= 0.0) return ""
+    return if (value % 1.0 == 0.0) value.toLong().toString() else value.toString().trimEnd('0').trimEnd('.')
 }
