@@ -1296,7 +1296,7 @@ private fun ModelEditDialog(
                         }?.takeIf { it.isNotBlank() } ?: "0"
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             EtaChoiceChip(
-                                text = "直接填价格",
+                                text = "按价格",
                                 selected = !multiplierMode,
                                 onClick = { priceMode = ModelPricing.MODE_MANUAL },
                                 enabled = !isSaving,
@@ -1345,18 +1345,6 @@ private fun ModelEditDialog(
                                 ),
                             )
                             CouiTextField(
-                                value = priceCachedText,
-                                onValueChange = { value -> priceCachedText = filterPriceInput(value) },
-                                modifier = Modifier.weight(1f),
-                                label = "缓存",
-                                placeholder = officialCachedHint,
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(
-                                    keyboardType = KeyboardType.Decimal,
-                                    imeAction = ImeAction.Next,
-                                ),
-                            )
-                            CouiTextField(
                                 value = priceOutputText,
                                 onValueChange = { value -> priceOutputText = filterPriceInput(value) },
                                 modifier = Modifier.weight(1f),
@@ -1368,6 +1356,18 @@ private fun ModelEditDialog(
                                     imeAction = ImeAction.Done,
                                 ),
                             )
+                            CouiTextField(
+                                value = priceCachedText,
+                                onValueChange = { value -> priceCachedText = filterPriceInput(value) },
+                                modifier = Modifier.weight(1f),
+                                label = "缓存",
+                                placeholder = officialCachedHint,
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Decimal,
+                                    imeAction = ImeAction.Next,
+                                ),
+                            )
                         }
                         val previewPricing = editedPricing()?.resolve(model.modelId)
                         Text(
@@ -1375,9 +1375,9 @@ private fun ModelEditDialog(
                                 "实际 " +
                                     formatUnitPrice(previewPricing.inputPerMillion, previewPricing.currency) +
                                     " · " +
-                                    formatUnitPrice(previewPricing.cachedInputPerMillion, previewPricing.currency) +
-                                    " · " +
                                     formatUnitPrice(previewPricing.outputPerMillion, previewPricing.currency) +
+                                    " · " +
+                                    formatUnitPrice(previewPricing.cachedInputPerMillion, previewPricing.currency) +
                                     "　每百万 token"
                             } else {
                                 "填好价格后显示实际单价"
@@ -1591,7 +1591,7 @@ private fun ModelEditDialog(
                         val multiplierMode = priceMode == ModelPricing.MODE_MULTIPLIER
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             EtaChoiceChip(
-                                text = "直接填价格",
+                                text = "按价格",
                                 selected = !multiplierMode,
                                 onClick = { priceMode = ModelPricing.MODE_MANUAL },
                                 enabled = !isSaving,
@@ -1639,17 +1639,6 @@ private fun ModelEditDialog(
                                 modifier = Modifier.weight(1f),
                             )
                             TextField(
-                                value = priceCachedText,
-                                onValueChange = { value -> priceCachedText = filterPriceInput(value) },
-                                label = "缓存",
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(
-                                    keyboardType = KeyboardType.Decimal,
-                                    imeAction = ImeAction.Next,
-                                ),
-                                modifier = Modifier.weight(1f),
-                            )
-                            TextField(
                                 value = priceOutputText,
                                 onValueChange = { value -> priceOutputText = filterPriceInput(value) },
                                 label = "输出",
@@ -1660,6 +1649,17 @@ private fun ModelEditDialog(
                                 ),
                                 modifier = Modifier.weight(1f),
                             )
+                            TextField(
+                                value = priceCachedText,
+                                onValueChange = { value -> priceCachedText = filterPriceInput(value) },
+                                label = "缓存",
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Decimal,
+                                    imeAction = ImeAction.Next,
+                                ),
+                                modifier = Modifier.weight(1f),
+                            )
                         }
                         val previewPricing = editedPricing()?.resolve(model.modelId)
                         Text(
@@ -1667,9 +1667,9 @@ private fun ModelEditDialog(
                                 "实际 " +
                                     formatUnitPrice(previewPricing.inputPerMillion, previewPricing.currency) +
                                     " · " +
-                                    formatUnitPrice(previewPricing.cachedInputPerMillion, previewPricing.currency) +
-                                    " · " +
                                     formatUnitPrice(previewPricing.outputPerMillion, previewPricing.currency) +
+                                    " · " +
+                                    formatUnitPrice(previewPricing.cachedInputPerMillion, previewPricing.currency) +
                                     "　每百万 token"
                             } else {
                                 "填好价格后显示实际单价"
@@ -2267,7 +2267,7 @@ private fun formatPriceInput(value: Double?): String {
     return if (value % 1.0 == 0.0) value.toLong().toString() else value.toString().trimEnd('0').trimEnd('.')
 }
 
-/** 单价展示：倍率换算后的金额，避免和 token 用量那套格式混在一起。 */
+/** 单价展示：去掉末尾多余的 0，0.500 显示成 0.5，2.00 显示成 2。 */
 private fun formatUnitPrice(value: Double, currency: String): String {
     val symbol = if (currency.equals("USD", ignoreCase = true)) "$" else "¥"
     val text = when {
@@ -2275,6 +2275,8 @@ private fun formatUnitPrice(value: Double, currency: String): String {
         value >= 100.0 -> String.format(java.util.Locale.US, "%.0f", value)
         value >= 1.0 -> String.format(java.util.Locale.US, "%.2f", value)
         else -> String.format(java.util.Locale.US, "%.3f", value)
+    }.let { formatted ->
+        if (formatted.contains('.')) formatted.trimEnd('0').trimEnd('.') else formatted
     }
     return symbol + text
 }
