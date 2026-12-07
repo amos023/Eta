@@ -39,6 +39,7 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SettingsVoice
 import androidx.compose.material.icons.rounded.Smartphone
@@ -488,6 +489,12 @@ private fun SettingsPageContent(
                         title = stringResource(R.string.settings_tools_list),
                         icon = { CouiSettingsIcon(Icons.Rounded.Dashboard, SettingsIconColors.Green) },
                         onClick = { onNavigate(AppRoute.Tools) },
+                    )
+                    CouiIconDivider()
+                    CouiPreference(
+                        title = stringResource(R.string.route_scheduled_tasks),
+                        icon = { CouiSettingsIcon(Icons.Rounded.Schedule, SettingsIconColors.Blue) },
+                        onClick = { onNavigate(AppRoute.ScheduledTasks) },
                     )
                     CouiIconDivider()
                     CouiPreference(
