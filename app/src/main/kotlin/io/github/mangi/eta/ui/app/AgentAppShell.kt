@@ -121,11 +121,6 @@ internal fun AgentAppShell(
     onSearchConversations: (String) -> Unit,
     onNewConversation: () -> Unit,
     onOpenTerminal: () -> Unit,
-    onLaunchKimiWeb: () -> Unit,
-    kimiWebLabel: String,
-    canStopKimiWeb: Boolean,
-    onStopKimiWeb: () -> Unit,
-    onRefreshKimiWeb: () -> Unit,
     onOpenBrowser: () -> Unit,
     onSelectConversation: (String) -> Unit,
     onConversationTogglePin: (ConversationSummaryUi) -> Unit,
@@ -210,11 +205,6 @@ internal fun AgentAppShell(
                                                 colors = colors,
                                                 onNewConversation = onNewConversation,
                                                 onOpenTerminal = onOpenTerminal,
-                                                onLaunchKimiWeb = onLaunchKimiWeb,
-                                                kimiWebLabel = kimiWebLabel,
-                                                canStopKimiWeb = canStopKimiWeb,
-                                                onStopKimiWeb = onStopKimiWeb,
-                                                onRefreshKimiWeb = onRefreshKimiWeb,
                                                 onOpenBrowser = onOpenBrowser,
                                             )
                                         }
@@ -278,11 +268,6 @@ private fun CouiTopBarOverflowMenu(
     colors: com.itos.coui.layout.CouiPageColors,
     onNewConversation: () -> Unit,
     onOpenTerminal: () -> Unit,
-    onLaunchKimiWeb: () -> Unit,
-    kimiWebLabel: String,
-    canStopKimiWeb: Boolean,
-    onStopKimiWeb: () -> Unit,
-    onRefreshKimiWeb: () -> Unit,
     onOpenBrowser: () -> Unit,
 ) {
     var showMenu by remember { mutableStateOf(false) }
@@ -294,7 +279,6 @@ private fun CouiTopBarOverflowMenu(
 
     val newConversationText = stringResource(R.string.action_new_conversation)
     val openTerminalText = stringResource(R.string.action_open_terminal)
-    val stopKimiWebText = stringResource(R.string.capability_kimi_stop)
     val openBrowserText = stringResource(R.string.action_open_browser)
     val autoReadText = stringResource(
         if (autoReadEnabled) R.string.speech_disable_auto_read else R.string.speech_enable_auto_read,
@@ -305,10 +289,7 @@ private fun CouiTopBarOverflowMenu(
     val menuItems = remember(
         newConversationText,
         openTerminalText,
-        kimiWebLabel,
         openBrowserText,
-        stopKimiWebText,
-        canStopKimiWeb,
         autoReadText,
         hasSpeechPlayback,
         autoReadEnabled,
@@ -337,11 +318,6 @@ private fun CouiTopBarOverflowMenu(
                     ),
                 )
             }
-            // Kimi Web：固定垫底，安装放最后一项。
-            if (canStopKimiWeb) {
-                add(CouiMenuItem(value = 4, text = stopKimiWebText, icon = Icons.Rounded.Stop))
-            }
-            add(CouiMenuItem(value = 2, text = kimiWebLabel, icon = Icons.Rounded.Code))
         }
     }
 
@@ -352,10 +328,7 @@ private fun CouiTopBarOverflowMenu(
             modifier = Modifier.couiMenuAnchor(anchor),
             dark = dark,
             colors = colors,
-            onClick = {
-                onRefreshKimiWeb()
-                anchor.open { showMenu = true }
-            },
+            onClick = { anchor.open { showMenu = true } },
         )
         Menu(
             expanded = showMenu,
@@ -366,9 +339,7 @@ private fun CouiTopBarOverflowMenu(
                 when (item.value) {
                     0 -> onNewConversation()
                     1 -> onOpenTerminal()
-                    2 -> onLaunchKimiWeb()
                     3 -> onOpenBrowser()
-                    4 -> onStopKimiWeb()
                     6 -> AgentMessageNavigation.requestOpen()
                     7 -> AgentMessageNavigation.requestOpenFiles()
                     8 -> AgentTodoNavigation.requestOpen()
