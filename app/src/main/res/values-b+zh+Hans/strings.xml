@@ -960,6 +960,8 @@
   <string name="provider_model_saved">已保存：%1$s</string>
   <string name="provider_model_delete_summary">删除“%1$s”后将不可恢复。</string>
   <string name="provider_model_deleted">已删除：%1$s</string>
+  <string name="ui_edit_provider">编辑提供商</string>
+  <string name="provider_locked_reset_hint">内置提供商已锁定，可在详情页重置。</string>
   <plurals name="provider_selected_delete_summary">
     <item quantity="other">删除选中的 %d 个模型后将不可恢复。</item>
   </plurals>

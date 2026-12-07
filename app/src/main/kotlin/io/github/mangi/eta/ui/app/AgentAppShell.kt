@@ -145,6 +145,7 @@ internal fun AgentAppShell(
     hasPermissionAttention: Boolean = false,
     onHomeModelSelected: (String) -> Unit = {},
     onOpenCharacter: () -> Unit = {},
+    onOpenProvider: (String) -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val pageContent: @Composable () -> Unit = {
@@ -173,6 +174,7 @@ internal fun AgentAppShell(
                                                 isStreaming = isHomeStreaming,
                                                 onModelSelected = onHomeModelSelected,
                                                 onOpenCharacter = onOpenCharacter,
+                                                onOpenProvider = onOpenProvider,
                                             )
                                         }
                                     } else {

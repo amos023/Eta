@@ -11,6 +11,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -99,6 +100,7 @@ import io.github.mangi.eta.ui.pages.providers.RemoteModelImportSheet
 import java.util.Locale
 import io.github.mangi.eta.ui.app.LocalUiStyle
 import io.github.mangi.eta.ui.screens.console.ProviderConsoleActivity
+import io.github.mangi.eta.ui.components.coui.CouiConfirmDialog
 import io.github.mangi.eta.ui.components.coui.CouiIconDivider
 import io.github.mangi.eta.ui.components.coui.CouiSearchBarBox
 import io.github.mangi.eta.ui.components.coui.rememberCouiDialogMaterial
@@ -135,6 +137,7 @@ internal fun AgentTopBarChatHeader(
     isStreaming: Boolean,
     onModelSelected: (String) -> Unit,
     onOpenCharacter: () -> Unit,
+    onOpenProvider: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var showPopup by remember { mutableStateOf(false) }
@@ -159,6 +162,22 @@ internal fun AgentTopBarChatHeader(
     val subtitleColor = ink.copy(alpha = if (isDark) 0.56f else 0.52f)
     val chevronColor = ink.copy(alpha = if (isDark) 0.46f else 0.42f)
     val interactionSource = remember { MutableInteractionSource() }
+
+    // 面板里直接管模型：长按某一行就能改供应商或删掉它，不用退出聊天翻设置页。
+    val manageScope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var deletingModel by remember { mutableStateOf<AgentModelOptionUi?>(null) }
+    var deletingProvider by remember { mutableStateOf<AgentModelProviderGroupUi?>(null) }
+    // 这些文案都在回调里用，先在这里取好，避免回调里再碰 LocalContext 取资源。
+    val modelDeleteTitle = stringResource(R.string.ui_delete_model_cf24da)
+    val modelDeleteSummary = stringResource(R.string.provider_model_delete_summary)
+    val modelDeletedToast = stringResource(R.string.provider_model_deleted)
+    val providerDeleteTitle = stringResource(R.string.ui_remove_provider_9f848f)
+    val providerDeleteSummary = stringResource(R.string.provider_delete_summary)
+    val providerLockedHint = stringResource(R.string.provider_locked_reset_hint)
+    val deleteConfirmText = stringResource(R.string.ui_delete_3755f5)
+    val requestDeleteModel: (AgentModelOptionUi) -> Unit = { deletingModel = it }
+    val requestDeleteProvider: (AgentModelProviderGroupUi) -> Unit = { deletingProvider = it }
 
     val triggerModelPicker: () -> Unit = {
         if (state.modelCount <= ModelPopupLimit) {
@@ -378,9 +397,67 @@ internal fun AgentTopBarChatHeader(
                                 showSheet = false
                                 onModelSelected(modelId)
                             },
+                            onOpenProvider = { providerId ->
+                                showSheet = false
+                                onOpenProvider(providerId)
+                            },
+                            onDeleteModel = requestDeleteModel,
+                            onDeleteProvider = requestDeleteProvider,
                         )
                     }
                 }
+
+        // 确认弹窗放在最外层：面板还开着时也要能盖在它上面。
+        deletingModel?.let { target ->
+            CouiConfirmDialog(
+                visible = true,
+                title = modelDeleteTitle,
+                message = String.format(modelDeleteSummary, target.displayName),
+                confirmText = deleteConfirmText,
+                destructive = true,
+                onConfirm = {
+                    deletingModel = null
+                    manageScope.launch {
+                        ModelRepository.deleteModel(target.providerId, target.id)
+                        RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
+                        Toast.makeText(
+                            context,
+                            String.format(modelDeletedToast, target.displayName),
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                },
+                onDismissRequest = { deletingModel = null },
+            )
+        }
+
+        deletingProvider?.let { target ->
+            CouiConfirmDialog(
+                visible = true,
+                title = providerDeleteTitle,
+                message = String.format(providerDeleteSummary, target.providerName),
+                confirmText = deleteConfirmText,
+                destructive = true,
+                onConfirm = {
+                    deletingProvider = null
+                    manageScope.launch {
+                        val provider = ProviderRepository.providerById(target.providerId)
+                        if (provider == null) {
+                            Toast.makeText(context, "服务商已不存在，请重新打开面板", Toast.LENGTH_SHORT).show()
+                            return@launch
+                        }
+                        // 内置服务商只允许重置，不允许整条删掉。
+                        if (provider.isBuiltIn) {
+                            Toast.makeText(context, providerLockedHint, Toast.LENGTH_SHORT).show()
+                            return@launch
+                        }
+                        ProviderRepository.deleteProvider(target.providerId)
+                        RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
+                    }
+                },
+                onDismissRequest = { deletingProvider = null },
+            )
+        }
 
     }
 }
@@ -457,6 +534,9 @@ private fun ModelQuickList(
 private fun ModelSheetContent(
     state: AgentModelPickerUiState,
     onModelSelected: (String) -> Unit,
+    onOpenProvider: (String) -> Unit = {},
+    onDeleteModel: (AgentModelOptionUi) -> Unit = {},
+    onDeleteProvider: (AgentModelProviderGroupUi) -> Unit = {},
 ) {
     var query by remember { mutableStateOf("") }
     // 不再做服务商分类筛选：整份列表一次给全，靠分组标题折叠来收敛。
@@ -622,6 +702,9 @@ private fun ModelSheetContent(
                     onSelect = { select(it) },
                     refreshing = group.providerId in refreshingProviders,
                     onRefresh = { onRefreshProvider(group) },
+                    onEditProvider = { onOpenProvider(group.providerId) },
+                    onDeleteProvider = { onDeleteProvider(group) },
+                    onDeleteModel = onDeleteModel,
                 )
             }
         }
@@ -709,6 +792,9 @@ private fun ModelProviderCard(
     onSelect: (String) -> Unit,
     refreshing: Boolean = false,
     onRefresh: () -> Unit = {},
+    onEditProvider: () -> Unit = {},
+    onDeleteProvider: () -> Unit = {},
+    onDeleteModel: (AgentModelOptionUi) -> Unit = {},
 ) {
     val context = LocalContext.current
     val openConsole: () -> Unit = {
@@ -727,6 +813,8 @@ private fun ModelProviderCard(
                 onRefresh = onRefresh,
                 consoleUrl = group.consoleUrl,
                 onOpenConsole = openConsole,
+                onEditProvider = onEditProvider,
+                onDeleteProvider = onDeleteProvider,
             )
             if (!collapsed) {
                 // 展开后缩进一级，和服务商标题形成层次。
@@ -737,6 +825,8 @@ private fun ModelProviderCard(
                             selected = model.id == selectedId,
                             onClick = { onSelect(model.id) },
                             horizontalPadding = 4.dp,
+                            onEditProvider = onEditProvider,
+                            onDelete = { onDeleteModel(model) },
                         )
                     }
                 }
@@ -770,11 +860,27 @@ private fun ModelGroupCaption(
     onRefresh: () -> Unit = {},
     consoleUrl: String? = null,
     onOpenConsole: () -> Unit = {},
+    onEditProvider: (() -> Unit)? = null,
+    onDeleteProvider: (() -> Unit)? = null,
 ) {
     val title = name.ifBlank { "未命名服务商" }
     val isCoui = true
     val colors = CouiPageDefaults.themeColors(CouiTheme.isDark)
     val color = if (isCoui) colors.summary else MiuixTheme.colorScheme.onSurfaceVariantSummary
+    // 长按服务商名行：直接进编辑页或删掉这一家。
+    var menuExpanded by remember { mutableStateOf(false) }
+    val menuAnchor = rememberCouiMenuAnchor()
+    val editText = stringResource(R.string.ui_edit_provider)
+    val deleteText = stringResource(R.string.ui_remove_provider_9f848f)
+    val manageable = onEditProvider != null || onDeleteProvider != null
+    val manageItems = remember(manageable) {
+        buildList {
+            if (manageable) {
+                add(CouiMenuItem(value = "edit", text = editText))
+                add(CouiMenuItem(value = "delete", text = deleteText))
+            }
+        }
+    }
     // 与服务商卡片内图标的左缘对齐，标题不会比图标更靠外。
     val horizontal = if (isCoui) 24.dp else 16.dp
     // 收起时箭头转成朝右（-90°），展开时朝下，转动过程有过渡。
@@ -792,7 +898,15 @@ private fun ModelGroupCaption(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onToggle)
+            .couiMenuAnchor(menuAnchor)
+            .combinedClickable(
+                onClick = onToggle,
+                onLongClick = if (manageable) {
+                    { menuAnchor.open { menuExpanded = true } }
+                } else {
+                    null
+                },
+            )
             .padding(horizontal = horizontal)
             .padding(top = 2.dp, bottom = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -855,6 +969,21 @@ private fun ModelGroupCaption(
                 .rotate(rotation),
         )
     }
+    if (manageable) {
+        Menu(
+            expanded = menuExpanded,
+            onDismissRequest = { menuExpanded = false },
+            items = manageItems,
+            onItemClick = { item ->
+                menuExpanded = false
+                when (item.value) {
+                    "edit" -> onEditProvider?.invoke()
+                    "delete" -> onDeleteProvider?.invoke()
+                }
+            },
+            anchor = menuAnchor,
+        )
+    }
 }
 
 @Composable
@@ -863,15 +992,31 @@ private fun ModelPickerRow(
     selected: Boolean,
     onClick: () -> Unit,
     horizontalPadding: Dp = 8.dp,
+    onEditProvider: (() -> Unit)? = null,
+    onDelete: (() -> Unit)? = null,
 ) {
     // 选中态只体现在右侧的对勾上，不铺底色：参考图里选中行与普通行背景一致。
     val contentColor = MiuixTheme.colorScheme.onSurface
+    // 长按某一行：去它所属的服务商改配置，或直接把这一个模型删掉。
+    var menuExpanded by remember { mutableStateOf(false) }
+    val menuAnchor = rememberCouiMenuAnchor()
+    val editText = stringResource(R.string.ui_edit_provider)
+    val deleteText = stringResource(R.string.ui_delete_model_cf24da)
+    val manageable = onEditProvider != null || onDelete != null
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = horizontalPadding, vertical = 2.dp)
             .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
+            .couiMenuAnchor(menuAnchor)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = if (manageable) {
+                    { menuAnchor.open { menuExpanded = true } }
+                } else {
+                    null
+                },
+            )
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -909,6 +1054,24 @@ private fun ModelPickerRow(
                 tint = MiuixTheme.colorScheme.primary,
             )
         }
+    }
+    if (manageable) {
+        Menu(
+            expanded = menuExpanded,
+            onDismissRequest = { menuExpanded = false },
+            items = listOf(
+                CouiMenuItem(value = "edit", text = editText),
+                CouiMenuItem(value = "delete", text = deleteText),
+            ),
+            onItemClick = { item ->
+                menuExpanded = false
+                when (item.value) {
+                    "edit" -> onEditProvider?.invoke()
+                    "delete" -> onDelete?.invoke()
+                }
+            },
+            anchor = menuAnchor,
+        )
     }
 }
 

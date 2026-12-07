@@ -402,6 +402,7 @@ fun AgentAppRoot(
             onOpenCharacter = {
                 agentState.homeState.roleplay?.let { pushRoute(AppRoute.CharacterDetail(it.characterId)) }
             },
+            onOpenProvider = { providerId -> pushRoute(AppRoute.ModelProviderDetail(providerId)) },
         ) { padding ->
             Box(
                 modifier = Modifier
