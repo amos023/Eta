@@ -51,6 +51,8 @@ import io.github.mangi.eta.data.repository.ProviderRepository
 import io.github.mangi.eta.data.repository.RemoteModelFetcher
 import io.github.mangi.eta.data.repository.RuntimeConfigRepository
 import io.github.mangi.eta.ui.app.LocalUiStyle
+import io.github.mangi.eta.ui.screens.console.ProviderConsoleActivity
+import io.github.mangi.eta.ui.screens.console.ProviderConsoleUrls
 import io.github.mangi.eta.ui.components.MiuixDialogActions
 import io.github.mangi.eta.ui.components.MiuixPageBottomSpacer
 import io.github.mangi.eta.ui.components.MiuixScaffold
@@ -426,6 +428,33 @@ private fun ProviderConfigTab(
                         summary = testStatus,
                         enabled = !isWorking && !loginState.isBusy,
                         onClick = onTestConnection,
+                    )
+                }
+                // 控制台只负责把供应商自己的网站打开：余额、充值都在那边完成，
+                // 登录态由 WebView 自己保存，Eta 不碰账号密码。
+                val consoleUrl = ProviderConsoleUrls.resolve(draft.toProvider(provider))
+                val consoleClick: () -> Unit = {
+                    if (consoleUrl != null) {
+                        context.startActivity(
+                            ProviderConsoleActivity.createIntent(context, draft.name, consoleUrl),
+                        )
+                    }
+                }
+                if (uiStyle == AppearanceUiStyle.COUI) {
+                    Divider()
+                    CouiPreference(
+                        title = "打开控制台",
+                        summary = consoleUrl ?: "无法从当前配置解析站点地址",
+                        enabled = consoleUrl != null,
+                        onClick = consoleClick,
+                    )
+                } else {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    BasicComponent(
+                        title = "打开控制台",
+                        summary = consoleUrl ?: "无法从当前配置解析站点地址",
+                        enabled = consoleUrl != null,
+                        onClick = consoleClick,
                     )
                 }
             }
