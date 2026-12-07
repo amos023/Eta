@@ -20,6 +20,7 @@ class AgentToolRequirementsTest {
             "github_list_my_repositories",
             "github_get_repository",
             "github_list_issues",
+            "github_list_branches",
             "github_read_file",
         )
         // conversation_history 由运行时按 includeHistoryTool 单独注入，不在默认目录里。
