@@ -47,7 +47,11 @@ class EtaVoiceInteractionService : VoiceInteractionService() {
 class EtaVoiceAssistActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        EtaVoiceInteractionService.requestSession()
+        // 系统可能还没绑定 VoiceInteractionService（activeService 为空），
+        // 此时 showSession 无处可发，直接拉起浮窗兜底，避免「点了助理没反应」。
+        if (!EtaVoiceInteractionService.requestSession()) {
+            EtaAssistantOverlayService.show(this, null)
+        }
         finish()
     }
 }
