@@ -33,6 +33,7 @@ import kotlinx.serialization.json.Json
  * 不引入 AIDL：结构化字段使用 [Bundle]，图片正文使用 [ParcelFileDescriptor]，避免占用 Binder 事务缓冲区。
  */
 internal object AgentRuntimeWire {
+    const val SCHEDULED_TASK_HANDOFF_SOURCE = "scheduled_task"
     const val MSG_READ_CONTEXT_RESULT = 15
     const val OP_CHAT = "chat"
     const val OP_COMPACT = "compact"
