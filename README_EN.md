@@ -2,9 +2,9 @@
 
 <p align="center"><a href="README.md">简体中文</a> | <strong>English</strong></p>
 
-<p align="center"><strong>A third-party build based on Eta 3.4.3 with selected later upstream improvements · current version 3.6.3</strong></p>
+<p align="center"><strong>A third-party build based on Eta 3.4.3 with selected later upstream improvements · current version 3.6.6</strong></p>
 
-<p align="center"><a href="https://github.com/amos023/Eta/releases/tag/v3.6.3">Download the 3.6.3 release</a></p>
+<p align="center"><a href="https://github.com/amos023/Eta/releases/tag/v3.6.6">Download the 3.6.6 release</a></p>
 
 > **Original project: [Mangi-11/Eta](https://github.com/Mangi-11/Eta)**
 >
@@ -23,11 +23,14 @@
 | Item | Value |
 | --- | --- |
 | Upstream baseline | **Eta 3.4.3** (tag `v3.4.3`, commit `32e147a`) |
-| This build | **3.6.3** (versionCode 2026111802) |
+| This build | **3.6.6** (versionCode 2026120701) |
 | Package name | `io.github.mangi.eta.stable`, coexists with the original |
 
 ## Recent features
 
+- **Session cost estimate**: price a whole conversation from per-model rates, with cache hits billed separately and compaction / subagent usage tracked apart. Historical sessions are included.
+- **Multiplier pricing**: for relay providers, enter only a multiplier (0.6 = 60% of list price) and it is applied to bundled official rates. Unknown model names fall back to a vendor-level rate, and the base price stays editable.
+- **Provider console**: open a provider's own console inside Eta with a persistent login, so checking balance or topping up no longer needs an external browser. The next visit reopens where you left off.
 - **Steer a running task**: tap the lightning button beside a queued text message to add instructions without losing completed tool results.
 - **LaTeX rendering**: RaTeX displays inline and block formulas directly in chat.
 - **Context compaction**: preserve valid summaries when editing, regenerating, or branching. Manual compaction keeps the chat tool list to help providers reuse their prefix cache.
@@ -203,14 +206,29 @@ Upstream speech recognition is entirely cloud-based; this build adds a fully off
 
 ## Install
 
-Current version **3.6.3** (versionCode 2026111802). The release build uses package name
+Current version **3.6.6** (versionCode 2026120701). The release build uses package name
 `io.github.mangi.eta.stable`. It has a different signature and package name from upstream,
 so both can be installed side by side.
 
-Download `Eta-v3.6.3.apk` from the [3.6.3 release page](https://github.com/amos023/Eta/releases/tag/v3.6.3).
+Download `Eta-v3.6.6.apk` from the [3.6.6 release page](https://github.com/amos023/Eta/releases/tag/v3.6.6).
+
+> This build uses database version **36**. Once installed, do not downgrade to 3.6.5 or earlier — rolling the version back triggers the destructive migration and wipes local data.
 Upgrading this build in place with the same package name and signature migrates the database and preserves conversations, models, and settings.
 
 Requires **Android 13+ on ARM64 devices**.
+
+---
+
+## What's new in 3.6.6
+
+- **Added**: session cost estimate (per-model rates, cache-hit tier, compaction and subagent usage)
+- **Added**: multiplier pricing (enter 0.6 for a relay provider, applied on top of bundled official rates)
+- **Added**: in-app provider console with persistent login, last-page memory, and a shortcut in the model picker
+- **Added**: GitHub branch listing tool
+- **Added**: two-level grouping in the memory page
+- **Changed**: provider editor merges model management into one page, save/delete pinned at the bottom
+- **Changed**: new glass-style launcher icon
+- **Fixed**: sidebar staying open after fast conversation switching
 
 ---
 
