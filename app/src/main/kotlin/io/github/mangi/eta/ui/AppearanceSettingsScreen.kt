@@ -75,23 +75,12 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
         }
     }
 
-    fun selectUiStyle(uiStyle: AppearanceUiStyle) {
-        coroutineScope.launch {
-            AppearanceSettingsRepository.selectUiStyle(uiStyle)
-        }
-    }
-
     fun commitScale(percent: Float) {
         val scale = normalizeInterfaceScale(percent.roundToInt() / 100f)
         scaleDraft = scale * 100f
         update { current -> current.copy(interfaceScale = scale) }
     }
 
-    val uiStyles = AppearanceUiStyle.entries
-    val uiStyleLabels = listOf(
-        stringResource(R.string.appearance_ui_style_coui),
-        stringResource(R.string.appearance_ui_style_miuix),
-    )
     val themeModes = AppearanceThemeMode.entries
     val themeModeLabels = listOf(
         stringResource(R.string.appearance_theme_system),
@@ -140,15 +129,6 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
                 onBack = onBack,
             ) {
                 Group(title = stringResource(R.string.appearance_group_color)) {
-                    CouiDropdownPreference(
-                        title = stringResource(R.string.appearance_ui_style),
-                        items = uiStyleLabels,
-                        selectedIndex = appearance.uiStyle.ordinal,
-                        onSelectedIndexChange = { index ->
-                            uiStyles.getOrNull(index)?.let(::selectUiStyle)
-                        },
-                    )
-                    Divider()
                     CouiDropdownPreference(
                         title = stringResource(R.string.appearance_theme_mode),
                         items = themeModeLabels,
@@ -232,14 +212,6 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
                             .padding(horizontal = 12.dp)
                             .padding(bottom = 12.dp),
                     ) {
-                        OverlayDropdownPreference(
-                            title = stringResource(R.string.appearance_ui_style),
-                            items = uiStyleLabels,
-                            selectedIndex = appearance.uiStyle.ordinal,
-                            onSelectedIndexChange = { index ->
-                                uiStyles.getOrNull(index)?.let(::selectUiStyle)
-                            },
-                        )
                         OverlayDropdownPreference(
                             title = stringResource(R.string.appearance_theme_mode),
                             items = themeModeLabels,

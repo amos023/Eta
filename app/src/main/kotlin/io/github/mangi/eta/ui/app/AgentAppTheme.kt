@@ -191,7 +191,7 @@ fun AgentAppTheme(
                 LocalCouiDarkTheme provides isDark,
                 LocalCouiContourGlowEnabled provides effectiveBlur,
                 LocalAppearanceSettings provides appearance,
-                LocalUiStyle provides appearance.uiStyle,
+                LocalUiStyle provides AppearanceUiStyle.COUI,
                 LocalBlurEnabled provides effectiveBlur,
                 LocalTopBarBlurStyle provides appearance.topBarBlurStyle,
                 LocalPlatformDensity provides platformDensity,
