@@ -7,6 +7,8 @@ import android.os.Bundle
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
+import android.os.Message
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebStorage
 import android.webkit.WebView
@@ -49,6 +51,7 @@ import androidx.lifecycle.lifecycleScope
 import io.github.mangi.eta.data.repository.AppearanceSettingsRepository
 import io.github.mangi.eta.ui.app.AgentAppTheme
 import kotlinx.coroutines.launch
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
@@ -105,6 +108,14 @@ internal fun ProviderConsoleScreen(
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
+    val host = remember(initialUrl) {
+        runCatching { initialUrl.toHttpUrl().host }.getOrNull().orEmpty()
+    }
+    // 有上次停留的地址就用它：控制台的根地址多半是登录页或介绍页，
+    // 直接落到上次那个页面，省掉「打开后再点一下」。
+    val entryUrl = remember(initialUrl, host) {
+        ProviderConsoleMemory.lastUrl(context, host) ?: initialUrl
+    }
     var webView by remember { mutableStateOf<WebView?>(null) }
     var progress by remember { mutableStateOf(0f) }
     var pageTitle by remember { mutableStateOf(title) }
@@ -164,7 +175,9 @@ internal fun ProviderConsoleScreen(
             factory = { ctx ->
                 buildConsoleWebView(
                     context = ctx,
+                    host = host,
                     initialUrl = initialUrl,
+                    entryUrl = entryUrl,
                     onTitle = { pageTitle = it },
                     onProgress = { progress = it },
                 ).also { webView = it }
@@ -182,7 +195,9 @@ internal fun ProviderConsoleScreen(
 @SuppressLint("SetJavaScriptEnabled")
 private fun buildConsoleWebView(
     context: Context,
+    host: String,
     initialUrl: String,
+    entryUrl: String,
     onTitle: (String) -> Unit,
     onProgress: (Float) -> Unit,
 ): WebView {
@@ -199,6 +214,9 @@ private fun buildConsoleWebView(
         setSupportZoom(true)
         builtInZoomControls = true
         displayZoomControls = false
+        // 控制台侧栏大量用 target="_blank" / window.open 打开二级页（模型广场、日志等），
+        // 不打开多窗口时这些点击会被直接忽略，表现为「点了没反应」。
+        setSupportMultipleWindows(true)
         // 保留系统默认 UA：伪装成桌面或自报家门会被部分控制台拦掉。
     }
     CookieManager.getInstance().apply {
@@ -219,14 +237,60 @@ private fun buildConsoleWebView(
         override fun onPageFinished(view: WebView, url: String) {
             view.title?.takeIf { it.isNotBlank() }?.let(onTitle)
             CookieManager.getInstance().flush()
+            // 记住实际停留的位置，下次直接打开这里。
+            ProviderConsoleMemory.remember(context, host, url)
+        }
+
+        override fun onReceivedError(
+            view: WebView,
+            request: WebResourceRequest,
+            error: WebResourceError,
+        ) {
+            if (!request.isForMainFrame) return
+            val failedUrl = request.url.toString()
+            // 记忆的地址失效（改版、被删）时退回站点首页，别一直卡在空白页。
+            if (host.isNotBlank() && failedUrl != initialUrl) {
+                ProviderConsoleMemory.forget(context, host)
+                Toast.makeText(context, "上次的页面打不开，已退回首页", Toast.LENGTH_SHORT).show()
+                view.loadUrl(initialUrl)
+                return
+            }
+            Toast.makeText(context, "页面加载失败：${error.description}", Toast.LENGTH_SHORT).show()
         }
     }
     webView.webChromeClient = object : WebChromeClient() {
         override fun onProgressChanged(view: WebView, newProgress: Int) {
             onProgress(newProgress / 100f)
         }
+
+        override fun onCreateWindow(
+            view: WebView,
+            isDialog: Boolean,
+            isUserGesture: Boolean,
+            resultMsg: Message,
+        ): Boolean {
+            // 用一个临时 WebView 接住新窗口，把它要打开的地址转回当前页面，
+            // 这样「模型广场」这类二级页会原地打开，不用再开一个新 Activity。
+            val probe = WebView(context)
+            probe.webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(v: WebView, request: WebResourceRequest): Boolean {
+                    view.loadUrl(request.url.toString())
+                    return true
+                }
+
+                @Deprecated("Deprecated in Java")
+                override fun shouldOverrideUrlLoading(v: WebView, url: String): Boolean {
+                    view.loadUrl(url)
+                    return true
+                }
+            }
+            val transport = resultMsg.obj as? WebView.WebViewTransport ?: return false
+            transport.webView = probe
+            resultMsg.sendToTarget()
+            return true
+        }
     }
-    webView.loadUrl(initialUrl)
+    webView.loadUrl(entryUrl)
     return webView
 }
 

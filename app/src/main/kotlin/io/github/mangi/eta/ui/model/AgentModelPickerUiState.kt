@@ -6,6 +6,7 @@ import io.github.mangi.eta.data.model.Model
 import io.github.mangi.eta.data.model.ModelPricing
 import io.github.mangi.eta.data.model.ProviderAuthModes
 import io.github.mangi.eta.data.model.ProviderSetting
+import io.github.mangi.eta.ui.screens.console.ProviderConsoleUrls
 import io.github.mangi.eta.data.provider.ProviderSourceRegistry
 import java.text.NumberFormat
 import java.util.Locale
@@ -23,6 +24,8 @@ internal data class AgentModelProviderGroupUi(
     val providerName: String,
     val providerSourceType: String,
     val models: List<AgentModelOptionUi>,
+    /** 该服务商的控制台地址；为空表示解析不出来，面板里不显示入口。 */
+    val consoleUrl: String? = null,
 )
 
 @Immutable
@@ -163,6 +166,7 @@ internal object AgentModelPickerProjector {
                         providerName = provider.name,
                         providerSourceType = sourceType,
                         models = models,
+                        consoleUrl = ProviderConsoleUrls.resolve(provider),
                     )
                 }
             }

@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
@@ -97,6 +98,7 @@ import io.github.mangi.eta.ui.pages.providers.RemoteModelImport
 import io.github.mangi.eta.ui.pages.providers.RemoteModelImportSheet
 import java.util.Locale
 import io.github.mangi.eta.ui.app.LocalUiStyle
+import io.github.mangi.eta.ui.screens.console.ProviderConsoleActivity
 import io.github.mangi.eta.ui.components.coui.CouiIconDivider
 import io.github.mangi.eta.ui.components.coui.CouiSearchBarBox
 import io.github.mangi.eta.ui.components.coui.rememberCouiDialogMaterial
@@ -764,6 +766,14 @@ private fun ModelProviderCard(
     refreshing: Boolean = false,
     onRefresh: () -> Unit = {},
 ) {
+    val context = LocalContext.current
+    val openConsole: () -> Unit = {
+        group.consoleUrl?.let { url ->
+            context.startActivity(
+                ProviderConsoleActivity.createIntent(context, group.providerName, url),
+            )
+        }
+    }
     when (LocalUiStyle.current) {
         AppearanceUiStyle.COUI -> Column(modifier = Modifier.padding(bottom = 14.dp)) {
             ModelGroupCaption(
@@ -773,6 +783,8 @@ private fun ModelProviderCard(
                 onToggle = onToggleCollapsed,
                 refreshing = refreshing,
                 onRefresh = onRefresh,
+                consoleUrl = group.consoleUrl,
+                onOpenConsole = openConsole,
             )
             if (!collapsed) {
                 // 展开后缩进一级，和服务商标题形成层次。
@@ -798,6 +810,8 @@ private fun ModelProviderCard(
                 onToggle = onToggleCollapsed,
                 refreshing = refreshing,
                 onRefresh = onRefresh,
+                consoleUrl = group.consoleUrl,
+                onOpenConsole = openConsole,
             )
             if (!collapsed) {
                 Card {
@@ -840,6 +854,8 @@ private fun ModelGroupCaption(
     onToggle: () -> Unit,
     refreshing: Boolean = false,
     onRefresh: () -> Unit = {},
+    consoleUrl: String? = null,
+    onOpenConsole: () -> Unit = {},
 ) {
     val title = name.ifBlank { "未命名服务商" }
     val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
@@ -875,6 +891,24 @@ private fun ModelGroupCaption(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
+        if (consoleUrl != null) {
+            Spacer(modifier = Modifier.width(4.dp))
+            // 直接进这家服务商的控制台看余额、充值，不用退出去翻设置页。
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .clickable(role = Role.Button, onClick = onOpenConsole),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Language,
+                    contentDescription = "打开控制台",
+                    tint = color,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
         Spacer(modifier = Modifier.width(8.dp))
         // 拉取当前服务商的远端模型目录：中转站改分组后不必再进设置页。
         Box(
