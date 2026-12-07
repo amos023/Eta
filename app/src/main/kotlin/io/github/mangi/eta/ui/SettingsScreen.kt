@@ -580,28 +580,6 @@ private fun SettingsPageContent(
                     }
                 }
 
-                if (prefs != null || hasConnectedFramework) {
-                    Group(title = stringResource(R.string.ui_xiaobu_xiaoai_compatible_entrance_ae918a)) {
-                        SwitchPref(
-                            context = context,
-                            prefs = prefs,
-                            title = stringResource(R.string.ui_enable_vendor_assistant_custom_models_c8e465),
-                            key = Prefs.Keys.AGENT_CUSTOM_MODEL,
-                            icon = Icons.Rounded.Cloud,
-                            iconTint = SettingsIconColors.Blue,
-                        )
-                        CouiIconDivider()
-                        SwitchPref(
-                            context = context,
-                            prefs = prefs,
-                            title = stringResource(R.string.ui_only_take_over_with_agent_prefix_d17556),
-                            key = Prefs.Keys.AGENT_REQUIRE_PREFIX,
-                            icon = Icons.Rounded.FilterAlt,
-                            iconTint = SettingsIconColors.Blue,
-                        )
-                    }
-                }
-
                 if (prefs != null || hasConnectedFramework || capabilities.root.isGranted || hasUsedSystemizer) {
                     Group(title = "Gemini") {
                         val hasFrameworkRows = prefs != null || hasConnectedFramework
