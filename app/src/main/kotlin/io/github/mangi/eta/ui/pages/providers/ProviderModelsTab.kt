@@ -1307,14 +1307,15 @@ private fun ModelEditDialog(
                                 onClick = { priceMode = ModelPricing.MODE_MULTIPLIER },
                                 enabled = !isSaving,
                             )
-                            ModelPricing.CURRENCIES.forEach { currency ->
-                                EtaChoiceChip(
-                                    text = currency,
-                                    selected = priceCurrency == currency,
-                                    onClick = { priceCurrency = currency },
-                                    enabled = !isSaving,
-                                )
-                            }
+                            // 币种只占一枚 chip，点一下在 CNY / USD 之间切换。
+                            EtaChoiceChip(
+                                text = priceCurrency,
+                                selected = true,
+                                onClick = {
+                                    priceCurrency = if (priceCurrency == "USD") "CNY" else "USD"
+                                },
+                                enabled = !isSaving,
+                            )
                         }
                         if (multiplierMode) {
                             CouiTextField(
@@ -1370,33 +1371,23 @@ private fun ModelEditDialog(
                             )
                         }
                         val previewPricing = editedPricing()?.resolve(model.modelId)
-                        if (previewPricing != null) {
-                            // 三段等宽铺满整行，右侧不再留空。
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                listOf(
-                                    "输入" to previewPricing.inputPerMillion,
-                                    "输出" to previewPricing.outputPerMillion,
-                                    "缓存" to previewPricing.cachedInputPerMillion,
-                                ).forEach { (label, price) ->
-                                    Text(
-                                        text = label + " " + formatUnitPrice(price, previewPricing.currency),
-                                        modifier = Modifier.weight(1f),
-                                        style = MiuixTheme.textStyles.footnote1,
-                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                    )
-                                }
-                            }
-                        } else {
-                            Text(
-                                text = "填好价格后显示实际单价",
-                                style = MiuixTheme.textStyles.footnote1,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
+                        Text(
+                            text = if (previewPricing != null) {
+                                "实际 " +
+                                    formatUnitPrice(previewPricing.inputPerMillion, previewPricing.currency) +
+                                    " · " +
+                                    formatUnitPrice(previewPricing.outputPerMillion, previewPricing.currency) +
+                                    " · " +
+                                    formatUnitPrice(previewPricing.cachedInputPerMillion, previewPricing.currency) +
+                                    "　每百万 token"
+                            } else {
+                                "填好价格后显示实际单价"
+                            },
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                     }
 
                     Divider(startIndent = 0.dp, endIndent = 0.dp)
@@ -1614,14 +1605,15 @@ private fun ModelEditDialog(
                                 onClick = { priceMode = ModelPricing.MODE_MULTIPLIER },
                                 enabled = !isSaving,
                             )
-                            ModelPricing.CURRENCIES.forEach { currency ->
-                                EtaChoiceChip(
-                                    text = currency,
-                                    selected = priceCurrency == currency,
-                                    onClick = { priceCurrency = currency },
-                                    enabled = !isSaving,
-                                )
-                            }
+                            // 币种只占一枚 chip，点一下在 CNY / USD 之间切换。
+                            EtaChoiceChip(
+                                text = priceCurrency,
+                                selected = true,
+                                onClick = {
+                                    priceCurrency = if (priceCurrency == "USD") "CNY" else "USD"
+                                },
+                                enabled = !isSaving,
+                            )
                         }
                         if (multiplierMode) {
                             Spacer(modifier = Modifier.height(8.dp))
@@ -1674,36 +1666,25 @@ private fun ModelEditDialog(
                             )
                         }
                         val previewPricing = editedPricing()?.resolve(model.modelId)
-                        if (previewPricing != null) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = 4.dp, top = 6.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                listOf(
-                                    "输入" to previewPricing.inputPerMillion,
-                                    "输出" to previewPricing.outputPerMillion,
-                                    "缓存" to previewPricing.cachedInputPerMillion,
-                                ).forEach { (label, price) ->
-                                    Text(
-                                        text = label + " " + formatUnitPrice(price, previewPricing.currency),
-                                        modifier = Modifier.weight(1f),
-                                        style = MiuixTheme.textStyles.footnote1,
-                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                    )
-                                }
-                            }
-                        } else {
-                            Text(
-                                text = "填好价格后显示实际单价",
-                                style = MiuixTheme.textStyles.footnote1,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = 4.dp, top = 6.dp),
-                            )
-                        }
+                        Text(
+                            text = if (previewPricing != null) {
+                                "实际 " +
+                                    formatUnitPrice(previewPricing.inputPerMillion, previewPricing.currency) +
+                                    " · " +
+                                    formatUnitPrice(previewPricing.outputPerMillion, previewPricing.currency) +
+                                    " · " +
+                                    formatUnitPrice(previewPricing.cachedInputPerMillion, previewPricing.currency) +
+                                    "　每百万 token"
+                            } else {
+                                "填好价格后显示实际单价"
+                            },
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 6.dp),
+                        )
                         Spacer(modifier = Modifier.height(16.dp))
                         Row(
                             modifier = Modifier
