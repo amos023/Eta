@@ -52,6 +52,8 @@ import androidx.compose.ui.unit.dp
 import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.layout.Divider
 import com.itos.coui.layout.Group
+import com.itos.coui.text.CouiTextKind
+import com.itos.coui.text.Text as CouiText
 import com.itos.coui.theme.CouiTheme
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.scheduler.ScheduledTaskRunner
@@ -477,26 +479,48 @@ private fun ScheduledTaskEditor(task: ScheduledTask?, onDismiss: () -> Unit) {
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             CouiSectionTitle("任务内容")
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = CouiPageDefaults.horizontalMargin),
-            ) {
-                CouiTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = "任务名称",
-                    placeholder = "如：每日晚间简报",
-                    singleLine = true,
-                )
-                CouiTextField(
-                    value = prompt,
-                    onValueChange = { prompt = it },
-                    placeholder = "要 Eta 做什么",
-                    singleLine = false,
-                    minLines = 4,
-                    modifier = Modifier.padding(top = 10.dp),
-                )
+            val editColors = CouiPageDefaults.themeColors(CouiTheme.isDark)
+            Group {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = CouiPageDefaults.rowPadding, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    CouiText(
+                        text = "任务名称",
+                        kind = CouiTextKind.ItemSummary,
+                        color = editColors.summary,
+                    )
+                    CouiTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        placeholder = "如：每日晚间简报",
+                        singleLine = true,
+                        flat = true,
+                    )
+                }
+                Divider()
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = CouiPageDefaults.rowPadding, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    CouiText(
+                        text = "要 Eta 做什么",
+                        kind = CouiTextKind.ItemSummary,
+                        color = editColors.summary,
+                    )
+                    CouiTextField(
+                        value = prompt,
+                        onValueChange = { prompt = it },
+                        placeholder = "说清楚什么时候做、做完汇报什么",
+                        singleLine = false,
+                        minLines = 4,
+                        flat = true,
+                    )
+                }
             }
 
             CouiSectionTitle("运行时间")
@@ -515,20 +539,29 @@ private fun ScheduledTaskEditor(task: ScheduledTask?, onDismiss: () -> Unit) {
                         value = "%02d:%02d".format(hour, minute),
                         onClick = { showTimePicker = true },
                     )
+                } else {
+                    Divider()
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = CouiPageDefaults.rowPadding, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        CouiText(
+                            text = "间隔分钟数（最少 5）",
+                            kind = CouiTextKind.ItemSummary,
+                            color = editColors.summary,
+                        )
+                        CouiTextField(
+                            value = intervalText,
+                            onValueChange = { intervalText = it.filter(Char::isDigit) },
+                            placeholder = "120",
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            flat = true,
+                        )
+                    }
                 }
-            }
-            if (kind == ScheduledTaskTriggerKind.INTERVAL) {
-                CouiTextField(
-                    value = intervalText,
-                    onValueChange = { intervalText = it.filter(Char::isDigit) },
-                    label = "间隔（分钟，最少 5）",
-                    placeholder = "60",
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier
-                        .padding(horizontal = CouiPageDefaults.horizontalMargin)
-                        .padding(top = 10.dp),
-                )
             }
 
             CouiSectionTitle("通知方式")

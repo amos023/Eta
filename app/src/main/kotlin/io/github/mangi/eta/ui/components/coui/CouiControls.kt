@@ -248,6 +248,8 @@ internal fun CouiTextField(
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     showClearButton: Boolean = singleLine,
     trailingIcon: (@Composable () -> Unit)? = null,
+    /** 不画自带灰底容器，直接作为 Group 卡片里的一行使用。 */
+    flat: Boolean = false,
 ) {
     val dark = CouiTheme.isDark
     val colors = CouiPageDefaults.themeColors(dark)
@@ -301,10 +303,17 @@ internal fun CouiTextField(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(shape)
-                .background(containerColor, shape)
                 .then(
-                    if (focusAlpha.value > 0.01f && enabled) {
+                    if (flat) {
+                        Modifier
+                    } else {
+                        Modifier
+                            .clip(shape)
+                            .background(containerColor, shape)
+                    },
+                )
+                .then(
+                    if (!flat && focusAlpha.value > 0.01f && enabled) {
                         Modifier.border(
                             width = 1.dp,
                             color = colors.accent.copy(alpha = 0.7f * focusAlpha.value),
@@ -314,7 +323,10 @@ internal fun CouiTextField(
                         Modifier
                     },
                 )
-                .padding(horizontal = 14.dp, vertical = if (singleLine) 11.dp else 12.dp),
+                .padding(
+                    horizontal = if (flat) 0.dp else 14.dp,
+                    vertical = if (flat) 6.dp else if (singleLine) 11.dp else 12.dp,
+                ),
             verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top,
         ) {
             Box(
