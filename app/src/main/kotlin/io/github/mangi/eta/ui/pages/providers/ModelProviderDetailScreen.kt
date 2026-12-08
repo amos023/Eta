@@ -94,7 +94,11 @@ internal fun ModelProviderDetailScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val providers by ProviderRepository.providersFlow().collectAsState(initial = emptyList())
+    // 用可空初值区分「还在读库」和「确实不存在」：直接给空列表会先闪一帧「供应商不存在」，
+    // 再从零重建整页，点进来时那一下卡顿主要就来自这里。
+    val providersState by ProviderRepository.providersFlow().collectAsState(initial = null)
+    val providersLoaded = providersState != null
+    val providers = providersState.orEmpty()
     var createdId by remember { mutableStateOf<String?>(null) }
     val effectiveId = providerId ?: createdId
     val provider = remember(providers, effectiveId) {
@@ -145,13 +149,18 @@ internal fun ModelProviderDetailScreen(
                         verticalArrangement = Arrangement.Center,
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Text(stringResource(R.string.ui_provider_does_not_exist_83cee6))
-                        Spacer(modifier = Modifier.height(12.dp))
-                        CouiButton(
-                            text = stringResource(R.string.ui_return_11d024),
-                            onClick = onBack,
-                            role = CouiButtonRole.Primary,
-                        )
+                        if (providersLoaded) {
+                            Text(stringResource(R.string.ui_provider_does_not_exist_83cee6))
+                            Spacer(modifier = Modifier.height(12.dp))
+                            CouiButton(
+                                text = stringResource(R.string.ui_return_11d024),
+                                onClick = onBack,
+                                role = CouiButtonRole.Primary,
+                            )
+                        } else {
+                            // 首帧还没拿到配置：给一行轻提示，别让用户看到「不存在」。
+                            Text("正在读取服务商配置…")
+                        }
                     }
                 }
         return

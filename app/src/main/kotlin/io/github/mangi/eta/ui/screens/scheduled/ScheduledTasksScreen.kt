@@ -45,6 +45,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.sp
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import androidx.compose.ui.unit.dp
 import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.layout.Divider
@@ -90,6 +93,26 @@ internal fun ScheduledTasksScreen(onBack: () -> Unit) {
     var selectedId by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<ScheduledTask?>(null) }
     val selected = tasks.firstOrNull { it.id == selectedId }
+
+    // 三屏共用一个路由，必须自己接管返回：否则一次返回就把整页退回设置页。
+    val paneBackState = rememberNavigationEventState(NavigationEventInfo.None)
+    NavigationBackHandler(
+        state = paneBackState,
+        isBackEnabled = pane != ScheduledPane.List,
+        onBackCompleted = {
+            when (pane) {
+                ScheduledPane.Editor -> {
+                    pane = if (selectedId != null) ScheduledPane.Detail else ScheduledPane.List
+                    editing = null
+                }
+                ScheduledPane.Detail -> {
+                    pane = ScheduledPane.List
+                    selectedId = null
+                }
+                ScheduledPane.List -> Unit
+            }
+        },
+    )
 
     when (pane) {
         ScheduledPane.List -> CouiScaffoldPage(
@@ -211,6 +234,7 @@ internal fun ScheduledTasksScreen(onBack: () -> Unit) {
             }
             val runs by ScheduledTaskRepository.observeRuns(selected.id, 20, context)
                 .collectAsState(initial = emptyList())
+            var confirmDelete by remember(selected.id) { mutableStateOf(false) }
             CouiScaffoldPage(
                 title = selected.name.ifBlank { "定时任务" },
                 onBack = {
@@ -305,6 +329,11 @@ internal fun ScheduledTasksScreen(onBack: () -> Unit) {
                                 pane = ScheduledPane.Editor
                             },
                         )
+                        Divider()
+                        CouiPreference(
+                            title = "删除任务",
+                            onClick = { confirmDelete = true },
+                        )
                     }
 
                     CouiSectionTitle("运行记录")
@@ -320,6 +349,24 @@ internal fun ScheduledTasksScreen(onBack: () -> Unit) {
                     }
                 }
                 CouiPageBottomSpacer()
+            }
+            if (confirmDelete) {
+                CouiConfirmDialog(
+                    visible = true,
+                    title = "删除任务",
+                    message = "删除「" + selected.name.ifBlank { selected.prompt.take(16) } + "」后不再运行，运行记录一并清除。",
+                    confirmText = "删除",
+                    destructive = true,
+                    onConfirm = {
+                        confirmDelete = false
+                        scope.launch {
+                            runCatching { ScheduledTaskRepository.deleteTask(selected.id, context = context) }
+                            pane = ScheduledPane.List
+                            selectedId = null
+                        }
+                    },
+                    onDismissRequest = { confirmDelete = false },
+                )
             }
         }
 
@@ -529,8 +576,9 @@ private fun ScheduledTaskEditor(task: ScheduledTask?, onDismiss: () -> Unit) {
                 )
             }
 
-            Column(modifier = Modifier.padding(top = 20.dp)) {
-                if (task != null) {
+            // 保存走右上角的勾，底部只留破坏性操作，避免同一动作出现两个入口。
+            if (task != null) {
+                Column(modifier = Modifier.padding(top = 20.dp)) {
                     CouiButton(
                         text = "删除任务",
                         onClick = { remove() },
@@ -538,15 +586,6 @@ private fun ScheduledTaskEditor(task: ScheduledTask?, onDismiss: () -> Unit) {
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                CouiButton(
-                    text = if (saving) "保存中…" else "保存",
-                    onClick = { save() },
-                    enabled = !saving && prompt.isNotBlank(),
-                    role = CouiButtonRole.Primary,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = if (task != null) 10.dp else 0.dp),
-                )
             }
         }
         CouiPageBottomSpacer()
