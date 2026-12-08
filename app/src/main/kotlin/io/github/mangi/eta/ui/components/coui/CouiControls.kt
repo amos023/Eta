@@ -31,6 +31,8 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,6 +40,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -696,26 +699,24 @@ internal fun CouiInputDialog(
     val dark = CouiTheme.isDark
     val backdrop = rememberCouiWindowBackdrop()
     val material = rememberCouiDialogMaterial(dark)
-    var fieldValue by remember {
-        mutableStateOf(TextFieldValue(text = value, selection = TextRange(value.length)))
+    // COUI 17 的 InputDialog 改成 TextFieldState 驱动：这里做一层双向同步，
+    // 外层仍然用 (value, onValueChange) 这套简单接口。
+    val fieldState = rememberTextFieldState(value)
+    LaunchedEffect(value) {
+        if (fieldState.text.toString() != value) {
+            fieldState.setTextAndPlaceCursorAtEnd(value)
+        }
     }
-    if (fieldValue.text != value) {
-        fieldValue = fieldValue.copy(
-            text = value,
-            selection = TextRange(value.length.coerceAtLeast(0)),
-        )
+    LaunchedEffect(fieldState) {
+        snapshotFlow { fieldState.text.toString() }.collect { text ->
+            if (text != value) onValueChange(text)
+        }
     }
     InputDialog(
         visible = visible,
+        state = fieldState,
         title = title,
         message = message,
-        value = fieldValue,
-        onValueChange = { next ->
-            fieldValue = next
-            if (next.text != value) {
-                onValueChange(next.text)
-            }
-        },
         placeholder = placeholder,
         counter = counter,
         counterIsError = counterIsError,
