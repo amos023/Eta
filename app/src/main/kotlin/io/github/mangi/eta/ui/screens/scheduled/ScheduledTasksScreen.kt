@@ -1,22 +1,11 @@
 package io.github.mangi.eta.ui.screens.scheduled
 
-import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -25,25 +14,18 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.sp
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
@@ -52,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.layout.Divider
 import com.itos.coui.layout.Group
+import com.itos.coui.picker.WheelPicker
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text as CouiText
 import com.itos.coui.theme.CouiTheme
@@ -79,8 +62,6 @@ import io.github.mangi.eta.ui.components.coui.CouiTopAppBarIconButton
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import kotlin.math.abs
-import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 private enum class ScheduledPane { List, Detail, Editor }
@@ -673,122 +654,42 @@ private fun TimeWheelDialog(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 10.dp),
+                    .padding(vertical = 8.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                WheelColumn(
-                    values = HourValues,
-                    selectedIndex = selectedHour,
-                    onSelected = { selectedHour = it },
+                WheelPicker(
+                    value = selectedHour,
+                    onValueChange = { selectedHour = it },
+                    valueRange = 0..23,
+                    label = "时",
+                    dark = CouiTheme.isDark,
+                    wrap = true,
+                    formatter = { "%02d".format(it) },
+                    modifier = Modifier.width(104.dp),
                 )
-                Spacer(modifier = Modifier.width(6.dp))
                 BasicText(
                     text = ":",
                     style = TextStyle(
                         color = colors.title,
-                        fontSize = 24.sp,
+                        fontSize = 22.sp,
                         fontWeight = FontWeight.SemiBold,
                     ),
                 )
-                Spacer(modifier = Modifier.width(6.dp))
-                WheelColumn(
-                    values = MinuteValues,
-                    selectedIndex = selectedMinute,
-                    onSelected = { selectedMinute = it },
+                WheelPicker(
+                    value = selectedMinute,
+                    onValueChange = { selectedMinute = it },
+                    valueRange = 0..59,
+                    label = "分",
+                    dark = CouiTheme.isDark,
+                    wrap = true,
+                    formatter = { "%02d".format(it) },
+                    modifier = Modifier.width(104.dp),
                 )
             }
         },
     )
 }
-
-/**
- * 单列滚轮：固定行高 + 垂直拖动，松手就近吸附到整行。
- * 只用 foundation 的 draggable / animate，不依赖额外滚轮组件。
- */
-@Composable
-private fun WheelColumn(
-    values: List<Int>,
-    selectedIndex: Int,
-    onSelected: (Int) -> Unit,
-    modifier: Modifier = Modifier,
-    itemHeight: Dp = 36.dp,
-) {
-    val colors = CouiPageDefaults.themeColors(CouiTheme.isDark)
-    val density = LocalDensity.current
-    val itemPx = with(density) { itemHeight.toPx() }
-    val maxOffset = (values.size - 1) * itemPx
-    var offsetPx by remember {
-        mutableFloatStateOf(selectedIndex.coerceIn(0, values.lastIndex) * itemPx)
-    }
-    val currentOnSelected by rememberUpdatedState(onSelected)
-    val dragState = rememberDraggableState { delta ->
-        offsetPx = (offsetPx - delta).coerceIn(0f, maxOffset)
-    }
-    Box(
-        modifier = modifier
-            .width(78.dp)
-            .height(itemHeight * WheelVisibleRows)
-            .clipToBounds()
-            .draggable(
-                state = dragState,
-                orientation = Orientation.Vertical,
-                onDragStopped = {
-                    val targetIndex = (offsetPx / itemPx).roundToInt().coerceIn(0, values.lastIndex)
-                    val targetOffset = targetIndex * itemPx
-                    animate(offsetPx, targetOffset, animationSpec = tween(durationMillis = 140)) { value, _ ->
-                        offsetPx = value
-                    }
-                    currentOnSelected(targetIndex)
-                },
-            ),
-    ) {
-        // 中间那一行的浅色底，标出当前选中值。
-        Box(
-            modifier = Modifier
-                .align(Alignment.Center)
-                .fillMaxWidth()
-                .height(itemHeight)
-                .clip(RoundedCornerShape(10.dp))
-                .background(colors.accent.copy(alpha = 0.12f)),
-        )
-        Column(
-            modifier = Modifier.offset {
-                IntOffset(0, (itemPx * 2 - offsetPx).roundToInt())
-            },
-        ) {
-            values.forEachIndexed { index, value ->
-                val distance = abs(index * itemPx - offsetPx) / itemPx
-                val alpha = (1f - distance * 0.42f).coerceIn(0.22f, 1f)
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(itemHeight),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    BasicText(
-                        text = "%02d".format(value),
-                        style = TextStyle(
-                            color = colors.title.copy(alpha = alpha),
-                            fontSize = if (distance < 0.5f) 21.sp else 18.sp,
-                            fontWeight = if (distance < 0.5f) {
-                                FontWeight.SemiBold
-                            } else {
-                                FontWeight.Normal
-                            },
-                        ),
-                    )
-                }
-            }
-        }
-    }
-}
-
-private const val WheelVisibleRows = 5
-
-private val HourValues = (0..23).toList()
-
-private val MinuteValues = (0..59).toList()
 
 private fun nextRunHint(kindIndex: Int, hourText: String, minuteText: String): String {
     val kind = TRIGGER_KINDS[kindIndex]
