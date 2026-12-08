@@ -477,20 +477,25 @@ private fun ScheduledTaskEditor(task: ScheduledTask?, onDismiss: () -> Unit) {
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             CouiSectionTitle("任务内容")
-            Column(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = CouiPageDefaults.horizontalMargin),
+            ) {
                 CouiTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = "任务名称（如：每日晚间简报）",
+                    label = "任务名称",
+                    placeholder = "如：每日晚间简报",
                     singleLine = true,
                 )
                 CouiTextField(
                     value = prompt,
                     onValueChange = { prompt = it },
-                    label = "要 Eta 做什么",
+                    placeholder = "要 Eta 做什么",
                     singleLine = false,
                     minLines = 4,
-                    modifier = Modifier.padding(top = 8.dp),
+                    modifier = Modifier.padding(top = 10.dp),
                 )
             }
 
@@ -517,9 +522,12 @@ private fun ScheduledTaskEditor(task: ScheduledTask?, onDismiss: () -> Unit) {
                     value = intervalText,
                     onValueChange = { intervalText = it.filter(Char::isDigit) },
                     label = "间隔（分钟，最少 5）",
+                    placeholder = "60",
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.padding(top = 10.dp),
+                    modifier = Modifier
+                        .padding(horizontal = CouiPageDefaults.horizontalMargin)
+                        .padding(top = 10.dp),
                 )
             }
 
@@ -578,7 +586,12 @@ private fun ScheduledTaskEditor(task: ScheduledTask?, onDismiss: () -> Unit) {
 
             // 保存走右上角的勾，底部只留破坏性操作，避免同一动作出现两个入口。
             if (task != null) {
-                Column(modifier = Modifier.padding(top = 20.dp)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = CouiPageDefaults.horizontalMargin)
+                        .padding(top = 20.dp),
+                ) {
                     CouiButton(
                         text = "删除任务",
                         onClick = { remove() },
