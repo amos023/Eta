@@ -1,5 +1,6 @@
 package io.github.mangi.eta.ui.screens.scheduled
 
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -43,6 +44,7 @@ import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.scheduler.ScheduledTaskRunner
 import io.github.mangi.eta.data.model.ScheduledTask
 import io.github.mangi.eta.data.model.ScheduledTaskDeliveryMode
+import io.github.mangi.eta.data.model.ReasoningEffort
 import io.github.mangi.eta.data.model.ScheduledTaskMisfirePolicy
 import io.github.mangi.eta.data.model.ScheduledTaskRun
 import io.github.mangi.eta.data.model.ScheduledTaskRunStatus
@@ -425,6 +427,9 @@ private fun ScheduledTaskEditor(task: ScheduledTask?, onDismiss: () -> Unit) {
     var quietHours by remember { mutableStateOf(base.quietHours) }
     var capabilities by remember { mutableStateOf(base.capabilities) }
     var weekDays by remember { mutableStateOf(base.schedule.daysOfWeek) }
+    var onceDelayMinutes by remember { mutableStateOf(ONCE_DELAY_CHOICES[2]) }
+    var cronText by remember { mutableStateOf(base.schedule.cronExpression) }
+    var reasoningEffort by remember { mutableStateOf(base.reasoningEffort) }
     val providers by ProviderRepository.providersFlow().collectAsState(initial = emptyList())
     // 任务存的是模型条目 id，这里列成「供应商 · 模型」方便直接选。
     val modelChoices = remember(providers) {
@@ -437,8 +442,12 @@ private fun ScheduledTaskEditor(task: ScheduledTask?, onDismiss: () -> Unit) {
 
     fun save() {
         if (saving || prompt.isBlank()) return
-        saving = true
         val kind = TRIGGER_KINDS[kindIndex]
+        if (kind == ScheduledTaskTriggerKind.CRON && cronText.isBlank()) {
+            Toast.makeText(context, "先填一个 Cron 表达式，例如 0 8 * * *", Toast.LENGTH_SHORT).show()
+            return
+        }
+        saving = true
         val schedule = base.schedule.copy(
             kind = kind,
             hour = hourText.toIntOrNull()?.coerceIn(0, 23) ?: 9,
@@ -450,6 +459,13 @@ private fun ScheduledTaskEditor(task: ScheduledTask?, onDismiss: () -> Unit) {
             } else {
                 base.schedule.daysOfWeek
             },
+            // 一次性任务按「多久之后」换算成绝对时间点。
+            triggerAtEpochMs = if (kind == ScheduledTaskTriggerKind.ONCE) {
+                System.currentTimeMillis() + onceDelayMinutes * 60_000L
+            } else {
+                base.schedule.triggerAtEpochMs
+            },
+            cronExpression = if (kind == ScheduledTaskTriggerKind.CRON) cronText.trim() else base.schedule.cronExpression,
         )
         scope.launch {
             runCatching {
@@ -465,6 +481,7 @@ private fun ScheduledTaskEditor(task: ScheduledTask?, onDismiss: () -> Unit) {
                         timeoutSeconds = timeoutSeconds,
                         sessionMode = sessionMode,
                         misfirePolicy = misfirePolicy,
+                        reasoningEffort = reasoningEffort,
                         quietHours = quietHours,
                         capabilities = capabilities,
                     ),
@@ -557,7 +574,51 @@ private fun ScheduledTaskEditor(task: ScheduledTask?, onDismiss: () -> Unit) {
                     onSelectedIndexChange = { kindIndex = it },
                     summary = nextRunHint(kindIndex, hourText, minuteText),
                 )
-                if (kind != ScheduledTaskTriggerKind.INTERVAL) {
+                if (kind == ScheduledTaskTriggerKind.ONCE) {
+                    Divider()
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = CouiPageDefaults.rowPadding, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        CouiText(
+                            text = "多久之后运行",
+                            kind = CouiTextKind.ItemSummary,
+                            color = editColors.summary,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            ONCE_DELAY_CHOICES.forEach { minutes ->
+                                EtaChoiceChip(
+                                    text = formatDelayLabel(minutes),
+                                    selected = onceDelayMinutes == minutes,
+                                    onClick = { onceDelayMinutes = minutes },
+                                )
+                            }
+                        }
+                    }
+                } else if (kind == ScheduledTaskTriggerKind.CRON) {
+                    Divider()
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = CouiPageDefaults.rowPadding, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        CouiText(
+                            text = "Cron 表达式（分 时 日 月 周）",
+                            kind = CouiTextKind.ItemSummary,
+                            color = editColors.summary,
+                        )
+                        CouiTextField(
+                            value = cronText,
+                            onValueChange = { cronText = it.take(80) },
+                            placeholder = "0 8 * * *",
+                            singleLine = true,
+                            flat = true,
+                        )
+                    }
+                } else if (kind != ScheduledTaskTriggerKind.INTERVAL) {
                     Divider()
                     CouiPreference(
                         title = "触发时间",
@@ -652,6 +713,15 @@ private fun ScheduledTaskEditor(task: ScheduledTask?, onDismiss: () -> Unit) {
                         .coerceAtLeast(0),
                     onSelectedIndexChange = { index ->
                         selectedModelId = if (index <= 0) null else modelChoices[index - 1].first
+                    },
+                )
+                Divider()
+                CouiDropdownPreference(
+                    title = "思考档位",
+                    items = listOf("跟随全局默认") + EFFORT_LABELS,
+                    selectedIndex = (EFFORT_VALUES.indexOf(reasoningEffort) + 1).coerceAtLeast(0),
+                    onSelectedIndexChange = { index ->
+                        reasoningEffort = if (index <= 0) null else EFFORT_VALUES[index - 1]
                     },
                 )
                 Divider()
@@ -845,7 +915,8 @@ private fun nextRunHint(kindIndex: Int, hourText: String, minuteText: String): S
     val kind = TRIGGER_KINDS[kindIndex]
     return when (kind) {
         ScheduledTaskTriggerKind.INTERVAL -> "按间隔运行"
-        ScheduledTaskTriggerKind.ONCE -> "一次性"
+        ScheduledTaskTriggerKind.ONCE -> "保存后按所选延迟运行一次"
+        ScheduledTaskTriggerKind.CRON -> "按 Cron 表达式运行"
         else -> "下次运行：%02d:%02d".format(
             hourText.toIntOrNull() ?: 9,
             minuteText.toIntOrNull() ?: 0,
@@ -859,15 +930,29 @@ private val TRIGGER_KINDS = listOf(
     ScheduledTaskTriggerKind.WEEKDAYS,
     ScheduledTaskTriggerKind.WEEKLY,
     ScheduledTaskTriggerKind.INTERVAL,
+    ScheduledTaskTriggerKind.CRON,
 )
 
-private val TRIGGER_LABELS = listOf("一次性", "每天", "工作日", "每周", "固定间隔")
+/** 一次性任务的可选延迟（分钟）。 */
+private val ONCE_DELAY_CHOICES = listOf(5, 15, 30, 60, 120, 360)
+
+private val TRIGGER_LABELS = listOf("一次性", "每天", "工作日", "每周", "固定间隔", "Cron")
 
 private val TIMEOUT_CHOICES = listOf(120, 300, 600, 900)
 
 private val TIMEOUT_LABELS = listOf("2 分钟", "5 分钟（推荐）", "10 分钟", "15 分钟")
 
 private val WEEKDAY_LABELS = listOf("一", "二", "三", "四", "五", "六", "日")
+
+private val EFFORT_VALUES: List<String> = ReasoningEffort.entries.map { it.wireValue }
+
+private val EFFORT_LABELS: List<String> = ReasoningEffort.entries.map { it.displayName }
+
+private fun formatDelayLabel(minutes: Int): String = if (minutes % 60 == 0) {
+    "${minutes / 60} 小时"
+} else {
+    "$minutes 分钟"
+}
 
 private fun formatTime(epochMs: Long): String =
     SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(epochMs))
@@ -880,7 +965,9 @@ private fun statusLabel(task: ScheduledTask): String = when {
 }
 
 private fun scheduleLabel(schedule: ScheduledTaskSchedule): String = when (schedule.kind) {
-    ScheduledTaskTriggerKind.ONCE -> "一次性"
+    ScheduledTaskTriggerKind.ONCE -> schedule.triggerAtEpochMs
+        ?.let { "一次性 · " + formatTime(it) }
+        ?: "一次性"
     ScheduledTaskTriggerKind.DAILY -> "每天 %02d:%02d".format(schedule.hour, schedule.minute)
     ScheduledTaskTriggerKind.WEEKDAYS -> "工作日 %02d:%02d".format(schedule.hour, schedule.minute)
     ScheduledTaskTriggerKind.WEEKLY -> "每周 %02d:%02d".format(schedule.hour, schedule.minute)
