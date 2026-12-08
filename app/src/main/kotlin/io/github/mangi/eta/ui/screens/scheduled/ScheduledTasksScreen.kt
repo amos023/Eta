@@ -33,6 +33,7 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import androidx.compose.ui.unit.dp
 import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.layout.Divider
+import com.itos.coui.layout.Footer
 import com.itos.coui.layout.Group
 import com.itos.coui.picker.WheelPicker
 import com.itos.coui.text.CouiTextKind
@@ -42,12 +43,15 @@ import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.scheduler.ScheduledTaskRunner
 import io.github.mangi.eta.data.model.ScheduledTask
 import io.github.mangi.eta.data.model.ScheduledTaskDeliveryMode
+import io.github.mangi.eta.data.model.ScheduledTaskMisfirePolicy
 import io.github.mangi.eta.data.model.ScheduledTaskRun
 import io.github.mangi.eta.data.model.ScheduledTaskRunStatus
 import io.github.mangi.eta.data.model.ScheduledTaskSchedule
 import io.github.mangi.eta.data.model.ScheduledTaskSessionMode
 import io.github.mangi.eta.data.model.ScheduledTaskTriggerKind
+import io.github.mangi.eta.data.repository.ProviderRepository
 import io.github.mangi.eta.data.repository.ScheduledTaskRepository
+import io.github.mangi.eta.ui.components.EtaChoiceChip
 import io.github.mangi.eta.ui.components.coui.CouiButton
 import io.github.mangi.eta.ui.components.coui.CouiButtonRole
 import io.github.mangi.eta.ui.components.coui.CouiConfirmDialog
@@ -170,14 +174,28 @@ internal fun ScheduledTasksScreen(onBack: () -> Unit) {
                 }
 
                 CouiSectionTitle("我的任务")
-                Group {
-                    if (tasks.isEmpty()) {
-                        CouiPreference(
-                            title = "还没有定时任务",
-                            summary = "点右上角 + 新建；也可以直接在对话里说「每天早八点汇总通知」",
-                            showChevron = false,
+                if (tasks.isEmpty()) {
+                    val emptyColors = CouiPageDefaults.themeColors(CouiTheme.isDark)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = CouiPageDefaults.horizontalMargin, vertical = 20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        CouiText(
+                            text = "还没有定时任务",
+                            kind = CouiTextKind.ItemTitle,
+                            color = emptyColors.title,
                         )
-                    } else {
+                        CouiText(
+                            text = "点右上角 + 新建，或直接在对话里说「每天早八点汇总通知」",
+                            kind = CouiTextKind.ItemSummary,
+                            color = emptyColors.summary,
+                        )
+                    }
+                } else {
+                    Group {
                         tasks.forEachIndexed { index, task ->
                             if (index > 0) Divider()
                             CouiPreference(
@@ -199,13 +217,10 @@ internal fun ScheduledTasksScreen(onBack: () -> Unit) {
                 }
 
                 CouiSectionTitle("说明")
-                Group {
-                    CouiPreference(
-                        title = "后台静默运行",
-                        summary = "只在有需要你关注的结果时通知；也可以在聊天中直接对 Eta 说「每天晚上十点汇总通知」。",
-                        showChevron = false,
-                    )
-                }
+                Footer(
+                    text = "定时任务在后台静默运行，只在有需要你关注的结果时通知；" +
+                        "也可以在聊天里直接对 Eta 说「每天晚上十点汇总通知」。",
+                )
             }
             CouiPageBottomSpacer()
         }
@@ -402,6 +417,23 @@ private fun ScheduledTaskEditor(task: ScheduledTask?, onDismiss: () -> Unit) {
     var enabled by remember { mutableStateOf(base.enabled) }
     var showTimePicker by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
+    // 更多设置里的可编辑项
+    var selectedModelId by remember { mutableStateOf(base.modelId) }
+    var timeoutSeconds by remember { mutableStateOf(base.timeoutSeconds) }
+    var sessionMode by remember { mutableStateOf(base.sessionMode) }
+    var misfirePolicy by remember { mutableStateOf(base.misfirePolicy) }
+    var quietHours by remember { mutableStateOf(base.quietHours) }
+    var capabilities by remember { mutableStateOf(base.capabilities) }
+    var weekDays by remember { mutableStateOf(base.schedule.daysOfWeek) }
+    val providers by ProviderRepository.providersFlow().collectAsState(initial = emptyList())
+    // 任务存的是模型条目 id，这里列成「供应商 · 模型」方便直接选。
+    val modelChoices = remember(providers) {
+        providers.flatMap { provider ->
+            provider.models.filter { it.isEnabled }.map { model ->
+                model.id to (provider.name + " · " + model.displayName)
+            }
+        }
+    }
 
     fun save() {
         if (saving || prompt.isBlank()) return
@@ -412,6 +444,12 @@ private fun ScheduledTaskEditor(task: ScheduledTask?, onDismiss: () -> Unit) {
             hour = hourText.toIntOrNull()?.coerceIn(0, 23) ?: 9,
             minute = minuteText.toIntOrNull()?.coerceIn(0, 59) ?: 0,
             intervalMinutes = (intervalText.toIntOrNull() ?: 60).coerceAtLeast(5),
+            // 每周至少要有一天，否则永远不触发。
+            daysOfWeek = if (kind == ScheduledTaskTriggerKind.WEEKLY) {
+                weekDays.ifEmpty { setOf(7) }
+            } else {
+                base.schedule.daysOfWeek
+            },
         )
         scope.launch {
             runCatching {
@@ -423,6 +461,12 @@ private fun ScheduledTaskEditor(task: ScheduledTask?, onDismiss: () -> Unit) {
                         schedule = schedule,
                         deliveryMode = deliveryMode,
                         showRunningNotification = showRunningNotification,
+                        modelId = selectedModelId,
+                        timeoutSeconds = timeoutSeconds,
+                        sessionMode = sessionMode,
+                        misfirePolicy = misfirePolicy,
+                        quietHours = quietHours,
+                        capabilities = capabilities,
                     ),
                     context = context,
                 )
@@ -498,7 +542,7 @@ private fun ScheduledTaskEditor(task: ScheduledTask?, onDismiss: () -> Unit) {
                         onValueChange = { prompt = it },
                         placeholder = "说清楚什么时候做、做完汇报什么",
                         singleLine = false,
-                        minLines = 4,
+                        minLines = 2,
                         flat = true,
                     )
                 }
@@ -545,6 +589,34 @@ private fun ScheduledTaskEditor(task: ScheduledTask?, onDismiss: () -> Unit) {
                 }
             }
 
+                if (kind == ScheduledTaskTriggerKind.WEEKLY) {
+                    Divider()
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = CouiPageDefaults.rowPadding, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        CouiText(
+                            text = "星期",
+                            kind = CouiTextKind.ItemSummary,
+                            color = editColors.summary,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            WEEKDAY_LABELS.forEachIndexed { index, label ->
+                                val day = index + 1
+                                EtaChoiceChip(
+                                    text = label,
+                                    selected = day in weekDays,
+                                    onClick = {
+                                        weekDays = if (day in weekDays) weekDays - day else weekDays + day
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+
             CouiSectionTitle("通知方式")
             Group {
                 CouiDropdownPreference(
@@ -571,30 +643,108 @@ private fun ScheduledTaskEditor(task: ScheduledTask?, onDismiss: () -> Unit) {
                 )
             }
 
-            CouiSectionTitle("更多设置")
+            CouiSectionTitle("模型与策略")
             Group {
-                CouiPreference(
+                CouiDropdownPreference(
                     title = "模型",
-                    value = base.modelId?.takeIf { it.isNotBlank() } ?: "跟随全局默认",
-                    showChevron = false,
-                )
-                Divider()
-                CouiPreference(title = "超时", value = "${base.timeoutSeconds} 秒", showChevron = false)
-                Divider()
-                CouiPreference(
-                    title = "会话归档",
-                    value = if (base.sessionMode == ScheduledTaskSessionMode.DEDICATED) {
-                        "固定专属频道"
-                    } else {
-                        "每次独立归档"
+                    items = listOf("跟随全局默认") + modelChoices.map { it.second },
+                    selectedIndex = (modelChoices.indexOfFirst { it.first == selectedModelId } + 1)
+                        .coerceAtLeast(0),
+                    onSelectedIndexChange = { index ->
+                        selectedModelId = if (index <= 0) null else modelChoices[index - 1].first
                     },
-                    showChevron = false,
                 )
                 Divider()
-                CouiPreference(
+                CouiDropdownPreference(
+                    title = "会话归档",
+                    items = listOf("每次独立归档", "固定专属频道"),
+                    selectedIndex = if (sessionMode == ScheduledTaskSessionMode.DEDICATED) 1 else 0,
+                    onSelectedIndexChange = { index ->
+                        sessionMode = if (index == 1) {
+                            ScheduledTaskSessionMode.DEDICATED
+                        } else {
+                            ScheduledTaskSessionMode.ISOLATED
+                        }
+                    },
+                )
+                Divider()
+                CouiDropdownPreference(
+                    title = "超时",
+                    items = TIMEOUT_LABELS,
+                    selectedIndex = TIMEOUT_CHOICES.indexOf(timeoutSeconds).coerceAtLeast(1),
+                    onSelectedIndexChange = { index ->
+                        timeoutSeconds = TIMEOUT_CHOICES[index.coerceIn(0, TIMEOUT_CHOICES.lastIndex)]
+                    },
+                )
+                Divider()
+                CouiDropdownPreference(
+                    title = "错过触发",
+                    items = listOf("窗口内补跑一次", "直接跳过"),
+                    selectedIndex = if (misfirePolicy == ScheduledTaskMisfirePolicy.SKIP) 1 else 0,
+                    onSelectedIndexChange = { index ->
+                        misfirePolicy = if (index == 1) {
+                            ScheduledTaskMisfirePolicy.SKIP
+                        } else {
+                            ScheduledTaskMisfirePolicy.RUN_ONCE_WITHIN_WINDOW
+                        }
+                    },
+                )
+                Divider()
+                CouiSwitchPreference(
                     title = "免打扰",
-                    summary = "默认不打扰；需要精细时段请到任务详情页调整",
-                    showChevron = false,
+                    summary = "开启后 " + "%02d:%02d–%02d:%02d".format(
+                        quietHours.startHour,
+                        quietHours.startMinute,
+                        quietHours.endHour,
+                        quietHours.endMinute,
+                    ) + " 之间只记录不打扰",
+                    checked = quietHours.enabled,
+                    onCheckedChange = { quietHours = quietHours.copy(enabled = it) },
+                )
+            }
+
+            CouiSectionTitle("能力")
+            Group {
+                CouiSwitchPreference(
+                    title = "浏览器",
+                    summary = "允许任务里打开网页、抓取页面内容",
+                    checked = capabilities.browserTools,
+                    onCheckedChange = { capabilities = capabilities.copy(browserTools = it) },
+                )
+                Divider()
+                CouiSwitchPreference(
+                    title = "读取设备状态",
+                    summary = "通知、日程、电量等只读信息",
+                    checked = capabilities.deviceReadTools,
+                    onCheckedChange = { capabilities = capabilities.copy(deviceReadTools = it) },
+                )
+                Divider()
+                CouiSwitchPreference(
+                    title = "操作设备",
+                    summary = "发通知、设闹钟、改设置等写操作",
+                    checked = capabilities.deviceActionTools,
+                    onCheckedChange = { capabilities = capabilities.copy(deviceActionTools = it) },
+                )
+                Divider()
+                CouiSwitchPreference(
+                    title = "终端",
+                    summary = "允许执行 shell 命令",
+                    checked = capabilities.terminalTools,
+                    onCheckedChange = { capabilities = capabilities.copy(terminalTools = it) },
+                )
+                Divider()
+                CouiSwitchPreference(
+                    title = "MCP 工具",
+                    summary = "已接入的 MCP 服务",
+                    checked = capabilities.mcpTools,
+                    onCheckedChange = { capabilities = capabilities.copy(mcpTools = it) },
+                )
+                Divider()
+                CouiSwitchPreference(
+                    title = "界面操作",
+                    summary = "锁屏后台不建议开启，会拉起界面",
+                    checked = capabilities.guiTools,
+                    onCheckedChange = { capabilities = capabilities.copy(guiTools = it) },
                 )
             }
 
@@ -712,6 +862,12 @@ private val TRIGGER_KINDS = listOf(
 )
 
 private val TRIGGER_LABELS = listOf("一次性", "每天", "工作日", "每周", "固定间隔")
+
+private val TIMEOUT_CHOICES = listOf(120, 300, 600, 900)
+
+private val TIMEOUT_LABELS = listOf("2 分钟", "5 分钟（推荐）", "10 分钟", "15 分钟")
+
+private val WEEKDAY_LABELS = listOf("一", "二", "三", "四", "五", "六", "日")
 
 private fun formatTime(epochMs: Long): String =
     SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(epochMs))
