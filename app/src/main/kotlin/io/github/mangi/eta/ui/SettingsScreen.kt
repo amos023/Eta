@@ -187,7 +187,6 @@ private fun SettingsPageContent(
     val coroutineScope = rememberCoroutineScope()
     val capabilities = rememberDeviceCapabilities()
     val enhancementHistory = remember(context.applicationContext) { EnhancementSettingsHistory(context) }
-    var hasConnectedFramework by remember { mutableStateOf(enhancementHistory.hasConnected) }
     var hasUsedSystemizer by remember { mutableStateOf(enhancementHistory.hasUsedSystemizer) }
     var showSystemizerDialog by remember { mutableStateOf(false) }
     var installingSystemizer by remember { mutableStateOf(false) }
@@ -300,10 +299,7 @@ private fun SettingsPageContent(
         val listener = object : EtaApp.ServiceStateListener {
             override fun onServiceStateChanged(service: io.github.libxposed.service.XposedService?) {
                 prefs = Prefs.remotePreferencesForUi(service)
-                prefs?.let { connected ->
-                    enhancementHistory.captureConnected(connected)
-                    hasConnectedFramework = true
-                }
+                prefs?.let { connected -> enhancementHistory.captureConnected(connected) }
                 Prefs.reconcileAgentPreferences(service)
                 coroutineScope.launch {
                     RuntimeConfigRepository.ensureDefaults(service)
@@ -559,7 +555,7 @@ private fun SettingsPageContent(
                         },
                         onClick = { onNavigate(AppRoute.AssistantOverlaySettings) },
                     )
-                    if (prefs != null || hasConnectedFramework) {
+                    if (prefs != null) {
                         CouiIconDivider()
                         CouiDropdownPreference(
                             title = stringResource(R.string.ui_long_press_the_power_button_1958d0),
@@ -587,7 +583,7 @@ private fun SettingsPageContent(
                     }
                 }
 
-                if (prefs != null || hasConnectedFramework) {
+                if (prefs != null) {
                     Group(title = stringResource(R.string.ui_xiaobu_xiaoai_compatible_entrance_ae918a)) {
                         SwitchPref(
                             context = context,
@@ -609,9 +605,9 @@ private fun SettingsPageContent(
                     }
                 }
 
-                if (prefs != null || hasConnectedFramework || capabilities.root.isGranted || hasUsedSystemizer) {
+                if (prefs != null || capabilities.root.isGranted || hasUsedSystemizer) {
                     Group(title = "Gemini") {
-                        val hasFrameworkRows = prefs != null || hasConnectedFramework
+                        val hasFrameworkRows = prefs != null
                         if (hasFrameworkRows) {
                             SwitchPref(
                                 context = context,
@@ -667,7 +663,7 @@ private fun SettingsPageContent(
                     }
                 }
 
-                if (prefs != null || hasConnectedFramework) {
+                if (prefs != null) {
                     Group(title = stringResource(R.string.ui_search_in_one_turn_179584)) {
                         SwitchPref(
                             context = context,
@@ -762,7 +758,7 @@ private fun SettingsPageContent(
                             }
                         },
                     )
-                    if (AccessibilityProtectionClient.isSupported() && (prefs != null || hasConnectedFramework)) {
+                    if (AccessibilityProtectionClient.isSupported() && prefs != null) {
                         CouiIconDivider()
                         CouiSwitchPreference(
                             title = stringResource(R.string.ui_enforce_accessibility_55e838),
