@@ -76,9 +76,9 @@ internal class AgentLocalTools(
     private val logger: AgentLogger,
     /** 当前会话的隔离工作区；未传时保留旧的全局默认工作区。 */
     private val conversationWorkspacePath: String? = null,
-    /** 当前会话 id：待办、记忆等按会话归属的工具需要它。 */
+    /** 当前会话 id：记忆等按会话归属的工具需要它。 */
     private val conversationId: String = "",
-    /** 本轮用户消息 id：待办要记下来源，面板据此跳回原话。 */
+    /** 本轮用户消息 id：需要标注来源的工具会用它。 */
     private val sourceMessageId: String = "",
     /** 模型通过 present_options 交回选项时回调，由运行时挂到本轮消息上。 */
     private val onPresentOptions: (String) -> Unit = {},

@@ -286,7 +286,6 @@ private fun CouiTopBarOverflowMenu(
     )
     val navigateMessageText = stringResource(R.string.message_nav_title)
     val conversationFilesText = stringResource(R.string.conversation_files_title)
-    val todoText = "待办清单"
     val menuItems = remember(
         newConversationText,
         openTerminalText,
@@ -296,16 +295,14 @@ private fun CouiTopBarOverflowMenu(
         autoReadEnabled,
         navigateMessageText,
         conversationFilesText,
-        todoText,
     ) {
-        // 菜单顺序：按文案字数从少到多排列，Kimi Web 两项固定垫底（安装放最后一项）。
+        // 菜单顺序：按文案字数从少到多排列，文案自带的序号固定，不跟着翻译长度重排。
         // 用固定序号而不是运行时对文案排序：切语言后文案长度会变，动态排序会让顺序来回跳。
         buildList {
             // 4 字
             add(CouiMenuItem(value = 0, text = newConversationText, icon = ChatActionIcons.NewChat))
             add(CouiMenuItem(value = 6, text = navigateMessageText, icon = Icons.Rounded.FormatListNumbered))
             add(CouiMenuItem(value = 7, text = conversationFilesText, icon = Icons.Rounded.FolderOpen))
-            add(CouiMenuItem(value = 8, text = todoText, icon = Icons.Rounded.Checklist))
             add(CouiMenuItem(value = 1, text = openTerminalText, icon = Icons.Rounded.Terminal))
             // 5 字
             add(CouiMenuItem(value = 3, text = openBrowserText, icon = Icons.Rounded.Language))

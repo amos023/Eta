@@ -189,7 +189,6 @@ internal fun AgentChatInputBar(
     onCancelMessageEdit: () -> Unit,
     /** 生图菜单里的「生图设置」入口，跳到生图设置页。 */
     onOpenImageSettings: () -> Unit = {},
-    /** 输入框里打 @ 时可选的本会话待办（只插入标题）。 */
     modifier: Modifier = Modifier,
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
