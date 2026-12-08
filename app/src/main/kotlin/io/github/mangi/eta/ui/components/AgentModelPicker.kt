@@ -190,13 +190,32 @@ internal fun AgentTopBarChatHeader(
     var editingModelError by remember { mutableStateOf<String?>(null) }
     val modelSavedTemplate = stringResource(R.string.provider_model_saved)
     val modelSaveFailedText = stringResource(R.string.page_save_failed_40525a)
+    // 编辑完把面板重新打开，让人直接看到改后的列表；从弹窗入口进来时则不重开。
+    var reopenPickerAfterEdit by remember { mutableStateOf(false) }
+    val closeEditModel: () -> Unit = {
+        editingModel = null
+        editingModelError = null
+        if (reopenPickerAfterEdit) {
+            reopenPickerAfterEdit = false
+            sheetSession += 1
+            showSheet = true
+        }
+    }
     val requestEditModel: (AgentModelOptionUi) -> Unit = { option ->
+        // 先收起面板：两个都带模糊背景的弹窗叠在一起会明显卡一下。
+        reopenPickerAfterEdit = showSheet
+        showSheet = false
         manageScope.launch {
+            // providerById 已经带着完整模型列表，不用再单独查一遍库。
             val provider = ProviderRepository.providerById(option.providerId)
-            val target = ModelRepository.modelsByProvider(option.providerId)
-                .firstOrNull { it.id == option.id }
-            if (provider == null || target == null) {
+            val target = provider?.models?.firstOrNull { it.id == option.id }
+            if (target == null) {
                 Toast.makeText(context, "模型已不存在，请重新打开面板", Toast.LENGTH_SHORT).show()
+                if (reopenPickerAfterEdit) {
+                    sheetSession += 1
+                    showSheet = true
+                }
+                reopenPickerAfterEdit = false
             } else {
                 editingModelProviderId = option.providerId
                 editingModelNativeGemini = provider is GeminiProviderSetting
@@ -496,7 +515,7 @@ internal fun AgentTopBarChatHeader(
                 isNew = false,
                 isSaving = editingModelSaving,
                 error = editingModelError,
-                onDismiss = { if (!editingModelSaving) editingModel = null },
+                onDismiss = { if (!editingModelSaving) closeEditModel() },
                 onSubmit = { updated ->
                     if (editingModelSaving || providerId == null) return@ModelEditDialog
                     manageScope.launch {
@@ -505,7 +524,7 @@ internal fun AgentTopBarChatHeader(
                         try {
                             val saved = ModelRepository.saveModel(providerId, updated)
                             RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
-                            editingModel = null
+                            closeEditModel()
                             Toast.makeText(
                                 context,
                                 String.format(modelSavedTemplate, saved.displayName),

@@ -1,10 +1,23 @@
 package io.github.mangi.eta.ui.screens.scheduled
 
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
@@ -12,15 +25,31 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
+import com.itos.coui.layout.CouiPageDefaults
+import com.itos.coui.layout.Divider
+import com.itos.coui.layout.Group
+import com.itos.coui.theme.CouiTheme
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.scheduler.ScheduledTaskRunner
 import io.github.mangi.eta.data.model.ScheduledTask
@@ -31,18 +60,22 @@ import io.github.mangi.eta.data.model.ScheduledTaskSchedule
 import io.github.mangi.eta.data.model.ScheduledTaskSessionMode
 import io.github.mangi.eta.data.model.ScheduledTaskTriggerKind
 import io.github.mangi.eta.data.repository.ScheduledTaskRepository
-import io.github.mangi.eta.ui.components.EtaChoiceChip
 import io.github.mangi.eta.ui.components.coui.CouiButton
 import io.github.mangi.eta.ui.components.coui.CouiButtonRole
+import io.github.mangi.eta.ui.components.coui.CouiConfirmDialog
 import io.github.mangi.eta.ui.components.coui.CouiDropdownPreference
 import io.github.mangi.eta.ui.components.coui.CouiPageBottomSpacer
 import io.github.mangi.eta.ui.components.coui.CouiPreference
 import io.github.mangi.eta.ui.components.coui.CouiScaffoldPage
+import io.github.mangi.eta.ui.components.coui.CouiSectionTitle
+import io.github.mangi.eta.ui.components.coui.CouiSwitchPreference
 import io.github.mangi.eta.ui.components.coui.CouiTextField
 import io.github.mangi.eta.ui.components.coui.CouiTopAppBarIconButton
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 private enum class ScheduledPane { List, Detail, Editor }
@@ -83,74 +116,90 @@ internal fun ScheduledTasksScreen(onBack: () -> Unit) {
                     power.isIgnoringBatteryOptimizations(context.packageName)
                 }.getOrDefault(true)
             }
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                if (!batteryExempt) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        CouiPreference(
-                            title = "建议允许后台无限制耗电",
-                            summary = "允许后台无限制运行，避免系统休眠中断定时任务。",
-                        )
-                        CouiButton(
-                            text = "前往开启",
-                            onClick = {
-                                runCatching {
-                                    context.startActivity(
-                                        android.content.Intent(
-                                            android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                                            android.net.Uri.parse("package:" + context.packageName),
-                                        ),
-                                    )
-                                }
-                            },
-                            role = CouiButtonRole.Primary,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+            Column(modifier = Modifier.fillMaxWidth()) {
+                if (!batteryExempt || attention.isNotEmpty()) {
+                    CouiSectionTitle("需要处理")
+                    Group {
+                        if (!batteryExempt) {
+                            CouiPreference(
+                                title = "允许后台无限制耗电",
+                                summary = "系统休眠会中断定时任务，开启后到点才能稳定触发",
+                                value = "前往开启",
+                                onClick = {
+                                    runCatching {
+                                        context.startActivity(
+                                            android.content.Intent(
+                                                android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                                android.net.Uri.parse("package:" + context.packageName),
+                                            ),
+                                        )
+                                    }
+                                },
+                            )
+                            if (attention.isNotEmpty()) Divider()
+                        }
+                        if (attention.isNotEmpty()) {
+                            CouiPreference(
+                                title = "有 ${attention.size} 个任务需要处理",
+                                summary = "连续失败或被自动停用，点进详情看最近一次结果",
+                                showChevron = false,
+                            )
+                        }
                     }
                 }
-                if (attention.isNotEmpty()) {
-                    CouiPreference(
-                        title = "有 ${attention.size} 个任务需要处理",
-                        summary = "连续失败或被自动停用，点进详情看最近一次结果",
-                    )
-                }
-                CouiPreference(title = "快速开始")
-                TEMPLATES.forEach { template ->
-                    CouiPreference(
-                        title = template.name,
-                        summary = template.summary,
-                        onClick = {
-                            editing = template.toTask()
-                            pane = ScheduledPane.Editor
-                        },
-                    )
-                }
-                CouiPreference(title = "我的任务")
-                if (tasks.isEmpty()) {
-                    CouiPreference(
-                        title = "还没有定时任务",
-                        summary = "点右上角 + 新建；也可以直接在对话里说「每天早八点汇总通知」",
-                    )
-                } else {
-                    tasks.forEach { task ->
+
+                CouiSectionTitle("快速开始")
+                Group {
+                    TEMPLATES.forEachIndexed { index, template ->
+                        if (index > 0) Divider()
                         CouiPreference(
-                            title = task.name.ifBlank { task.prompt.take(24) },
-                            summary = buildString {
-                                append(scheduleLabel(task.schedule))
-                                append(" · ").append(statusLabel(task))
-                                if (task.lastSummary.isNotBlank()) {
-                                    append("\n").append(task.lastSummary.take(160))
-                                }
-                            },
+                            title = template.name,
+                            summary = template.summary,
                             onClick = {
-                                selectedId = task.id
-                                pane = ScheduledPane.Detail
+                                editing = template.toTask()
+                                pane = ScheduledPane.Editor
                             },
                         )
                     }
                 }
-                CouiPreference(
-                    title = "定时任务会在后台静默运行，只在有需要你关注的结果时通知；也可以在聊天中直接对 Eta 说「每天晚上十点汇总通知」。",
-                )
+
+                CouiSectionTitle("我的任务")
+                Group {
+                    if (tasks.isEmpty()) {
+                        CouiPreference(
+                            title = "还没有定时任务",
+                            summary = "点右上角 + 新建；也可以直接在对话里说「每天早八点汇总通知」",
+                            showChevron = false,
+                        )
+                    } else {
+                        tasks.forEachIndexed { index, task ->
+                            if (index > 0) Divider()
+                            CouiPreference(
+                                title = task.name.ifBlank { task.prompt.take(24) },
+                                summary = buildString {
+                                    append(scheduleLabel(task.schedule))
+                                    append(" · ").append(statusLabel(task))
+                                    if (task.lastSummary.isNotBlank()) {
+                                        append("\n").append(task.lastSummary.take(160))
+                                    }
+                                },
+                                onClick = {
+                                    selectedId = task.id
+                                    pane = ScheduledPane.Detail
+                                },
+                            )
+                        }
+                    }
+                }
+
+                CouiSectionTitle("说明")
+                Group {
+                    CouiPreference(
+                        title = "后台静默运行",
+                        summary = "只在有需要你关注的结果时通知；也可以在聊天中直接对 Eta 说「每天晚上十点汇总通知」。",
+                        showChevron = false,
+                    )
+                }
             }
             CouiPageBottomSpacer()
         }
@@ -169,54 +218,106 @@ internal fun ScheduledTasksScreen(onBack: () -> Unit) {
                     selectedId = null
                 },
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    CouiPreference(title = "触发", value = scheduleLabel(selected.schedule))
-                    CouiPreference(title = "状态", value = statusLabel(selected))
-                    CouiPreference(title = "下次运行", value = selected.nextRunAt?.let(::formatTime) ?: "—")
-                    CouiPreference(title = "上次运行", value = selected.lastRunAt?.let(::formatTime) ?: "—")
-                    CouiPreference(
-                        title = "投递方式",
-                        value = when (selected.deliveryMode) {
-                            ScheduledTaskDeliveryMode.ALWAYS -> "每次通知"
-                            ScheduledTaskDeliveryMode.ON_CHANGE -> "仅变动提醒"
-                            else -> "静默归档"
-                        },
-                    )
-                    CouiPreference(
-                        title = "会话归档",
-                        value = if (selected.sessionMode == ScheduledTaskSessionMode.DEDICATED) "固定专属频道" else "每次独立归档",
-                    )
-                    CouiPreference(title = "指令", summary = selected.prompt)
-                    if (!selected.autoDisabledReason.isNullOrBlank()) {
-                        CouiPreference(title = "已自动停用", summary = selected.autoDisabledReason)
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    CouiSectionTitle("运行")
+                    Group {
+                        CouiPreference(title = "触发", value = scheduleLabel(selected.schedule), showChevron = false)
+                        Divider()
+                        CouiPreference(title = "状态", value = statusLabel(selected), showChevron = false)
+                        Divider()
+                        CouiPreference(
+                            title = "下次运行",
+                            value = selected.nextRunAt?.let(::formatTime) ?: "—",
+                            showChevron = false,
+                        )
+                        Divider()
+                        CouiPreference(
+                            title = "上次运行",
+                            value = selected.lastRunAt?.let(::formatTime) ?: "—",
+                            showChevron = false,
+                        )
                     }
-                    CouiButton(
-                        text = if (selected.enabled) "停用任务" else "启用任务",
-                        onClick = {
-                            scope.launch {
-                                ScheduledTaskRepository.setEnabled(selected.id, !selected.enabled, context = context)
+
+                    CouiSectionTitle("投递")
+                    Group {
+                        CouiPreference(
+                            title = "投递方式",
+                            value = when (selected.deliveryMode) {
+                                ScheduledTaskDeliveryMode.ALWAYS -> "每次通知"
+                                ScheduledTaskDeliveryMode.ON_CHANGE -> "仅变动提醒"
+                                else -> "静默归档"
+                            },
+                            showChevron = false,
+                        )
+                        Divider()
+                        CouiPreference(
+                            title = "会话归档",
+                            value = if (selected.sessionMode == ScheduledTaskSessionMode.DEDICATED) {
+                                "固定专属频道"
+                            } else {
+                                "每次独立归档"
+                            },
+                            showChevron = false,
+                        )
+                    }
+
+                    CouiSectionTitle("指令")
+                    Group {
+                        CouiPreference(title = "任务指令", summary = selected.prompt, showChevron = false)
+                        if (!selected.autoDisabledReason.isNullOrBlank()) {
+                            Divider()
+                            CouiPreference(
+                                title = "已自动停用",
+                                summary = selected.autoDisabledReason,
+                                showChevron = false,
+                            )
+                        }
+                    }
+
+                    CouiSectionTitle("操作")
+                    Group {
+                        CouiPreference(
+                            title = if (selected.enabled) "停用任务" else "启用任务",
+                            onClick = {
+                                scope.launch {
+                                    ScheduledTaskRepository.setEnabled(
+                                        selected.id,
+                                        !selected.enabled,
+                                        context = context,
+                                    )
+                                }
+                            },
+                        )
+                        Divider()
+                        CouiPreference(
+                            title = "立即运行一次",
+                            onClick = {
+                                scope.launch {
+                                    runCatching { ScheduledTaskRunner.triggerManualRun(context, selected.id) }
+                                }
+                            },
+                        )
+                        Divider()
+                        CouiPreference(
+                            title = "编辑",
+                            onClick = {
+                                editing = selected
+                                pane = ScheduledPane.Editor
+                            },
+                        )
+                    }
+
+                    CouiSectionTitle("运行记录")
+                    Group {
+                        if (runs.isEmpty()) {
+                            CouiPreference(title = "还没有运行过", showChevron = false)
+                        } else {
+                            runs.forEachIndexed { index, run ->
+                                if (index > 0) Divider()
+                                RunRow(run)
                             }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    CouiButton(
-                        text = "立即运行一次",
-                        onClick = {
-                            scope.launch { runCatching { ScheduledTaskRunner.triggerManualRun(context, selected.id) } }
-                        },
-                        role = CouiButtonRole.Primary,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    CouiButton(
-                        text = "编辑",
-                        onClick = {
-                            editing = selected
-                            pane = ScheduledPane.Editor
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    CouiPreference(title = "运行记录", summary = if (runs.isEmpty()) "还没有运行过" else null)
-                    runs.forEach { run -> RunRow(run) }
+                        }
+                    }
                 }
                 CouiPageBottomSpacer()
             }
@@ -251,6 +352,7 @@ private fun RunRow(run: ScheduledTaskRun) {
             run.durationMs?.let { append(" · ").append(it / 1000).append(" 秒") }
             if (run.summary.isNotBlank()) append("\n").append(run.summary.take(120))
         },
+        showChevron = false,
     )
 }
 
@@ -268,8 +370,7 @@ private fun ScheduledTaskEditor(task: ScheduledTask?, onDismiss: () -> Unit) {
     var deliveryMode by remember { mutableStateOf(base.deliveryMode) }
     var showRunningNotification by remember { mutableStateOf(base.showRunningNotification) }
     var enabled by remember { mutableStateOf(base.enabled) }
-    var showTimeEditor by remember { mutableStateOf(false) }
-    var showAdvanced by remember { mutableStateOf(false) }
+    var showTimePicker by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
 
     fun save() {
@@ -312,6 +413,10 @@ private fun ScheduledTaskEditor(task: ScheduledTask?, onDismiss: () -> Unit) {
         }
     }
 
+    val kind = TRIGGER_KINDS[kindIndex]
+    val hour = hourText.toIntOrNull()?.coerceIn(0, 23) ?: 9
+    val minute = minuteText.toIntOrNull()?.coerceIn(0, 59) ?: 0
+
     CouiScaffoldPage(
         title = if (task == null) "新建定时任务" else "编辑定时任务",
         onBack = onDismiss,
@@ -323,9 +428,9 @@ private fun ScheduledTaskEditor(task: ScheduledTask?, onDismiss: () -> Unit) {
             )
         },
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-            CouiPreference(title = "任务内容")
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            CouiSectionTitle("任务内容")
+            Column(modifier = Modifier.fillMaxWidth()) {
                 CouiTextField(
                     value = name,
                     onValueChange = { name = it },
@@ -338,134 +443,267 @@ private fun ScheduledTaskEditor(task: ScheduledTask?, onDismiss: () -> Unit) {
                     label = "要 Eta 做什么",
                     singleLine = false,
                     minLines = 4,
+                    modifier = Modifier.padding(top = 8.dp),
                 )
             }
 
-            CouiPreference(title = "运行时间", value = nextRunHint(kindIndex, hourText, minuteText))
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                TRIGGER_LABELS.forEachIndexed { index, label ->
-                    EtaChoiceChip(
-                        text = label,
-                        selected = kindIndex == index,
-                        onClick = { kindIndex = index },
+            CouiSectionTitle("运行时间")
+            Group {
+                CouiDropdownPreference(
+                    title = "重复方式",
+                    items = TRIGGER_LABELS,
+                    selectedIndex = kindIndex,
+                    onSelectedIndexChange = { kindIndex = it },
+                    summary = nextRunHint(kindIndex, hourText, minuteText),
+                )
+                if (kind != ScheduledTaskTriggerKind.INTERVAL) {
+                    Divider()
+                    CouiPreference(
+                        title = "触发时间",
+                        value = "%02d:%02d".format(hour, minute),
+                        onClick = { showTimePicker = true },
                     )
                 }
             }
-            val kind = TRIGGER_KINDS[kindIndex]
-            when (kind) {
-                ScheduledTaskTriggerKind.INTERVAL -> CouiTextField(
+            if (kind == ScheduledTaskTriggerKind.INTERVAL) {
+                CouiTextField(
                     value = intervalText,
                     onValueChange = { intervalText = it.filter(Char::isDigit) },
                     label = "间隔（分钟，最少 5）",
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.padding(top = 10.dp),
                 )
-                ScheduledTaskTriggerKind.ONCE -> CouiPreference(
-                    title = "一次性任务",
-                    summary = "保存后按填写的时分在下一次到达时运行一次",
-                )
-                else -> {
-                    CouiPreference(
-                        title = "触发时间",
-                        value = "%02d:%02d".format(
-                            hourText.toIntOrNull() ?: 9,
-                            minuteText.toIntOrNull() ?: 0,
-                        ),
-                        onClick = { showTimeEditor = !showTimeEditor },
-                    )
-                    if (showTimeEditor) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            CouiTextField(
-                                value = hourText,
-                                onValueChange = { hourText = it.filter(Char::isDigit).take(2) },
-                                label = "时（0-23）",
-                                modifier = Modifier.weight(1f),
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            )
-                            CouiTextField(
-                                value = minuteText,
-                                onValueChange = { minuteText = it.filter(Char::isDigit).take(2) },
-                                label = "分（0-59）",
-                                modifier = Modifier.weight(1f),
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            )
-                        }
-                    }
-                }
             }
 
-            CouiPreference(title = "通知方式")
-            CouiPreference(
-                title = "结果通知",
-                value = DELIVERY_LABELS[DELIVERY_MODES.indexOf(deliveryMode).coerceAtLeast(0)],
-                onClick = {
-                    val next = (DELIVERY_MODES.indexOf(deliveryMode) + 1).mod(DELIVERY_MODES.size)
-                    deliveryMode = DELIVERY_MODES[next]
-                },
-            )
-            CouiPreference(
-                title = "运行时显示进度通知",
-                summary = "关闭后后台静默执行，不弹状态栏运行胶囊，仅在完成时按上方设置推送结果",
-                onClick = { showRunningNotification = !showRunningNotification },
-            )
+            CouiSectionTitle("通知方式")
+            Group {
+                CouiDropdownPreference(
+                    title = "结果通知",
+                    items = DELIVERY_LABELS,
+                    selectedIndex = DELIVERY_MODES.indexOf(deliveryMode).coerceAtLeast(0),
+                    onSelectedIndexChange = { index ->
+                        deliveryMode = DELIVERY_MODES[index.coerceIn(0, DELIVERY_MODES.lastIndex)]
+                    },
+                )
+                Divider()
+                CouiSwitchPreference(
+                    title = "运行时显示进度通知",
+                    summary = "关闭后后台静默执行，不弹状态栏运行胶囊，仅在完成时按上方设置推送结果",
+                    checked = showRunningNotification,
+                    onCheckedChange = { showRunningNotification = it },
+                )
+                Divider()
+                CouiSwitchPreference(
+                    title = "启用",
+                    summary = if (enabled) "到点自动运行" else "保存但先不运行",
+                    checked = enabled,
+                    onCheckedChange = { enabled = it },
+                )
+            }
 
-            CouiPreference(
-                title = "是否启用",
-                summary = if (enabled) "到点自动运行" else "保存但先不运行",
-                onClick = { enabled = !enabled },
-            )
-
-            CouiPreference(
-                title = "更多设置（模型、权限、会话与防打扰）",
-                summary = if (showAdvanced) "当前默认已针对锁屏后台静默执行优化" else "点开查看当前生效的默认策略",
-                onClick = { showAdvanced = !showAdvanced },
-            )
-            if (showAdvanced) {
+            CouiSectionTitle("更多设置")
+            Group {
                 CouiPreference(
                     title = "模型",
                     value = base.modelId?.takeIf { it.isNotBlank() } ?: "跟随全局默认",
+                    showChevron = false,
                 )
-                CouiPreference(
-                    title = "超时",
-                    value = "${base.timeoutSeconds} 秒",
-                )
+                Divider()
+                CouiPreference(title = "超时", value = "${base.timeoutSeconds} 秒", showChevron = false)
+                Divider()
                 CouiPreference(
                     title = "会话归档",
-                    value = if (base.sessionMode == ScheduledTaskSessionMode.DEDICATED) "固定专属频道" else "每次独立归档",
+                    value = if (base.sessionMode == ScheduledTaskSessionMode.DEDICATED) {
+                        "固定专属频道"
+                    } else {
+                        "每次独立归档"
+                    },
+                    showChevron = false,
                 )
+                Divider()
                 CouiPreference(
                     title = "免打扰",
                     summary = "默认不打扰；需要精细时段请到任务详情页调整",
+                    showChevron = false,
                 )
             }
 
-            if (task != null) {
+            Column(modifier = Modifier.padding(top = 20.dp)) {
+                if (task != null) {
+                    CouiButton(
+                        text = "删除任务",
+                        onClick = { remove() },
+                        role = CouiButtonRole.Destructive,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
                 CouiButton(
-                    text = "删除任务",
-                    onClick = { remove() },
-                    role = CouiButtonRole.Destructive,
-                    modifier = Modifier.fillMaxWidth(),
+                    text = if (saving) "保存中…" else "保存",
+                    onClick = { save() },
+                    enabled = !saving && prompt.isNotBlank(),
+                    role = CouiButtonRole.Primary,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = if (task != null) 10.dp else 0.dp),
                 )
             }
-            CouiButton(
-                text = if (saving) "保存中…" else "保存",
-                onClick = { save() },
-                enabled = !saving && prompt.isNotBlank(),
-                role = CouiButtonRole.Primary,
-                modifier = Modifier.fillMaxWidth(),
-            )
         }
         CouiPageBottomSpacer()
     }
+
+    if (showTimePicker) {
+        TimeWheelDialog(
+            hour = hour,
+            minute = minute,
+            onDismiss = { showTimePicker = false },
+            onConfirm = { pickedHour, pickedMinute ->
+                hourText = pickedHour.toString()
+                minuteText = pickedMinute.toString()
+                showTimePicker = false
+            },
+        )
+    }
 }
+
+/** 时分双滚轮，替代原来的两个数字输入框。 */
+@Composable
+private fun TimeWheelDialog(
+    hour: Int,
+    minute: Int,
+    onDismiss: () -> Unit,
+    onConfirm: (Int, Int) -> Unit,
+) {
+    val colors = CouiPageDefaults.themeColors(CouiTheme.isDark)
+    var selectedHour by remember { mutableIntStateOf(hour.coerceIn(0, 23)) }
+    var selectedMinute by remember { mutableIntStateOf(minute.coerceIn(0, 59)) }
+    CouiConfirmDialog(
+        visible = true,
+        title = "触发时间",
+        message = null,
+        confirmText = "确定",
+        onConfirm = { onConfirm(selectedHour, selectedMinute) },
+        onDismissRequest = onDismiss,
+        content = {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 10.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                WheelColumn(
+                    values = HourValues,
+                    selectedIndex = selectedHour,
+                    onSelected = { selectedHour = it },
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                BasicText(
+                    text = ":",
+                    style = TextStyle(
+                        color = colors.title,
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                WheelColumn(
+                    values = MinuteValues,
+                    selectedIndex = selectedMinute,
+                    onSelected = { selectedMinute = it },
+                )
+            }
+        },
+    )
+}
+
+/**
+ * 单列滚轮：固定行高 + 垂直拖动，松手就近吸附到整行。
+ * 只用 foundation 的 draggable / animate，不依赖额外滚轮组件。
+ */
+@Composable
+private fun WheelColumn(
+    values: List<Int>,
+    selectedIndex: Int,
+    onSelected: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    itemHeight: Dp = 36.dp,
+) {
+    val colors = CouiPageDefaults.themeColors(CouiTheme.isDark)
+    val density = LocalDensity.current
+    val itemPx = with(density) { itemHeight.toPx() }
+    val maxOffset = (values.size - 1) * itemPx
+    var offsetPx by remember {
+        mutableFloatStateOf(selectedIndex.coerceIn(0, values.lastIndex) * itemPx)
+    }
+    val currentOnSelected by rememberUpdatedState(onSelected)
+    val dragState = rememberDraggableState { delta ->
+        offsetPx = (offsetPx - delta).coerceIn(0f, maxOffset)
+    }
+    Box(
+        modifier = modifier
+            .width(78.dp)
+            .height(itemHeight * WheelVisibleRows)
+            .clipToBounds()
+            .draggable(
+                state = dragState,
+                orientation = Orientation.Vertical,
+                onDragStopped = {
+                    val targetIndex = (offsetPx / itemPx).roundToInt().coerceIn(0, values.lastIndex)
+                    val targetOffset = targetIndex * itemPx
+                    animate(offsetPx, targetOffset, animationSpec = tween(durationMillis = 140)) { value, _ ->
+                        offsetPx = value
+                    }
+                    currentOnSelected(targetIndex)
+                },
+            ),
+    ) {
+        // 中间那一行的浅色底，标出当前选中值。
+        Box(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .fillMaxWidth()
+                .height(itemHeight)
+                .clip(RoundedCornerShape(10.dp))
+                .background(colors.accent.copy(alpha = 0.12f)),
+        )
+        Column(
+            modifier = Modifier.offset {
+                IntOffset(0, (itemPx * 2 - offsetPx).roundToInt())
+            },
+        ) {
+            values.forEachIndexed { index, value ->
+                val distance = abs(index * itemPx - offsetPx) / itemPx
+                val alpha = (1f - distance * 0.42f).coerceIn(0.22f, 1f)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(itemHeight),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    BasicText(
+                        text = "%02d".format(value),
+                        style = TextStyle(
+                            color = colors.title.copy(alpha = alpha),
+                            fontSize = if (distance < 0.5f) 21.sp else 18.sp,
+                            fontWeight = if (distance < 0.5f) {
+                                FontWeight.SemiBold
+                            } else {
+                                FontWeight.Normal
+                            },
+                        ),
+                    )
+                }
+            }
+        }
+    }
+}
+
+private const val WheelVisibleRows = 5
+
+private val HourValues = (0..23).toList()
+
+private val MinuteValues = (0..59).toList()
 
 private fun nextRunHint(kindIndex: Int, hourText: String, minuteText: String): String {
     val kind = TRIGGER_KINDS[kindIndex]
