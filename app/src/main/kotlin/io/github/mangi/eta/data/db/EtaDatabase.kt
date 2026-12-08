@@ -12,7 +12,6 @@ import androidx.room.migration.Migration
         AgentTextChunkEntity::class,
         ConversationEntity::class,
         ConversationGroupEntity::class,
-        ConversationTodoEntity::class,
         ConversationContextCheckpointEntity::class,
         ConversationMessageEntity::class,
         ConversationStateEntity::class,
@@ -30,7 +29,7 @@ import androidx.room.migration.Migration
         ScheduledTaskEntity::class,
         ScheduledTaskRunEntity::class,
     ],
-    version = 37,
+    version = 38,
     exportSchema = false,
 )
 internal abstract class EtaDatabase : RoomDatabase() {
@@ -85,6 +84,7 @@ internal abstract class EtaDatabase : RoomDatabase() {
                         MIGRATION_34_35,
                         MIGRATION_35_36,
                         MIGRATION_36_37,
+                        MIGRATION_37_38,
                     )
                     .addCallback(object : Callback() {
                         override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) { createTextChunkCleanup(db) }
@@ -264,6 +264,11 @@ internal abstract class EtaDatabase : RoomDatabase() {
                 "CREATE INDEX IF NOT EXISTS index_scheduled_task_runs_status " +
                     "ON scheduled_task_runs (status)"
             )
+        }
+
+        /** 待办清单整块下线：连表带数据一起清掉。 */
+        internal val MIGRATION_37_38 = Migration(37, 38) { database ->
+            database.execSQL("DROP TABLE IF EXISTS `conversation_todos`")
         }
 
         /** 模型计费单价：按模型存 JSON，'null' 表示未配置。 */

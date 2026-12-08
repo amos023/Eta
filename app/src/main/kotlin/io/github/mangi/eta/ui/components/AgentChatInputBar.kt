@@ -190,7 +190,6 @@ internal fun AgentChatInputBar(
     /** 生图菜单里的「生图设置」入口，跳到生图设置页。 */
     onOpenImageSettings: () -> Unit = {},
     /** 输入框里打 @ 时可选的本会话待办（只插入标题）。 */
-    todoMentions: List<TodoMentionItem> = emptyList(),
     modifier: Modifier = Modifier,
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
@@ -212,41 +211,6 @@ internal fun AgentChatInputBar(
     val canSend = textFieldState.text.isNotBlank() ||
         pendingImages.isNotEmpty() ||
         pendingFileReferences.isNotEmpty()
-    // 输入框里打 @ 唤起本会话待办：只认行首或空格后的 @，词内带空格即视为取消。
-    var mentionQuery by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(textFieldState) {
-        snapshotFlow { textFieldState.text.toString() to textFieldState.selection.start }
-            .collect { (text, rawCursor) ->
-                val cursor = rawCursor.coerceIn(0, text.length)
-                val prefix = text.substring(0, cursor)
-                val at = prefix.lastIndexOf('@')
-                mentionQuery = when {
-                    at < 0 -> null
-                    at > 0 && !prefix[at - 1].isWhitespace() -> null
-                    prefix.substring(at + 1).any { it.isWhitespace() } -> null
-                    else -> prefix.substring(at + 1)
-                }
-            }
-    }
-    val mentionCandidates = if (mentionQuery == null) {
-        emptyList()
-    } else {
-        todoMentions
-            .filter { it.title.contains(mentionQuery.orEmpty(), ignoreCase = true) }
-            .take(6)
-    }
-    val insertMention: (TodoMentionItem) -> Unit = { item ->
-        val text = textFieldState.text.toString()
-        val cursor = textFieldState.selection.start.coerceIn(0, text.length)
-        val at = text.substring(0, cursor).lastIndexOf('@')
-        if (at >= 0) {
-            textFieldState.edit {
-                replace(at, cursor, item.title)
-                selection = TextRange(at + item.title.length)
-            }
-        }
-        mentionQuery = null
-    }
     val density = LocalDensity.current
     val statusBarTopPx = WindowInsets.statusBars.getTop(density)
     var inputContainerTopPx by remember { mutableIntStateOf(0) }
@@ -342,30 +306,6 @@ internal fun AgentChatInputBar(
                 onMoveImage = onMoveImage,
                 modifier = Modifier.padding(bottom = 8.dp),
             )
-        }
-
-        if (mentionCandidates.isNotEmpty()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 6.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MiuixTheme.colorScheme.surfaceContainer)
-                    .padding(vertical = 4.dp),
-            ) {
-                mentionCandidates.forEach { item ->
-                    Text(
-                        text = item.title,
-                        style = MiuixTheme.textStyles.body2,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { insertMention(item) }
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                    )
-                }
-            }
         }
 
         val isCoui = true

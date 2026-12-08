@@ -63,9 +63,6 @@ internal class AgentTraceFormatter {
             "skills_list_curated" -> "浏览精选技能"
             "skills_inspect_github" -> "查看技能详情"
             "skills_install_from_github" -> "安装技能"
-            "todo_add" -> "加入待办"
-            "todo_list" -> "查看待办"
-            "todo_complete" -> "更新待办"
             else -> {
                 val label = DEVICE_ACTION_LABELS[toolCall.name]
                     ?: AgentPhoneToolCatalog.entries.firstOrNull { it.name == toolCall.name }?.title

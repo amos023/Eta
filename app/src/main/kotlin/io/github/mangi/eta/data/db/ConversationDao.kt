@@ -52,34 +52,6 @@ internal interface ConversationDao : ChunkedTextDao {
     @Query("SELECT COALESCE(MAX(sort_order), -1) + 1 FROM conversation_groups")
     suspend fun nextGroupSortOrder(): Int
 
-    // ── 待办清单 ────────────────────────────────────────────────────────────
-
-    /** 全局清单：未完成在前，同状态按创建时间从新到旧。 */
-    @Query("SELECT * FROM conversation_todos ORDER BY (status = 'done'), created_at DESC")
-    suspend fun todos(): List<ConversationTodoEntity>
-
-    @Query("SELECT * FROM conversation_todos WHERE conversation_id = :conversationId ORDER BY (status = 'done'), created_at DESC")
-    suspend fun todosForConversation(conversationId: String): List<ConversationTodoEntity>
-
-    /** 面板与 @ 候选项都用 Flow：工具写入后界面立刻更新，不用手动重读。 */
-    @Query("SELECT * FROM conversation_todos ORDER BY (status = 'done'), created_at DESC")
-    fun todosFlow(): Flow<List<ConversationTodoEntity>>
-
-    @Query("SELECT * FROM conversation_todos WHERE conversation_id = :conversationId ORDER BY (status = 'done'), created_at DESC")
-    fun todosForConversationFlow(conversationId: String): Flow<List<ConversationTodoEntity>>
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsertTodo(todo: ConversationTodoEntity)
-
-    @Query("UPDATE conversation_todos SET status = 'done', completed_at = :completedAt WHERE id = :id")
-    suspend fun completeTodo(id: String, completedAt: Long)
-
-    @Query("UPDATE conversation_todos SET status = 'open', completed_at = 0 WHERE id = :id")
-    suspend fun reopenTodo(id: String)
-
-    @Query("DELETE FROM conversation_todos WHERE id = :id")
-    suspend fun deleteTodo(id: String)
-
     @Query("SELECT title FROM conversations WHERE id = :id")
     suspend fun conversationTitle(id: String): String?
 

@@ -397,22 +397,6 @@ private fun AgentChatScaffold(
     topInset: Dp,
     modifier: Modifier = Modifier,
 ) {
-    // @ 候选项：位于 Scaffold 之前，输入栏在 bottomBar 里要立刻拿到最新清单。
-    // 走 Flow：Agent 在别的回合写入待办后，@ 候选项不用重开输入框就能更新。
-    val todoContext = LocalContext.current
-    val todoMentions by remember(conversationId) {
-        val id = conversationId
-        if (id.isNullOrBlank()) {
-            flowOf<List<TodoMentionItem>>(emptyList())
-        } else {
-            EtaDatabase.get(todoContext).conversationDao()
-                .todosForConversationFlow(id)
-                .map { rows ->
-                    rows.filter { it.status != "done" }
-                        .map { TodoMentionItem(id = it.id, title = it.title) }
-                }
-        }
-    }.collectAsState(initial = emptyList())
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
@@ -425,7 +409,6 @@ private fun AgentChatScaffold(
         bottomBar = {
             AgentChatBottomBar(
                 input = input,
-                todoMentions = todoMentions,
                 isCompacting = isCompacting,
                 contextUsage = contextUsage,
                 showContextUsage = hasMessages,
@@ -594,7 +577,6 @@ internal fun AgentConversationMessages(
     }
     var showMessageNavigator by remember { mutableStateOf(false) }
     var showConversationFiles by remember { mutableStateOf(false) }
-    var showTodos by remember { mutableStateOf(false) }
     var pendingRevealMessageId by remember { mutableStateOf<String?>(null) }
     val navScope = rememberCoroutineScope()
 
@@ -637,9 +619,6 @@ internal fun AgentConversationMessages(
     }
     LaunchedEffect(Unit) {
         AgentMessageNavigation.fileOpenRequests.collect { showConversationFiles = true }
-    }
-    LaunchedEffect(Unit) {
-        AgentTodoNavigation.openRequests.collect { showTodos = true }
     }
     // 会话内所有用户消息携带的文件引用汇总，供「会话文件」展示。
     val conversationFiles = remember(visibleMessages) { collectConversationFiles(visibleMessages) }
@@ -1038,16 +1017,6 @@ internal fun AgentConversationMessages(
             pendingRevealMessageId = null
         }
     }
-    AgentTodoSheet(
-        visible = showTodos,
-        conversationId = conversationId,
-        onOpenMessage = { messageId ->
-            showTodos = false
-            pendingRevealMessageId = messageId
-            onRevealHiddenMessage(messageId)
-        },
-        onDismissRequest = { showTodos = false },
-    )
     ConversationFilesSheet(
         files = conversationFiles,
         visible = showConversationFiles,
@@ -1289,7 +1258,6 @@ private fun AgentChatBottomBar(
     onRemoveFileReference: (String) -> Unit,
     onCancelMessageEdit: () -> Unit,
     onOpenImageSettings: () -> Unit,
-    todoMentions: List<TodoMentionItem> = emptyList(),
 ) {
     val surface = MiuixTheme.colorScheme.surface
     Box(
@@ -1318,7 +1286,6 @@ private fun AgentChatBottomBar(
         ) {
             AgentChatInputBar(
                 input = input,
-                todoMentions = todoMentions,
                 isCompacting = isCompacting,
                 contextUsage = contextUsage,
                 showContextUsage = showContextUsage,

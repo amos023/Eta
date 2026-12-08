@@ -46,7 +46,6 @@ internal object AgentToolRequirements {
             "generate_image",
             "github_list_my_repositories", "github_get_repository", "github_list_issues",
             "github_list_branches", "github_read_file",
-            "todo_add", "todo_list", "todo_complete",
             "present_options",
             "conversation_history",
         )

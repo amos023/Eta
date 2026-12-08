@@ -65,7 +65,6 @@ import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.data.model.TtsProvider
 import io.github.mangi.eta.data.repository.SpeechSettingsRepository
 import io.github.mangi.eta.ui.components.AgentMessageNavigation
-import io.github.mangi.eta.ui.components.AgentTodoNavigation
 import io.github.mangi.eta.ui.components.AdaptiveTopAppBar
 import io.github.mangi.eta.ui.components.AgentTopBarChatHeader
 import io.github.mangi.eta.ui.components.ChatActionIcons
@@ -344,7 +343,6 @@ private fun CouiTopBarOverflowMenu(
                     3 -> onOpenBrowser()
                     6 -> AgentMessageNavigation.requestOpen()
                     7 -> AgentMessageNavigation.requestOpenFiles()
-                    8 -> AgentTodoNavigation.requestOpen()
                     5 -> speechSettings?.let { current ->
                         scope.launch {
                             SpeechSettingsRepository.save(current.copy(chatAutoSpeak = !current.chatAutoSpeak))

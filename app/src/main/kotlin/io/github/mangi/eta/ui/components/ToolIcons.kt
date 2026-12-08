@@ -73,7 +73,6 @@ internal fun iconForTool(toolId: String): ImageVector = when (toolId) {
     "replace_text" -> Icons.Rounded.FindReplace
     "clear_text" -> Icons.AutoMirrored.Rounded.Backspace
     "wait", "wait_text", "wait_for_text", "wait_for_package" -> Icons.Rounded.Schedule
-    "todo_add", "todo_list", "todo_complete" -> Icons.Rounded.Checklist
     "present_options" -> Icons.Rounded.Checklist
     "search_apps" -> Icons.Rounded.Search
     "get_current_context" -> Icons.Rounded.Smartphone

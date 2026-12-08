@@ -24,7 +24,6 @@ import io.github.mangi.eta.agent.model.AgentScreenObservationContract
 import io.github.mangi.eta.agent.model.AgentSensitiveToolPolicy
 import io.github.mangi.eta.agent.model.AgentTerminalToolCatalog
 import io.github.mangi.eta.agent.model.AgentOptionsToolCatalog
-import io.github.mangi.eta.agent.model.AgentTodoToolCatalog
 import io.github.mangi.eta.agent.model.AgentFileToolCatalog
 import io.github.mangi.eta.agent.overlay.AgentHapticFeedback
 import io.github.mangi.eta.agent.overlay.AgentOverlayClearance
@@ -49,7 +48,6 @@ import io.github.mangi.eta.agent.skill.GitHubSkillRepository
 import io.github.mangi.eta.agent.skill.GitHubSkillSourceException
 import io.github.mangi.eta.agent.skill.PublicGitHubSkillSource
 import io.github.mangi.eta.agent.terminal.TerminalExecutionContext
-import io.github.mangi.eta.agent.todo.TodoToolExecutor
 import io.github.mangi.eta.agent.terminal.TerminalRuntime
 import io.github.mangi.eta.agent.terminal.DetachedTaskSupervisor
 import io.github.mangi.eta.agent.terminal.LinuxEnvironmentPaths
@@ -173,9 +171,6 @@ internal class AgentLocalTools(
         ),
         linuxSharedMountsProvider = { SharedFolderMounts.current() },
     )
-
-    /** 待办工具复用当前会话身份；按需创建，未用到时不碰数据库。 */
-    private val todoTools by lazy { TodoToolExecutor(context, conversationId, sourceMessageId) }
 
     /** 把模型交回的选项记到本轮消息上；正文里不再出现任何标记。 */
     private fun presentOptions(args: JSONObject): String {
@@ -335,10 +330,6 @@ internal class AgentLocalTools(
                 in AgentFileToolCatalog.names -> textResult(terminalTool { terminalController.fileTool(toolCall.name, args) })
                 "memory_get" -> textResult(memoryGet(args))
                 "memory_write" -> textResult(memoryWrite(args))
-                in AgentTodoToolCatalog.names -> textResult(
-                    todoTools.execute(toolCall.name, args)
-                        ?: errorResult("UNKNOWN_TOOL", "未知待办工具"),
-                )
                 AgentOptionsToolCatalog.PRESENT -> textResult(presentOptions(args))
                 "skills_list" -> textResult(skillsList(args))
                 "skills_read" -> textResult(skillsRead(args))
