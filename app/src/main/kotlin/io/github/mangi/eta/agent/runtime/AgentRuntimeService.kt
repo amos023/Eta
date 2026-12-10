@@ -948,14 +948,15 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
         val token = ++overlayShowToken
         mainHandler.postDelayed({
             if (destroyed || token != overlayShowToken) return@postDelayed
-            if (AgentOverlayVisibilityPolicy.shouldHideOverlayForWaiting(state.value.status)) return@postDelayed
+            if (!AgentOverlayVisibilityPolicy.shouldShowFloatingOverlay(state.value.status)) return@postDelayed
             showOverlay()
         }, overlayRevealDelayMs)
     }
 
     private fun syncActiveRunOverlayVisibility(run: RuntimeRunRegistry.Run?) {
-        // 等待型工具（轮询、sleep、terminal_job）没有屏幕动作，桌面上不挂浮窗，只留通知与胶囊。
-        if (AgentOverlayVisibilityPolicy.shouldHideOverlayForWaiting(
+        // 只有真正操作屏幕时才挂浮窗；思考、生成回答、终端命令、轮询这些阶段保持桌面干净，
+        // 状态仍由通知和状态栏胶囊体现。
+        if (!AgentOverlayVisibilityPolicy.shouldShowFloatingOverlay(
                 run?.overlayState?.status ?: state.value.status,
             )
         ) {

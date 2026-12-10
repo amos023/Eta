@@ -21,21 +21,19 @@ internal object AgentOverlayVisibilityPolicy {
         AgentToolRequirements.requiresGuiControl(name)
 
     /**
-     * 纯等待型工具：轮询、sleep、后台作业这类没有屏幕动作，只是在等结果。
-     * 它们在桌面上挂浮窗只会挡视线，期间改为只保留通知与状态栏胶囊。
+     * 浮窗只在真正需要你看着屏幕时出现：操作屏幕的 GUI 工具、暂停待处理、等待你接管。
+     * 思考、生成回答、终端命令、轮询、完成这些阶段一律不挂浮窗，
+     * 状态仍通过通知与状态栏胶囊体现，避免桌面上长期挂一块卡片。
      */
-    private val WAITING_TOOL_NAMES = setOf(
-        "terminal_job",
-        "wait",
-        "wait_text",
-        "wait_for_text",
-        "wait_for_package",
-    )
-
-    internal fun isWaitingTool(name: String?): Boolean = name in WAITING_TOOL_NAMES
-
-    internal fun shouldHideOverlayForWaiting(status: AgentOverlayStatus?): Boolean =
-        status is AgentOverlayStatus.RunningTool && isWaitingTool(status.name)
+    internal fun shouldShowFloatingOverlay(status: AgentOverlayStatus?): Boolean = when (status) {
+        is AgentOverlayStatus.RunningTool -> AgentToolRequirements.requiresGuiControl(status.name)
+        is AgentOverlayStatus.HostedToolRunning -> AgentToolRequirements.requiresGuiControl(status.name)
+        AgentOverlayStatus.Paused,
+        AgentOverlayStatus.Stopping,
+        AgentOverlayStatus.Continuing,
+        -> true
+        else -> false
+    }
 
     internal fun requiresEntrySurfaceDismissal(name: String?): Boolean =
         AgentToolRequirements.requiresGuiControl(name) || AgentToolRequirements.hasForegroundIntentFallback(name)
