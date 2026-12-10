@@ -20,6 +20,23 @@ internal object AgentOverlayVisibilityPolicy {
     internal fun isForegroundOperationTool(name: String?): Boolean =
         AgentToolRequirements.requiresGuiControl(name)
 
+    /**
+     * 纯等待型工具：轮询、sleep、后台作业这类没有屏幕动作，只是在等结果。
+     * 它们在桌面上挂浮窗只会挡视线，期间改为只保留通知与状态栏胶囊。
+     */
+    private val WAITING_TOOL_NAMES = setOf(
+        "terminal_job",
+        "wait",
+        "wait_text",
+        "wait_for_text",
+        "wait_for_package",
+    )
+
+    internal fun isWaitingTool(name: String?): Boolean = name in WAITING_TOOL_NAMES
+
+    internal fun shouldHideOverlayForWaiting(status: AgentOverlayStatus?): Boolean =
+        status is AgentOverlayStatus.RunningTool && isWaitingTool(status.name)
+
     internal fun requiresEntrySurfaceDismissal(name: String?): Boolean =
         AgentToolRequirements.requiresGuiControl(name) || AgentToolRequirements.hasForegroundIntentFallback(name)
 

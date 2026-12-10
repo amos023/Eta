@@ -116,6 +116,9 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
 
     /** 窗口只投影当前手机控制者；各运行的状态保留在自己的记录中。 */
     private val state = mutableStateOf(AgentOverlayState.Initial)
+    /** 浮窗去抖用的令牌：每次状态变化自增，用来取消还没执行的显示任务。 */
+    private var overlayShowToken = 0
+    private val overlayRevealDelayMs = 600L
     private val virtualDisplayState = mutableStateOf(VirtualDisplaySnapshot.Inactive)
     private val capsuleExpanded = mutableStateOf(false)
     private val capsuleSupplementFocusable = mutableStateOf(false)
@@ -937,16 +940,39 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
         showOverlay()
     }
 
+    /**
+     * 去抖显示：工具刚起步时不立刻弹浮窗，秒级命令跑完就不会闪一下白卡。
+     * token 让后到的状态变化取消前一次待执行显示。
+     */
+    private fun ensureOverlayVisibleDebounced() {
+        val token = ++overlayShowToken
+        mainHandler.postDelayed({
+            if (destroyed || token != overlayShowToken) return@postDelayed
+            if (AgentOverlayVisibilityPolicy.shouldHideOverlayForWaiting(state.value.status)) return@postDelayed
+            showOverlay()
+        }, overlayRevealDelayMs)
+    }
+
     private fun syncActiveRunOverlayVisibility(run: RuntimeRunRegistry.Run?) {
+        // 等待型工具（轮询、sleep、terminal_job）没有屏幕动作，桌面上不挂浮窗，只留通知与胶囊。
+        if (AgentOverlayVisibilityPolicy.shouldHideOverlayForWaiting(
+                run?.overlayState?.status ?: state.value.status,
+            )
+        ) {
+            overlayShowToken += 1
+            removeAmbientWindows()
+            return
+        }
         if (AgentOverlayVisibilityPolicy.shouldSuppressOverlayInEtaUi(
                 handoffSource = run?.request?.handoff?.source,
                 etaUiInForeground = MainActivity.isInForeground,
                 virtualDisplayActive = virtualDisplayState.value.active,
             )
         ) {
+            overlayShowToken += 1
             removeAmbientWindows()
         } else {
-            ensureOverlayVisible()
+            ensureOverlayVisibleDebounced()
         }
     }
 
