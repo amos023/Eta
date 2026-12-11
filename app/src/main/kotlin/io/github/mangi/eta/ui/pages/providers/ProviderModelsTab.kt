@@ -1689,8 +1689,8 @@ internal fun ProviderModelsSection(
                         selectionMode = false,
                         checked = false,
                         onToggleChecked = {},
-                        // 长按与行尾垃圾桶都直接进删除确认，不必先开编辑框。
-                        onEnterSelection = { modelPendingDelete = model },
+                        // 长按不再直接删；删除只走行尾垃圾桶，避免误触。
+                        onEnterSelection = {},
                         onDelete = { modelPendingDelete = model },
                         onEdit = {
                             editorError = null
