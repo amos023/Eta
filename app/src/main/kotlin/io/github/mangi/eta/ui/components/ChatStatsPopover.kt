@@ -216,10 +216,12 @@ internal fun ContextUsageStatsPopoverPopup(
         )
         StatsSectionDivider()
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            // Token 明细按标题字数从少到多排：
-            // 输出(2) → 未命中(3) → 缓存命中 / 缓存写入 / 缓存读取(4) → 上下文用量(5) → 本会话花费(5)。
-            // 标题字数固定，顺序也就固定，不会因为数字变化而跳位。
-            if (usage.contextTokens == null || usage.contextWindow == null || usage.contextWindow <= 0) {
+            if (usage.contextTokens != null && usage.contextWindow != null && usage.contextWindow > 0) {
+                StatsDetailRow(
+                    label = stringResource(R.string.ui_contextual_usage_d12810),
+                    value = summaryText.replace(" tokens · ", " · "),
+                )
+            } else {
                 Text(
                     text = detailText,
                     style = MiuixTheme.textStyles.footnote1.copy(
@@ -229,38 +231,32 @@ internal fun ContextUsageStatsPopoverPopup(
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
             }
-            if (stats.hasTokenUsage && (stats.promptTokens > 0 || stats.outputTokens > 0)) {
-                StatsOutputRow(
-                    outputTokens = stats.outputTokens,
-                    reasoningTokens = stats.reasoningTokens,
-                )
-                StatsDetailRow(
-                    label = "未命中",
-                    value = "${formatExactTokenCount(stats.uncachedInputTokens)} tok",
-                )
-                if (cacheHit != null) {
-                    StatsDetailRow(label = "缓存命中", value = "$cacheHit%")
-                }
-                if (stats.hasCacheWriteTokens || stats.cacheWriteTokens > 0) {
-                    StatsDetailRow(
-                        label = "缓存写入",
-                        value = "${formatExactTokenCount(stats.cacheWriteTokens)} tok",
-                    )
-                }
-                if (stats.cachedTokens > 0) {
-                    StatsDetailRow(
-                        label = "缓存读取",
-                        value = "${formatExactTokenCount(stats.cachedTokens)} tok",
-                    )
-                }
-            }
-            if (usage.contextTokens != null && usage.contextWindow != null && usage.contextWindow > 0) {
-                StatsDetailRow(
-                    label = stringResource(R.string.ui_contextual_usage_d12810),
-                    value = summaryText.replace(" tokens · ", " · "),
-                )
-            }
             if (stats.hasTokenUsage) {
+                if (stats.promptTokens > 0 || stats.outputTokens > 0) {
+                    if (cacheHit != null) {
+                        StatsDetailRow(label = "缓存命中", value = "$cacheHit%")
+                    }
+                    StatsDetailRow(
+                        label = "未命中",
+                        value = "${formatExactTokenCount(stats.uncachedInputTokens)} tok",
+                    )
+                    if (stats.hasCacheWriteTokens || stats.cacheWriteTokens > 0) {
+                        StatsDetailRow(
+                            label = "缓存写入",
+                            value = "${formatExactTokenCount(stats.cacheWriteTokens)} tok",
+                        )
+                    }
+                    if (stats.cachedTokens > 0) {
+                        StatsDetailRow(
+                            label = "缓存读取",
+                            value = "${formatExactTokenCount(stats.cachedTokens)} tok",
+                        )
+                    }
+                    StatsOutputRow(
+                        outputTokens = stats.outputTokens,
+                        reasoningTokens = stats.reasoningTokens,
+                    )
+                }
                 // 花费只能按「当前模型的单价」估算：消息里没有记录每条用的是哪个模型，
                 // 会话中途换过模型时会有偏差，所以文案只说约数。
                 if (usage.sessionCost.configured) {
