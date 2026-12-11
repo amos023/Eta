@@ -1500,6 +1500,33 @@ internal fun ProviderModelsSection(
         filterProviderModels(models, modelSearchQuery)
     }
 
+    /** 长按直接删：不再走二次确认，删除结果用顶部提示反馈。 */
+    val deleteModelNow: (Model) -> Unit = { target ->
+        if (!isMutatingModel) {
+            scope.launch {
+                isMutatingModel = true
+                try {
+                    if (isNew) {
+                        onDraftModelsChange(models.filterNot { it.id == target.id })
+                    } else {
+                        ModelRepository.deleteModel(provider.id, target.id)
+                        RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
+                    }
+                    message = context.getString(R.string.provider_model_deleted, target.displayName)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (throwable: Throwable) {
+                    message = context.getString(
+                        R.string.provider_error,
+                        throwable.message ?: context.getString(R.string.provider_delete_failed),
+                    )
+                } finally {
+                    isMutatingModel = false
+                }
+            }
+        }
+    }
+
     val onPullRemoteModels: () -> Unit = {
         scope.launch {
             isFetching = true
@@ -1689,9 +1716,9 @@ internal fun ProviderModelsSection(
                         selectionMode = false,
                         checked = false,
                         onToggleChecked = {},
-                        // 长按不再直接删；删除只走行尾垃圾桶，避免误触。
-                        onEnterSelection = {},
-                        onDelete = { modelPendingDelete = model },
+                        // 长按即删，行尾不再放垃圾桶图标。
+                        onEnterSelection = { deleteModelNow(model) },
+                        onDelete = null,
                         onEdit = {
                             editorError = null
                             isCreatingModel = false
