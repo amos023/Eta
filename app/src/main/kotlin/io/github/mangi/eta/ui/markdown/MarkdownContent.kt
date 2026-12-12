@@ -311,8 +311,10 @@ private fun MarkdownCodeBlock(block: MarkdownCode, scope: MarkdownRenderScope) {
     } else {
         18.dp
     }
-    // 流式输出期间不折叠：让用户一边收一边看到滚动的代码。
-    val collapsible = !scope.streaming && totalLines * codeLineHeightDp.value > screenHeightDp
+    // 折叠只针对助手回复正文里的代码块：思考过程的代码块保持完整展开，流式期间也不折叠。
+    val collapsible = scope.style.tone == MarkdownTone.Answer &&
+        !scope.streaming &&
+        totalLines * codeLineHeightDp.value > screenHeightDp
     var expanded by remember(plainText) { mutableStateOf(false) }
     Column(
         modifier = Modifier
