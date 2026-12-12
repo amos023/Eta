@@ -54,6 +54,8 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.UnfoldLess
+import androidx.compose.material.icons.rounded.UnfoldMore
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -334,9 +336,7 @@ internal fun ChatMessageItem(
 
 private const val UserMessageCollapsedLines = 8
 
-/** 助手回答超过这个长度就先折叠；按字符判定，代码块多时也能触发。 */
-private const val AssistantMessageCollapsedChars = 1200
-
+/** 助手回答折叠后的可视高度上限；展开由操作栏图标切换。 */
 private val AssistantMessageCollapsedHeight = 420.dp
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -1000,6 +1000,8 @@ private fun AgentMessageBlock(
     val clipboardManager = LocalClipboardManager.current
     val haptic = LocalHapticFeedback.current
     var copied by remember(message.id) { mutableStateOf(false) }
+    // 长回答折叠开关：图标在操作栏里，正文超过视口高度时被裁掉一截。
+    var answerExpanded by remember(message.id) { mutableStateOf(false) }
     var selectionCopy by remember(message.id) { mutableStateOf<SelectionCopyTarget?>(null) }
     val keepStreamingMarkdown = remember(message.id) { message.isStreaming }
     // 历史遗留的选项块与是否渲染 Markdown 无关：先无条件剥掉，
@@ -1070,21 +1072,17 @@ private fun AgentMessageBlock(
                 )
             }
             message.renderMarkdown -> {
-                // 长回答折叠：和用户消息同一套规则，超出高度先收起，底部渐隐，点开再看全文。
-                val longAnswer = !message.isStreaming &&
-                    displayContent.length > AssistantMessageCollapsedChars
-                var answerExpanded by remember(message.id) { mutableStateOf(false) }
-                val foldAnswer = longAnswer && !answerExpanded
+                // 折叠不看字数：超过一屏高度就裁掉，展开状态由操作栏的图标切换。
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .then(
-                            if (foldAnswer) {
+                            if (answerExpanded) {
+                                Modifier
+                            } else {
                                 Modifier
                                     .heightIn(max = AssistantMessageCollapsedHeight)
                                     .clipToBounds()
-                            } else {
-                                Modifier
                             },
                         ),
                 ) {
@@ -1096,32 +1094,6 @@ private fun AgentMessageBlock(
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
-                    if (foldAnswer) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .fillMaxWidth()
-                                .height(64.dp)
-                                .background(
-                                    Brush.verticalGradient(
-                                        listOf(
-                                            Color.Transparent,
-                                            MiuixTheme.colorScheme.surface,
-                                        ),
-                                    ),
-                                ),
-                        )
-                    }
-                }
-                if (longAnswer) {
-                    Text(
-                        text = if (answerExpanded) "收起" else "展开全文",
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = MiuixTheme.colorScheme.primary,
-                        modifier = Modifier
-                            .padding(top = 6.dp)
-                            .clickable { answerExpanded = !answerExpanded },
-                    )
                 }
                 // 正文里出现的绝对路径做成可点胶囊，省得再去文件管理器里找。
                 MessagePathChips(paths = remember(displayContent) { extractOpenablePaths(displayContent) })
@@ -1170,6 +1142,13 @@ private fun AgentMessageBlock(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
+                if (message.renderMarkdown && !message.isStreaming) {
+                    AnswerActionButton(
+                        icon = if (answerExpanded) Icons.Rounded.UnfoldLess else Icons.Rounded.UnfoldMore,
+                        contentDescription = if (answerExpanded) "收起长回答" else "展开长回答",
+                        onClick = { answerExpanded = !answerExpanded },
+                    )
+                }
                 AnswerActionButton(
                     icon = if (copied) ChatActionIcons.Check else ChatActionIcons.Copy,
                     contentDescription = stringResource(
