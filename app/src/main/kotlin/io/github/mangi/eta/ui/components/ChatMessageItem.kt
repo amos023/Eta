@@ -334,6 +334,11 @@ internal fun ChatMessageItem(
 
 private const val UserMessageCollapsedLines = 8
 
+/** 助手回答超过这个长度就先折叠；按字符判定，代码块多时也能触发。 */
+private const val AssistantMessageCollapsedChars = 1200
+
+private val AssistantMessageCollapsedHeight = 420.dp
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun UserMessageBubble(
@@ -1065,12 +1070,57 @@ private fun AgentMessageBlock(
                 )
             }
             message.renderMarkdown -> {
-                SelectionContainer {
-                    StaticMarkdown(
-                        content = displayContent,
-                        tone = MarkdownTone.Answer,
-                        parsed = completedDocument,
-                        modifier = Modifier.fillMaxWidth(),
+                // 长回答折叠：和用户消息同一套规则，超出高度先收起，底部渐隐，点开再看全文。
+                val longAnswer = !message.isStreaming &&
+                    displayContent.length > AssistantMessageCollapsedChars
+                var answerExpanded by remember(message.id) { mutableStateOf(false) }
+                val foldAnswer = longAnswer && !answerExpanded
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(
+                            if (foldAnswer) {
+                                Modifier
+                                    .heightIn(max = AssistantMessageCollapsedHeight)
+                                    .clipToBounds()
+                            } else {
+                                Modifier
+                            },
+                        ),
+                ) {
+                    SelectionContainer {
+                        StaticMarkdown(
+                            content = displayContent,
+                            tone = MarkdownTone.Answer,
+                            parsed = completedDocument,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    if (foldAnswer) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .height(64.dp)
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            Color.Transparent,
+                                            MiuixTheme.colorScheme.surface,
+                                        ),
+                                    ),
+                                ),
+                        )
+                    }
+                }
+                if (longAnswer) {
+                    Text(
+                        text = if (answerExpanded) "收起" else "展开全文",
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .padding(top = 6.dp)
+                            .clickable { answerExpanded = !answerExpanded },
                     )
                 }
                 // 正文里出现的绝对路径做成可点胶囊，省得再去文件管理器里找。

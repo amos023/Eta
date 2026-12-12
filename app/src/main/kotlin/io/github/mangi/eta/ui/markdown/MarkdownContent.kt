@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -63,6 +64,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextMotion
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -284,9 +286,18 @@ private fun MarkdownText(
 
 // ── 代码块 ──────────────────────────────────────────────────────────────
 
+private const val CodeBlockCollapsedLines = 14
+
+private val CodeBlockCollapsedHeight = 320.dp
+
 @Composable
 private fun MarkdownCodeBlock(block: MarkdownCode, scope: MarkdownRenderScope) {
     val style = scope.style
+    // 长代码块默认折叠，免得一段配置把整屏占满；展开后不再限制高度。
+    val plainText = block.text.text
+    val totalLines = remember(plainText) { plainText.count { it == '\n' } + 1 }
+    val collapsible = totalLines > CodeBlockCollapsedLines
+    var expanded by remember(plainText) { mutableStateOf(false) }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -325,10 +336,36 @@ private fun MarkdownCodeBlock(block: MarkdownCode, scope: MarkdownRenderScope) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .then(
+                    if (collapsible && !expanded) {
+                        Modifier
+                            .heightIn(max = CodeBlockCollapsedHeight)
+                            .clipToBounds()
+                    } else {
+                        Modifier
+                    },
+                )
                 .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 14.dp, vertical = 11.dp),
         ) {
             MarkdownText(block, style.code, scope, softWrap = false)
+        }
+        if (collapsible) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(0.5.dp)
+                    .background(style.subtleBorderColor),
+            )
+            Text(
+                text = if (expanded) "收起" else "展开代码 · 共 $totalLines 行",
+                style = MiuixTheme.textStyles.footnote2.copy(fontSize = 12.sp),
+                color = style.secondaryColor,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { expanded = !expanded }
+                    .padding(horizontal = 14.dp, vertical = 9.dp),
+            )
         }
     }
 }
