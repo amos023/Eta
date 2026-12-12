@@ -3,6 +3,7 @@ package io.github.mangi.eta.ui.markdown
 import androidx.compose.foundation.OverscrollEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -37,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -334,6 +336,20 @@ private fun MarkdownCodeBlock(block: MarkdownCode, scope: MarkdownRenderScope) {
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
+            if (collapsible) {
+                IconButton(
+                    onClick = { expanded = !expanded },
+                    minWidth = 32.dp,
+                    minHeight = 32.dp,
+                ) {
+                    Icon(
+                        imageVector = if (expanded) Icons.Rounded.UnfoldLess else Icons.Rounded.UnfoldMore,
+                        contentDescription = if (expanded) "收起代码" else "展开代码",
+                        modifier = Modifier.size(14.dp),
+                        tint = style.secondaryColor,
+                    )
+                }
+            }
             CopyButton(text = block.text.text, tint = style.secondaryColor)
         }
         Box(
@@ -343,42 +359,38 @@ private fun MarkdownCodeBlock(block: MarkdownCode, scope: MarkdownRenderScope) {
                 .background(style.subtleBorderColor),
         )
         // 代码不折行，长行横向滚动，保留缩进与对齐。
-        Box(modifier = Modifier.fillMaxWidth()) {
+        val verticalState = rememberScrollState()
+        // 折叠态贴着最新输出：代码还在流式增长时，视图自动滚到底部。
+        LaunchedEffect(plainText, expanded, collapsible) {
+            if (collapsible && !expanded) {
+                withFrameNanos { }
+                verticalState.scrollTo(verticalState.maxValue)
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (collapsible && !expanded) {
+                        Modifier
+                            .heightIn(max = CodeBlockCollapsedHeight)
+                            .clipToBounds()
+                    } else {
+                        Modifier
+                    },
+                ),
+        ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .then(
-                        if (collapsible && !expanded) {
-                            Modifier
-                                .heightIn(max = CodeBlockCollapsedHeight)
-                                .clipToBounds()
-                        } else {
-                            Modifier
-                        },
-                    )
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 14.dp, vertical = 11.dp),
+                    .verticalScroll(verticalState),
             ) {
-                MarkdownText(block, style.code, scope, softWrap = false)
-            }
-            // 展开/收起图标浮在代码块右下角，不再占一行。
-            if (collapsible) {
                 Box(
                     modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(6.dp)
-                        .size(28.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(style.codeBackground)
-                        .clickable { expanded = !expanded },
-                    contentAlignment = Alignment.Center,
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 14.dp, vertical = 11.dp),
                 ) {
-                    Icon(
-                        imageVector = if (expanded) Icons.Rounded.UnfoldLess else Icons.Rounded.UnfoldMore,
-                        contentDescription = if (expanded) "收起代码" else "展开代码",
-                        modifier = Modifier.size(16.dp),
-                        tint = style.secondaryColor,
-                    )
+                    MarkdownText(block, style.code, scope, softWrap = false)
                 }
             }
         }
