@@ -332,6 +332,8 @@ internal fun ChatMessageItem(
 
 // ── 用户消息：轻盈美观气泡 ──────────────────────────────────────────────
 
+private const val UserMessageCollapsedLines = 8
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun UserMessageBubble(
@@ -388,6 +390,9 @@ private fun UserMessageBubble(
             // 不套 SelectionContainer：气泡整体挂在 combinedClickable 上，
             // 文本选择容器会先接管长按，系统的复制/翻译浮条和自己的消息菜单会一起弹出。
             // 用户消息通常很短，菜单里的「复制」已能整段取走正文。
+            // 长消息折叠：默认只露前几行，避免一条超长输入把整屏占满。
+            var expanded by remember(message.id) { mutableStateOf(false) }
+            var overflows by remember(message.id) { mutableStateOf(false) }
             Text(
                 text = visiblePrompt.request,
                 style = MiuixTheme.textStyles.body1.copy(
@@ -395,7 +400,23 @@ private fun UserMessageBubble(
                     lineHeightStyle = EditorialLineHeightStyle,
                 ),
                 color = MiuixTheme.colorScheme.onSurface,
+                maxLines = if (expanded) Int.MAX_VALUE else UserMessageCollapsedLines,
+                overflow = TextOverflow.Ellipsis,
+                onTextLayout = { result ->
+                    // 只在收起态判一次：展开后不再有溢出，判定结果要留住。
+                    if (!expanded && result.hasVisualOverflow) overflows = true
+                },
             )
+            if (overflows || expanded) {
+                Text(
+                    text = if (expanded) "收起" else "展开全文",
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .padding(top = 6.dp)
+                        .clickable { expanded = !expanded },
+                )
+            }
         }
         if (message.isEdited) {
             Text(
