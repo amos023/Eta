@@ -378,9 +378,12 @@ private fun MarkdownCodeBlock(block: MarkdownCode, scope: MarkdownRenderScope) {
                 .fillMaxWidth()
                 .then(
                     if (collapsible && !expanded) {
+                        // 纵向滚动只挂在折叠态：展开态高度不受限，
+                        // 此时给可滚动容器无限高度约束会直接抛异常。
                         Modifier
                             .heightIn(max = CodeBlockCollapsedHeight)
                             .clipToBounds()
+                            .verticalScroll(verticalState)
                     } else {
                         Modifier
                     },
@@ -388,16 +391,10 @@ private fun MarkdownCodeBlock(block: MarkdownCode, scope: MarkdownRenderScope) {
         ) {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(verticalState),
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 14.dp, vertical = 11.dp),
             ) {
-                Box(
-                    modifier = Modifier
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 14.dp, vertical = 11.dp),
-                ) {
-                    MarkdownText(block, style.code, scope, softWrap = false)
-                }
+                MarkdownText(block, style.code, scope, softWrap = false)
             }
         }
     }
