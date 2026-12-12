@@ -100,8 +100,9 @@ internal fun MarkdownContent(
     style: MarkdownStyle,
     modifier: Modifier = Modifier,
     reveal: SmoothTextRevealCoordinator? = null,
+    streaming: Boolean = false,
 ) {
-    val scope = remember(style, reveal) { MarkdownRenderScope(style, reveal) }
+    val scope = remember(style, reveal, streaming) { MarkdownRenderScope(style, reveal, streaming = streaming) }
     MarkdownBlockColumn(blocks = document.blocks, scope = scope, compact = false, modifier = modifier)
 }
 
@@ -169,8 +170,10 @@ private class MarkdownRenderScope(
     val style: MarkdownStyle,
     val reveal: SmoothTextRevealCoordinator?,
     val inQuote: Boolean = false,
+    /** 正在流式输出：代码块先不折叠，保证能持续看到新增内容。 */
+    val streaming: Boolean = false,
 ) {
-    fun quoted() = MarkdownRenderScope(style.quoted(), reveal, inQuote = true)
+    fun quoted() = MarkdownRenderScope(style.quoted(), reveal, inQuote = true, streaming = streaming)
 }
 
 /** 嵌套列表的层级只影响 marker 字形，用 CompositionLocal 传递，块组件不必逐层转发。 */
@@ -308,7 +311,8 @@ private fun MarkdownCodeBlock(block: MarkdownCode, scope: MarkdownRenderScope) {
     } else {
         18.dp
     }
-    val collapsible = totalLines * codeLineHeightDp.value > screenHeightDp
+    // 流式输出期间不折叠：让用户一边收一边看到滚动的代码。
+    val collapsible = !scope.streaming && totalLines * codeLineHeightDp.value > screenHeightDp
     var expanded by remember(plainText) { mutableStateOf(false) }
     Column(
         modifier = Modifier
