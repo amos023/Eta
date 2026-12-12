@@ -3,7 +3,6 @@ package io.github.mangi.eta.ui.markdown
 import androidx.compose.foundation.OverscrollEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -38,7 +37,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -365,25 +363,15 @@ private fun MarkdownCodeBlock(block: MarkdownCode, scope: MarkdownRenderScope) {
                 .background(style.subtleBorderColor),
         )
         // 代码不折行，长行横向滚动，保留缩进与对齐。
-        val verticalState = rememberScrollState()
-        // 折叠态贴着最新输出：代码还在流式增长时，视图自动滚到底部。
-        LaunchedEffect(plainText, expanded, collapsible) {
-            if (collapsible && !expanded) {
-                withFrameNanos { }
-                verticalState.scrollTo(verticalState.maxValue)
-            }
-        }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .then(
                     if (collapsible && !expanded) {
-                        // 纵向滚动只挂在折叠态：展开态高度不受限，
-                        // 此时给可滚动容器无限高度约束会直接抛异常。
+                        // 折叠态只从顶部裁掉超出的部分，不做纵向滚动。
                         Modifier
                             .heightIn(max = CodeBlockCollapsedHeight)
                             .clipToBounds()
-                            .verticalScroll(verticalState)
                     } else {
                         Modifier
                     },
