@@ -50,6 +50,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -292,7 +293,7 @@ private fun MarkdownText(
 
 // ── 代码块 ──────────────────────────────────────────────────────────────
 
-private val CodeBlockCollapsedHeight = 320.dp
+private val CodeBlockCollapsedHeight = 180.dp
 
 @Composable
 private fun MarkdownCodeBlock(block: MarkdownCode, scope: MarkdownRenderScope) {
@@ -383,6 +384,20 @@ private fun MarkdownCodeBlock(block: MarkdownCode, scope: MarkdownRenderScope) {
                     .padding(horizontal = 14.dp, vertical = 11.dp),
             ) {
                 MarkdownText(block, style.code, scope, softWrap = false)
+            }
+            // 折叠时底部渐隐，提示还有内容没露出来。
+            if (collapsible && !expanded) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(56.dp)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color.Transparent, style.codeBackground),
+                            ),
+                        ),
+                )
             }
         }
     }
