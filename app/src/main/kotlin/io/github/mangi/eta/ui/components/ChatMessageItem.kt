@@ -336,9 +336,6 @@ internal fun ChatMessageItem(
 
 private const val UserMessageCollapsedLines = 8
 
-/** 助手回答折叠后的可视高度上限；展开由操作栏图标切换。 */
-private val AssistantMessageCollapsedHeight = 420.dp
-
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun UserMessageBubble(
@@ -1000,8 +997,6 @@ private fun AgentMessageBlock(
     val clipboardManager = LocalClipboardManager.current
     val haptic = LocalHapticFeedback.current
     var copied by remember(message.id) { mutableStateOf(false) }
-    // 长回答折叠开关：图标在操作栏里，正文超过视口高度时被裁掉一截。
-    var answerExpanded by remember(message.id) { mutableStateOf(false) }
     var selectionCopy by remember(message.id) { mutableStateOf<SelectionCopyTarget?>(null) }
     val keepStreamingMarkdown = remember(message.id) { message.isStreaming }
     // 历史遗留的选项块与是否渲染 Markdown 无关：先无条件剥掉，
@@ -1072,28 +1067,13 @@ private fun AgentMessageBlock(
                 )
             }
             message.renderMarkdown -> {
-                // 折叠不看字数：超过一屏高度就裁掉，展开状态由操作栏的图标切换。
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .then(
-                            if (answerExpanded) {
-                                Modifier
-                            } else {
-                                Modifier
-                                    .heightIn(max = AssistantMessageCollapsedHeight)
-                                    .clipToBounds()
-                            },
-                        ),
-                ) {
-                    SelectionContainer {
-                        StaticMarkdown(
-                            content = displayContent,
-                            tone = MarkdownTone.Answer,
-                            parsed = completedDocument,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
+                SelectionContainer {
+                    StaticMarkdown(
+                        content = displayContent,
+                        tone = MarkdownTone.Answer,
+                        parsed = completedDocument,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
                 // 正文里出现的绝对路径做成可点胶囊，省得再去文件管理器里找。
                 MessagePathChips(paths = remember(displayContent) { extractOpenablePaths(displayContent) })
@@ -1142,13 +1122,6 @@ private fun AgentMessageBlock(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                if (message.renderMarkdown && !message.isStreaming) {
-                    AnswerActionButton(
-                        icon = if (answerExpanded) Icons.Rounded.UnfoldLess else Icons.Rounded.UnfoldMore,
-                        contentDescription = if (answerExpanded) "收起长回答" else "展开长回答",
-                        onClick = { answerExpanded = !answerExpanded },
-                    )
-                }
                 AnswerActionButton(
                     icon = if (copied) ChatActionIcons.Check else ChatActionIcons.Copy,
                     contentDescription = stringResource(

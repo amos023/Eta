@@ -26,6 +26,8 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckBox
 import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.UnfoldLess
+import androidx.compose.material.icons.rounded.UnfoldMore
 import androidx.compose.material.icons.rounded.Feedback
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lightbulb
@@ -55,6 +57,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -286,8 +289,6 @@ private fun MarkdownText(
 
 // ── 代码块 ──────────────────────────────────────────────────────────────
 
-private const val CodeBlockCollapsedLines = 14
-
 private val CodeBlockCollapsedHeight = 320.dp
 
 @Composable
@@ -296,7 +297,16 @@ private fun MarkdownCodeBlock(block: MarkdownCode, scope: MarkdownRenderScope) {
     // 长代码块默认折叠，免得一段配置把整屏占满；展开后不再限制高度。
     val plainText = block.text.text
     val totalLines = remember(plainText) { plainText.count { it == '\n' } + 1 }
-    val collapsible = totalLines > CodeBlockCollapsedLines
+    // 超过一屏才折叠：按代码行高折算，避免十几行的配置块也挂个展开按钮。
+    val density = LocalDensity.current
+    val screenHeightDp = LocalConfiguration.current.screenHeightDp
+    val codeLineHeight = style.code.lineHeight
+    val codeLineHeightDp = if (codeLineHeight.isSp) {
+        with(density) { codeLineHeight.toDp() }
+    } else {
+        18.dp
+    }
+    val collapsible = totalLines * codeLineHeightDp.value > screenHeightDp
     var expanded by remember(plainText) { mutableStateOf(false) }
     Column(
         modifier = Modifier
@@ -333,39 +343,44 @@ private fun MarkdownCodeBlock(block: MarkdownCode, scope: MarkdownRenderScope) {
                 .background(style.subtleBorderColor),
         )
         // 代码不折行，长行横向滚动，保留缩进与对齐。
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(
-                    if (collapsible && !expanded) {
-                        Modifier
-                            .heightIn(max = CodeBlockCollapsedHeight)
-                            .clipToBounds()
-                    } else {
-                        Modifier
-                    },
-                )
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 14.dp, vertical = 11.dp),
-        ) {
-            MarkdownText(block, style.code, scope, softWrap = false)
-        }
-        if (collapsible) {
+        Box(modifier = Modifier.fillMaxWidth()) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(0.5.dp)
-                    .background(style.subtleBorderColor),
-            )
-            Text(
-                text = if (expanded) "收起" else "展开代码 · 共 $totalLines 行",
-                style = MiuixTheme.textStyles.footnote2.copy(fontSize = 12.sp),
-                color = style.secondaryColor,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { expanded = !expanded }
-                    .padding(horizontal = 14.dp, vertical = 9.dp),
-            )
+                    .then(
+                        if (collapsible && !expanded) {
+                            Modifier
+                                .heightIn(max = CodeBlockCollapsedHeight)
+                                .clipToBounds()
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 14.dp, vertical = 11.dp),
+            ) {
+                MarkdownText(block, style.code, scope, softWrap = false)
+            }
+            // 展开/收起图标浮在代码块右下角，不再占一行。
+            if (collapsible) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(6.dp)
+                        .size(28.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(style.codeBackground)
+                        .clickable { expanded = !expanded },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = if (expanded) Icons.Rounded.UnfoldLess else Icons.Rounded.UnfoldMore,
+                        contentDescription = if (expanded) "收起代码" else "展开代码",
+                        modifier = Modifier.size(16.dp),
+                        tint = style.secondaryColor,
+                    )
+                }
+            }
         }
     }
 }
