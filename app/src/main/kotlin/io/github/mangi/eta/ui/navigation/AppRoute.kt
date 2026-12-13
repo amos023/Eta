@@ -84,6 +84,10 @@ sealed interface AppRoute : NavKey {
     @Serializable
     data object DataBackup : AppRoute
 
+    /** 用量统计：各会话与全部会话的累计 token。 */
+    @Serializable
+    data object TokenUsage : AppRoute
+
     @Serializable
     data object Memory : AppRoute
 

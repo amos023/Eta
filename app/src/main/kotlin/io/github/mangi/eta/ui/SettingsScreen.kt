@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.Inventory
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Power
@@ -394,6 +395,13 @@ private fun SettingsPageContent(
                         key = Prefs.Keys.AGENT_AUTO_COMPACTION_ENABLED,
                         icon = Icons.Rounded.Layers,
                         iconTint = SettingsIconColors.Blue,
+                    )
+                    CouiIconDivider()
+                    CouiPreference(
+                        title = "用量统计",
+                        summary = "各会话与全部会话的累计 Token",
+                        icon = { CouiSettingsIcon(Icons.Rounded.Insights, SettingsIconColors.Green) },
+                        onClick = { onNavigate(AppRoute.TokenUsage) },
                     )
                     CouiIconDivider()
                     CouiPreference(

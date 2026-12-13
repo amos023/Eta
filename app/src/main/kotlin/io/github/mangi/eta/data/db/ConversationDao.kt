@@ -1,6 +1,7 @@
 package io.github.mangi.eta.data.db
 
 import android.database.Cursor
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
@@ -119,6 +120,45 @@ internal interface ConversationDao : ChunkedTextDao {
 
     @Transaction
     suspend fun messages(): List<ConversationMessageEntity> = messageRows().map { restoreMessage(it) }
+
+    /** 每个会话的 token 汇总；已归档（被压缩移出上下文）的消息仍在本表内，所以数字只增不减。 */
+    @Query(
+        "SELECT conversation_id, " +
+            "COALESCE(SUM(" +
+            "CASE " +
+            "WHEN COALESCE(input_tokens, 0) >= COALESCE(cached_tokens, 0) + COALESCE(cache_write_tokens, 0) " +
+            "AND COALESCE(input_tokens, 0) > 0 THEN COALESCE(input_tokens, 0) " +
+            "WHEN COALESCE(input_tokens, 0) > 0 " +
+            "AND COALESCE(cached_tokens, 0) + COALESCE(cache_write_tokens, 0) > 0 " +
+            "THEN COALESCE(input_tokens, 0) + COALESCE(cached_tokens, 0) + COALESCE(cache_write_tokens, 0) " +
+            "ELSE MAX(" +
+            "COALESCE(input_tokens, 0), " +
+            "COALESCE(cached_tokens, 0) + COALESCE(cache_write_tokens, 0), " +
+            "MAX(COALESCE(context_tokens, 0) - COALESCE(output_tokens, 0), 0)" +
+            ") END" +
+            "), 0) AS input_tokens, " +
+            "COALESCE(SUM(cached_tokens), 0) AS cached_tokens, " +
+            "COALESCE(SUM(cache_write_tokens), 0) AS cache_write_tokens, " +
+            "COALESCE(SUM(output_tokens), 0) AS output_tokens, " +
+            "COALESCE(SUM(reasoning_tokens), 0) AS reasoning_tokens, " +
+            "COUNT(*) AS message_count " +
+            "FROM conversation_messages GROUP BY conversation_id",
+    )
+    suspend fun tokenUsageRows(): List<ConversationTokenUsageRow>
+
+    @Query(
+        "SELECT conversation_id, id, content FROM conversation_messages " +
+            "WHERE type = 'tool' AND tool_name = 'subagent'",
+    )
+    suspend fun subagentSnapshotRows(): List<SubagentSnapshotRow>
+
+    /** 子智能体用量记在 tool 消息的 content（快照 JSON）里，分块存储的需要先拼回。 */
+    @Transaction
+    suspend fun subagentSnapshots(): List<SubagentSnapshotRow> = subagentSnapshotRows().mapNotNull { row ->
+        runCatching {
+            row.copy(content = restoreText("conversation_messages", row.id, "content", row.content))
+        }.getOrNull()
+    }
 
     @Query("SELECT * FROM conversations ORDER BY updated_at ASC")
     suspend fun conversationEntityRows(): List<ConversationEntity>

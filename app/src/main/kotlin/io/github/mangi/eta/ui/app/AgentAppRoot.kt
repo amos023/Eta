@@ -101,6 +101,7 @@ import io.github.mangi.eta.ui.screens.settings.AssistantOverlaySettingsScreen
 import io.github.mangi.eta.ui.screens.settings.ConversationTitleSettingsScreen
 import io.github.mangi.eta.ui.screens.gallery.ImageGalleryScreen
 import io.github.mangi.eta.ui.screens.settings.ImageGenerationSettingsScreen
+import io.github.mangi.eta.ui.screens.settings.TokenUsageScreen
 import io.github.mangi.eta.ui.screens.skills.AgentSkillsScreen
 import io.github.mangi.eta.ui.screens.subagent.SubagentSettingsScreen
 import io.github.mangi.eta.ui.screens.terminal.LinuxEnvironmentScreen
@@ -824,6 +825,9 @@ fun AgentAppRoot(
                     onExport = agentState::exportBackup,
                     onImport = agentState::importBackup,
                 )
+            }
+            entry<AppRoute.TokenUsage>(swipeDismiss = swipeDismiss) {
+                TokenUsageScreen(onBack = ::popRoute)
             }
             entry<AppRoute.Memory>(swipeDismiss = swipeDismiss) {
                 LaunchedEffect(Unit) {

@@ -44,6 +44,7 @@ class AppRouteSerializationTest {
             AppRoute.SpeechSynthesis,
             AppRoute.SpeechOss,
             AppRoute.DataBackup,
+            AppRoute.TokenUsage,
             AppRoute.Memory,
             AppRoute.LinuxEnvironment,
             AppRoute.SharedFolders,

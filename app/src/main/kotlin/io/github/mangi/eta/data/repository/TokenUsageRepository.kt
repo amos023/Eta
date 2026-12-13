@@ -1,0 +1,122 @@
+package io.github.mangi.eta.data.repository
+
+import android.content.Context
+import io.github.mangi.eta.agent.subagent.SubagentActivitySnapshot
+import io.github.mangi.eta.data.db.EtaDatabase
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * 单个会话的累计用量。
+ *
+ * 数据直接来自 `conversation_messages` 的 token 列，压缩只给旧消息打归档标记、不删行，
+ * 所以这里的数字跨压缩只增不减。子智能体用量记在 tool 消息的快照 JSON 里，单独补上。
+ */
+internal data class ConversationTokenUsage(
+    val conversationId: String,
+    val title: String,
+    val updatedAt: Long,
+    val messageCount: Int,
+    val inputTokens: Long,
+    val cachedTokens: Long,
+    val cacheWriteTokens: Long,
+    val outputTokens: Long,
+    val reasoningTokens: Long,
+    val subagentInputTokens: Long,
+    val subagentOutputTokens: Long,
+) {
+    val totalTokens: Long
+        get() = inputTokens + outputTokens + subagentInputTokens + subagentOutputTokens
+
+    /** 与输入框右下角统计卡同一口径：缓存读取 ÷ 输入合计。 */
+    val cacheHitRatio: Double?
+        get() {
+            val prompt = inputTokens + subagentInputTokens
+            if (prompt <= 0L || cachedTokens <= 0L) return null
+            return cachedTokens.toDouble() / prompt.toDouble()
+        }
+}
+
+/** 全部会话的汇总，页面顶部卡片直接展示。 */
+internal data class TokenUsageOverview(
+    val conversations: List<ConversationTokenUsage>,
+    val totalTokens: Long,
+    val inputTokens: Long,
+    val cachedTokens: Long,
+    val cacheWriteTokens: Long,
+    val outputTokens: Long,
+    val reasoningTokens: Long,
+    val subagentInputTokens: Long,
+    val subagentOutputTokens: Long,
+    val messageCount: Int,
+) {
+    val cacheHitRatio: Double?
+        get() {
+            val prompt = inputTokens + subagentInputTokens
+            if (prompt <= 0L || cachedTokens <= 0L) return null
+            return cachedTokens.toDouble() / prompt.toDouble()
+        }
+
+    companion object {
+        val Empty = TokenUsageOverview(
+            conversations = emptyList(),
+            totalTokens = 0L,
+            inputTokens = 0L,
+            cachedTokens = 0L,
+            cacheWriteTokens = 0L,
+            outputTokens = 0L,
+            reasoningTokens = 0L,
+            subagentInputTokens = 0L,
+            subagentOutputTokens = 0L,
+            messageCount = 0,
+        )
+    }
+}
+
+internal object TokenUsageRepository {
+
+    suspend fun overview(context: Context): TokenUsageOverview = withContext(Dispatchers.IO) {
+        val dao = EtaDatabase.get(context.applicationContext).conversationDao()
+        val usageRows = dao.tokenUsageRows()
+        if (usageRows.isEmpty()) return@withContext TokenUsageOverview.Empty
+
+        val subagentInput = HashMap<String, Long>()
+        val subagentOutput = HashMap<String, Long>()
+        dao.subagentSnapshots().forEach { row ->
+            val usage = SubagentActivitySnapshot.decode(row.content)?.usage ?: return@forEach
+            subagentInput[row.conversationId] = (subagentInput[row.conversationId] ?: 0L) + usage.inputTokens
+            subagentOutput[row.conversationId] = (subagentOutput[row.conversationId] ?: 0L) + usage.outputTokens
+        }
+
+        val index = dao.conversationIndex().associateBy { it.id }
+        val conversations = usageRows.map { row ->
+            val meta = index[row.conversationId]
+            ConversationTokenUsage(
+                conversationId = row.conversationId,
+                title = meta?.title?.takeIf { it.isNotBlank() } ?: "未命名会话",
+                updatedAt = meta?.updatedAt ?: 0L,
+                messageCount = row.messageCount,
+                inputTokens = row.inputTokens,
+                cachedTokens = row.cachedTokens,
+                cacheWriteTokens = row.cacheWriteTokens,
+                outputTokens = row.outputTokens,
+                reasoningTokens = row.reasoningTokens,
+                subagentInputTokens = subagentInput[row.conversationId] ?: 0L,
+                subagentOutputTokens = subagentOutput[row.conversationId] ?: 0L,
+            )
+        }.sortedByDescending { it.totalTokens }
+
+        TokenUsageOverview(
+            conversations = conversations,
+            totalTokens = conversations.sumOf { it.totalTokens },
+            inputTokens = conversations.sumOf { it.inputTokens },
+            cachedTokens = conversations.sumOf { it.cachedTokens },
+            cacheWriteTokens = conversations.sumOf { it.cacheWriteTokens },
+            outputTokens = conversations.sumOf { it.outputTokens },
+            reasoningTokens = conversations.sumOf { it.reasoningTokens },
+            subagentInputTokens = conversations.sumOf { it.subagentInputTokens },
+            subagentOutputTokens = conversations.sumOf { it.subagentOutputTokens },
+            messageCount = conversations.sumOf { it.messageCount },
+        )
+    }
+}
