@@ -99,7 +99,7 @@ internal fun TokenUsageScreen(
                 Divider()
                 CouiPreference(
                     title = "缓存读取",
-                    summary = data.cacheHitRatio?.let { "命中 ${(it * 100).roundToInt()}%" } ?: "无缓存数据",
+                    summary = data.cacheHitRatio?.let { "缓存命中 ${(it * 100).roundToInt()}%" } ?: "无缓存数据",
                     trailing = {
                         TokenTrailing(
                             compact = formatTokensCompact(data.cachedTokens),
@@ -199,7 +199,7 @@ private fun TokenTrailing(
 
 private fun conversationSummary(conversation: ConversationTokenUsage): String = buildString {
     append("${conversation.messageCount} 条")
-    conversation.cacheHitRatio?.let { append(" · 命中 ${(it * 100).roundToInt()}%") }
+    conversation.cacheHitRatio?.let { append(" · 缓存命中 ${(it * 100).roundToInt()}%") }
 }
 
 /** 精确值：千分位。 */
