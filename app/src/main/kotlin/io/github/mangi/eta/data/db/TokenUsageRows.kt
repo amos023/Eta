@@ -19,3 +19,11 @@ internal data class SubagentSnapshotRow(
     val id: String,
     val content: String,
 )
+
+/** 会话归属：group_id 为空表示未分组。 */
+internal data class ConversationGroupRow(
+    @ColumnInfo(name = "conversation_id") val conversationId: String,
+    @ColumnInfo(name = "group_id") val groupId: String?,
+    @ColumnInfo(name = "group_name") val groupName: String?,
+    @ColumnInfo(name = "sort_order") val sortOrder: Int,
+)

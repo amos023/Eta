@@ -68,9 +68,33 @@ internal data class ConversationTokenUsage(
         }
 }
 
+/** 按项目（会话分组）聚合的用量；groupId 为空表示未分组。 */
+internal data class ProjectTokenUsage(
+    val groupId: String,
+    val name: String,
+    val conversationCount: Int,
+    val messageCount: Int,
+    val inputTokens: Long,
+    val cachedTokens: Long,
+    val outputTokens: Long,
+    val subagentInputTokens: Long,
+    val subagentOutputTokens: Long,
+) {
+    val totalTokens: Long
+        get() = inputTokens + outputTokens + subagentInputTokens + subagentOutputTokens
+
+    val cacheHitRatio: Double?
+        get() {
+            val prompt = inputTokens + subagentInputTokens
+            if (prompt <= 0L || cachedTokens <= 0L) return null
+            return cachedTokens.toDouble() / prompt.toDouble()
+        }
+}
+
 /** 全部会话的汇总，页面顶部卡片直接展示。 */
 internal data class TokenUsageOverview(
     val conversations: List<ConversationTokenUsage>,
+    val projects: List<ProjectTokenUsage>,
     val totalTokens: Long,
     val inputTokens: Long,
     val cachedTokens: Long,
@@ -91,6 +115,7 @@ internal data class TokenUsageOverview(
     companion object {
         val Empty = TokenUsageOverview(
             conversations = emptyList(),
+            projects = emptyList(),
             totalTokens = 0L,
             inputTokens = 0L,
             cachedTokens = 0L,
@@ -141,8 +166,33 @@ internal object TokenUsageRepository {
             )
         }.sortedByDescending { it.totalTokens }
 
+        val groupMap = dao.conversationGroupRows().associateBy { it.conversationId }
+        val projects = conversations
+            .groupBy { conversation ->
+                groupMap[conversation.conversationId]?.groupId?.takeIf { it.isNotBlank() } ?: ""
+            }
+            .map { (groupId, items) ->
+                ProjectTokenUsage(
+                    groupId = groupId,
+                    name = if (groupId.isEmpty()) {
+                        "未分组"
+                    } else {
+                        groupMap[items.first().conversationId]?.groupName?.takeIf { it.isNotBlank() } ?: "未分组"
+                    },
+                    conversationCount = items.size,
+                    messageCount = items.sumOf { it.messageCount },
+                    inputTokens = items.sumOf { it.inputTokens },
+                    cachedTokens = items.sumOf { it.cachedTokens },
+                    outputTokens = items.sumOf { it.outputTokens },
+                    subagentInputTokens = items.sumOf { it.subagentInputTokens },
+                    subagentOutputTokens = items.sumOf { it.subagentOutputTokens },
+                )
+            }
+            .sortedByDescending { it.totalTokens }
+
         TokenUsageOverview(
             conversations = conversations,
+            projects = projects,
             totalTokens = conversations.sumOf { it.totalTokens },
             inputTokens = conversations.sumOf { it.inputTokens },
             cachedTokens = conversations.sumOf { it.cachedTokens },

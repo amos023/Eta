@@ -148,6 +148,14 @@ internal interface ConversationDao : ChunkedTextDao {
     )
     suspend fun tokenUsageRows(since: Long): List<ConversationTokenUsageRow>
 
+    /** 会话与所属项目（分组）的映射，用于按项目聚合用量。 */
+    @Query(
+        "SELECT c.id AS conversation_id, c.group_id AS group_id, g.name AS group_name, " +
+            "COALESCE(g.sort_order, 0) AS sort_order " +
+            "FROM conversations c LEFT JOIN conversation_groups g ON g.id = c.group_id",
+    )
+    suspend fun conversationGroupRows(): List<ConversationGroupRow>
+
     @Query(
         "SELECT conversation_id, id, content FROM conversation_messages " +
             "WHERE type = 'tool' AND tool_name = 'subagent' " +

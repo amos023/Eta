@@ -146,6 +146,30 @@ internal fun TokenUsageScreen(
                 }
             }
 
+            if (data.projects.size > 1 || data.projects.any { it.groupId.isNotEmpty() }) {
+                Group(title = "按项目") {
+                    data.projects.forEachIndexed { index, project ->
+                        if (index > 0) Divider()
+                        CouiPreference(
+                            title = project.name,
+                            summary = buildString {
+                                append("${project.conversationCount} 个会话 · ${project.messageCount} 条")
+                                project.cacheHitRatio?.let {
+                                    append(" · 缓存命中 ${(it * 100).roundToInt()}%")
+                                }
+                            },
+                            trailing = {
+                                TokenTrailing(
+                                    compact = formatTokensCompact(project.totalTokens),
+                                    exact = formatTokens(project.totalTokens),
+                                )
+                            },
+                            showChevron = false,
+                        )
+                    }
+                }
+            }
+
             Group(title = "各会话") {
                 data.conversations.forEachIndexed { index, conversation ->
                     if (index > 0) Divider()
