@@ -3,8 +3,39 @@ package io.github.mangi.eta.data.repository
 import android.content.Context
 import io.github.mangi.eta.agent.subagent.SubagentActivitySnapshot
 import io.github.mangi.eta.data.db.EtaDatabase
+import java.util.Calendar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
+/** 用量统计的时间范围；消息时间戳为空的历史消息只计入「全部」。 */
+internal enum class TokenUsageRange(val label: String) {
+    Today("今天"),
+    Week("近 7 天"),
+    Month("近 30 天"),
+    All("全部"),
+    ;
+
+    fun sinceMillis(now: Long = System.currentTimeMillis()): Long = when (this) {
+        All -> 0L
+        Today -> startOfDay(now)
+        Week -> startOfDay(now) - 6 * DAY_MILLIS
+        Month -> startOfDay(now) - 29 * DAY_MILLIS
+    }
+
+    private fun startOfDay(millis: Long): Long {
+        val calendar = Calendar.getInstance()
+        calendar.timeInMillis = millis
+        calendar.set(Calendar.HOUR_OF_DAY, 0)
+        calendar.set(Calendar.MINUTE, 0)
+        calendar.set(Calendar.SECOND, 0)
+        calendar.set(Calendar.MILLISECOND, 0)
+        return calendar.timeInMillis
+    }
+
+    private companion object {
+        const val DAY_MILLIS = 24L * 60L * 60L * 1000L
+    }
+}
 
 /**
  * 单个会话的累计用量。
@@ -75,14 +106,18 @@ internal data class TokenUsageOverview(
 
 internal object TokenUsageRepository {
 
-    suspend fun overview(context: Context): TokenUsageOverview = withContext(Dispatchers.IO) {
+    suspend fun overview(
+        context: Context,
+        range: TokenUsageRange = TokenUsageRange.All,
+    ): TokenUsageOverview = withContext(Dispatchers.IO) {
         val dao = EtaDatabase.get(context.applicationContext).conversationDao()
-        val usageRows = dao.tokenUsageRows()
+        val since = range.sinceMillis()
+        val usageRows = dao.tokenUsageRows(since)
         if (usageRows.isEmpty()) return@withContext TokenUsageOverview.Empty
 
         val subagentInput = HashMap<String, Long>()
         val subagentOutput = HashMap<String, Long>()
-        dao.subagentSnapshots().forEach { row ->
+        dao.subagentSnapshots(since).forEach { row ->
             val usage = SubagentActivitySnapshot.decode(row.content)?.usage ?: return@forEach
             subagentInput[row.conversationId] = (subagentInput[row.conversationId] ?: 0L) + usage.inputTokens
             subagentOutput[row.conversationId] = (subagentOutput[row.conversationId] ?: 0L) + usage.outputTokens

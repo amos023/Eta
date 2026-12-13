@@ -17,7 +17,9 @@ import com.itos.coui.layout.Footer
 import com.itos.coui.layout.Group
 import io.github.mangi.eta.data.repository.ConversationTokenUsage
 import io.github.mangi.eta.data.repository.TokenUsageOverview
+import io.github.mangi.eta.data.repository.TokenUsageRange
 import io.github.mangi.eta.data.repository.TokenUsageRepository
+import io.github.mangi.eta.ui.components.coui.CouiChipTabs
 import io.github.mangi.eta.ui.components.coui.CouiPageBottomSpacer
 import io.github.mangi.eta.ui.components.coui.CouiPreference
 import io.github.mangi.eta.ui.components.coui.CouiScaffoldPage
@@ -36,16 +38,23 @@ internal fun TokenUsageScreen(
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
+    var range by remember { mutableStateOf(TokenUsageRange.All) }
     var overview by remember { mutableStateOf<TokenUsageOverview?>(null) }
 
-    LaunchedEffect(Unit) {
-        overview = TokenUsageRepository.overview(context)
+    LaunchedEffect(range) {
+        overview = null
+        overview = TokenUsageRepository.overview(context, range)
     }
 
     CouiScaffoldPage(
-        title = "用量统计",
+        title = "Token 统计",
         onBack = onBack,
     ) {
+        CouiChipTabs(
+            items = TokenUsageRange.values().map { it to it.label },
+            selectedKey = range,
+            onSelectedKeyChange = { range = it },
+        )
         val data = overview
         if (data == null) {
             Group(title = "全部会话") {
@@ -57,7 +66,7 @@ internal fun TokenUsageScreen(
         } else if (data.conversations.isEmpty()) {
             Group(title = "全部会话") {
                 CouiPreference(
-                    title = "还没有会话记录",
+                    title = if (range == TokenUsageRange.All) "还没有会话记录" else "这段时间还没有用量",
                     showChevron = false,
                 )
             }
@@ -142,7 +151,7 @@ internal fun TokenUsageScreen(
                     if (index > 0) Divider()
                     CouiPreference(
                         title = conversation.title,
-                        summary = conversationSummary(conversation, data.totalTokens),
+                        summary = conversationSummary(conversation),
                         trailing = {
                             TokenTrailing(
                                 compact = formatTokensCompact(conversation.totalTokens),
@@ -155,7 +164,8 @@ internal fun TokenUsageScreen(
             }
 
             Footer(
-                text = "统计包含缓存读取与子智能体用量；压缩归档的消息仍计入，数字只增不减。",
+                text = "统计包含缓存读取与子智能体用量；压缩归档的消息仍计入。时间筛选按消息写入时间，" +
+                    "升级前写入的旧消息没有时间，只计入「全部」。",
             )
         }
         CouiPageBottomSpacer()
@@ -187,13 +197,9 @@ private fun TokenTrailing(
     }
 }
 
-private fun conversationSummary(conversation: ConversationTokenUsage, totalTokens: Long): String = buildString {
+private fun conversationSummary(conversation: ConversationTokenUsage): String = buildString {
     append("${conversation.messageCount} 条")
     conversation.cacheHitRatio?.let { append(" · 命中 ${(it * 100).roundToInt()}%") }
-    if (totalTokens > 0L) {
-        val share = conversation.totalTokens * 100.0 / totalTokens
-        append(" · 占 ${String.format(Locale.getDefault(), "%.1f", share)}%")
-    }
 }
 
 /** 精确值：千分位。 */

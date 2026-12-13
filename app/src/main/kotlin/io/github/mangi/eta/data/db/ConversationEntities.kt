@@ -140,6 +140,8 @@ internal data class ConversationMessageEntity(
     @PrimaryKey val id: String,
     @ColumnInfo(name = "conversation_id") val conversationId: String,
     @ColumnInfo(name = "sort_index") val sortIndex: Int,
+    /** 消息写入时间（毫秒）；旧版本写入的消息为 null，只参与「全部」统计。 */
+    @ColumnInfo(name = "created_at") val createdAt: Long? = null,
     val type: String,
     val content: String,
     @ColumnInfo(name = "images_json") val imagesJson: String = "[]",

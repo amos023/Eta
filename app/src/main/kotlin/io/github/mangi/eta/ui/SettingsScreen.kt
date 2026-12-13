@@ -398,7 +398,7 @@ private fun SettingsPageContent(
                     )
                     CouiIconDivider()
                     CouiPreference(
-                        title = "用量统计",
+                        title = "Token 统计",
                         summary = "各会话与全部会话的累计 Token",
                         icon = { CouiSettingsIcon(Icons.Rounded.Insights, SettingsIconColors.Green) },
                         onClick = { onNavigate(AppRoute.TokenUsage) },

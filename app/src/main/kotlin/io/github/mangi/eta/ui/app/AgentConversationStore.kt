@@ -156,7 +156,8 @@ internal object AgentConversationStore {
                                 dao.deleteMessagesFrom(id, state.messageStartIndex + prefix)
                                 for (index in prefix until state.messages.size) {
                                     phase = "encode_message"
-                                    val row = state.messages[index].toEntityOrNull(id, state.messageStartIndex + index) ?: continue
+                                    val row = state.messages[index].toEntityOrNull(id, state.messageStartIndex + index)
+                                        ?.copy(createdAt = System.currentTimeMillis()) ?: continue
                                     phase = "write_message"
                                     dao.insertMessages(listOf(row))
                                 }

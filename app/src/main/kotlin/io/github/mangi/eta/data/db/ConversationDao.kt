@@ -142,23 +142,27 @@ internal interface ConversationDao : ChunkedTextDao {
             "COALESCE(SUM(output_tokens), 0) AS output_tokens, " +
             "COALESCE(SUM(reasoning_tokens), 0) AS reasoning_tokens, " +
             "COUNT(*) AS message_count " +
-            "FROM conversation_messages GROUP BY conversation_id",
+            "FROM conversation_messages " +
+            "WHERE :since <= 0 OR COALESCE(created_at, 0) >= :since " +
+            "GROUP BY conversation_id",
     )
-    suspend fun tokenUsageRows(): List<ConversationTokenUsageRow>
+    suspend fun tokenUsageRows(since: Long): List<ConversationTokenUsageRow>
 
     @Query(
         "SELECT conversation_id, id, content FROM conversation_messages " +
-            "WHERE type = 'tool' AND tool_name = 'subagent'",
+            "WHERE type = 'tool' AND tool_name = 'subagent' " +
+            "AND (:since <= 0 OR COALESCE(created_at, 0) >= :since)",
     )
-    suspend fun subagentSnapshotRows(): List<SubagentSnapshotRow>
+    suspend fun subagentSnapshotRows(since: Long): List<SubagentSnapshotRow>
 
     /** 子智能体用量记在 tool 消息的 content（快照 JSON）里，分块存储的需要先拼回。 */
     @Transaction
-    suspend fun subagentSnapshots(): List<SubagentSnapshotRow> = subagentSnapshotRows().mapNotNull { row ->
-        runCatching {
-            row.copy(content = restoreText("conversation_messages", row.id, "content", row.content))
-        }.getOrNull()
-    }
+    suspend fun subagentSnapshots(since: Long): List<SubagentSnapshotRow> =
+        subagentSnapshotRows(since).mapNotNull { row ->
+            runCatching {
+                row.copy(content = restoreText("conversation_messages", row.id, "content", row.content))
+            }.getOrNull()
+        }
 
     @Query("SELECT * FROM conversations ORDER BY updated_at ASC")
     suspend fun conversationEntityRows(): List<ConversationEntity>

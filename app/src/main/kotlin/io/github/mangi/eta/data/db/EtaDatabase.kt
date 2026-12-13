@@ -29,7 +29,7 @@ import androidx.room.migration.Migration
         ScheduledTaskEntity::class,
         ScheduledTaskRunEntity::class,
     ],
-    version = 38,
+    version = 39,
     exportSchema = false,
 )
 internal abstract class EtaDatabase : RoomDatabase() {
@@ -85,6 +85,7 @@ internal abstract class EtaDatabase : RoomDatabase() {
                         MIGRATION_35_36,
                         MIGRATION_36_37,
                         MIGRATION_37_38,
+                        MIGRATION_38_39,
                     )
                     .addCallback(object : Callback() {
                         override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) { createTextChunkCleanup(db) }
@@ -269,6 +270,11 @@ internal abstract class EtaDatabase : RoomDatabase() {
         /** 待办清单整块下线：连表带数据一起清掉。 */
         internal val MIGRATION_37_38 = Migration(37, 38) { database ->
             database.execSQL("DROP TABLE IF EXISTS `conversation_todos`")
+        }
+
+        /** 消息写入时间：用于用量统计的时间筛选；旧消息留空，只计入「全部」。 */
+        internal val MIGRATION_38_39 = Migration(38, 39) { database ->
+            database.addColumnIfMissing("conversation_messages", "created_at", "INTEGER")
         }
 
         /** 模型计费单价：按模型存 JSON，'null' 表示未配置。 */
