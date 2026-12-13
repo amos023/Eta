@@ -1,21 +1,30 @@
 package io.github.mangi.eta.ui.screens.settings
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.layout.Divider
 import com.itos.coui.layout.Footer
 import com.itos.coui.layout.Group
+import io.github.mangi.eta.data.repository.ConversationTokenUsage
 import io.github.mangi.eta.data.repository.TokenUsageOverview
 import io.github.mangi.eta.data.repository.TokenUsageRepository
 import io.github.mangi.eta.ui.components.coui.CouiPageBottomSpacer
 import io.github.mangi.eta.ui.components.coui.CouiPreference
 import io.github.mangi.eta.ui.components.coui.CouiScaffoldPage
+import java.util.Locale
 import kotlin.math.roundToInt
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * 用量统计：全部会话的累计 token 与逐会话明细。
@@ -57,40 +66,72 @@ internal fun TokenUsageScreen(
                 CouiPreference(
                     title = "总 Token",
                     summary = "${data.conversations.size} 个会话 · ${data.messageCount} 条消息",
-                    value = formatTokens(data.totalTokens),
+                    trailing = {
+                        TokenTrailing(
+                            compact = formatTokensCompact(data.totalTokens),
+                            exact = formatTokens(data.totalTokens),
+                            emphasis = true,
+                        )
+                    },
                     showChevron = false,
                 )
                 Divider()
                 CouiPreference(
                     title = "输入",
                     summary = "含缓存读取",
-                    value = formatTokens(data.inputTokens),
+                    trailing = {
+                        TokenTrailing(
+                            compact = formatTokensCompact(data.inputTokens),
+                            exact = formatTokens(data.inputTokens),
+                        )
+                    },
                     showChevron = false,
                 )
                 Divider()
                 CouiPreference(
                     title = "缓存读取",
                     summary = data.cacheHitRatio?.let { "命中 ${(it * 100).roundToInt()}%" } ?: "无缓存数据",
-                    value = formatTokens(data.cachedTokens),
+                    trailing = {
+                        TokenTrailing(
+                            compact = formatTokensCompact(data.cachedTokens),
+                            exact = formatTokens(data.cachedTokens),
+                        )
+                    },
                     showChevron = false,
                 )
                 Divider()
                 CouiPreference(
                     title = "输出",
                     summary = if (data.reasoningTokens > 0L) {
-                        "其中推理 ${formatTokens(data.reasoningTokens)}"
+                        "其中推理 ${formatTokensCompact(data.reasoningTokens)}"
                     } else {
                         null
                     },
-                    value = formatTokens(data.outputTokens),
+                    trailing = {
+                        TokenTrailing(
+                            compact = formatTokensCompact(data.outputTokens),
+                            exact = formatTokens(data.outputTokens),
+                        )
+                    },
                     showChevron = false,
                 )
                 if (data.subagentInputTokens > 0L || data.subagentOutputTokens > 0L) {
                     Divider()
                     CouiPreference(
                         title = "子智能体",
-                        summary = "输入 ${formatTokens(data.subagentInputTokens)} · 输出 ${formatTokens(data.subagentOutputTokens)}",
-                        value = formatTokens(data.subagentInputTokens + data.subagentOutputTokens),
+                        summary = "输入 ${formatTokensCompact(data.subagentInputTokens)} · 输出 ${
+                            formatTokensCompact(data.subagentOutputTokens)
+                        }",
+                        trailing = {
+                            TokenTrailing(
+                                compact = formatTokensCompact(
+                                    data.subagentInputTokens + data.subagentOutputTokens,
+                                ),
+                                exact = formatTokens(
+                                    data.subagentInputTokens + data.subagentOutputTokens,
+                                ),
+                            )
+                        },
                         showChevron = false,
                     )
                 }
@@ -101,21 +142,13 @@ internal fun TokenUsageScreen(
                     if (index > 0) Divider()
                     CouiPreference(
                         title = conversation.title,
-                        summary = buildString {
-                            append("${conversation.messageCount} 条消息")
-                            append(" · 输入 ${formatTokens(conversation.inputTokens)}")
-                            append(" · 输出 ${formatTokens(conversation.outputTokens)}")
-                            if (conversation.subagentInputTokens > 0L || conversation.subagentOutputTokens > 0L) {
-                                append(
-                                    " · 子智能体 ${
-                                        formatTokens(
-                                            conversation.subagentInputTokens + conversation.subagentOutputTokens,
-                                        )
-                                    }",
-                                )
-                            }
+                        summary = conversationSummary(conversation, data.totalTokens),
+                        trailing = {
+                            TokenTrailing(
+                                compact = formatTokensCompact(conversation.totalTokens),
+                                exact = formatTokens(conversation.totalTokens),
+                            )
                         },
-                        value = formatTokens(conversation.totalTokens),
                         showChevron = false,
                     )
                 }
@@ -129,4 +162,49 @@ internal fun TokenUsageScreen(
     }
 }
 
-private fun formatTokens(tokens: Long): String = String.format(java.util.Locale.getDefault(), "%,d", tokens)
+/** 右侧数值：上面是「45.33 亿」这种一眼能读的量级，下面补精确值。 */
+@Composable
+private fun TokenTrailing(
+    compact: String,
+    exact: String,
+    emphasis: Boolean = false,
+) {
+    val colors = CouiPageDefaults.themeColors()
+    Column(horizontalAlignment = Alignment.End) {
+        Text(
+            text = compact,
+            style = MiuixTheme.textStyles.body1.copy(
+                fontSize = if (emphasis) 20.sp else 15.sp,
+                fontWeight = if (emphasis) FontWeight.Bold else FontWeight.SemiBold,
+            ),
+            color = colors.title,
+        )
+        Text(
+            text = exact,
+            style = MiuixTheme.textStyles.footnote2.copy(fontSize = 10.sp),
+            color = colors.summary,
+        )
+    }
+}
+
+private fun conversationSummary(conversation: ConversationTokenUsage, totalTokens: Long): String = buildString {
+    append("${conversation.messageCount} 条")
+    conversation.cacheHitRatio?.let { append(" · 命中 ${(it * 100).roundToInt()}%") }
+    if (totalTokens > 0L) {
+        val share = conversation.totalTokens * 100.0 / totalTokens
+        append(" · 占 ${String.format(Locale.getDefault(), "%.1f", share)}%")
+    }
+}
+
+/** 精确值：千分位。 */
+private fun formatTokens(tokens: Long): String = String.format(Locale.getDefault(), "%,d", tokens)
+
+/** 量级值：亿 / 万，保留两位小数。 */
+private fun formatTokensCompact(tokens: Long): String {
+    val locale = Locale.getDefault()
+    return when {
+        tokens >= 100_000_000L -> String.format(locale, "%.2f 亿", tokens / 100_000_000.0)
+        tokens >= 10_000L -> String.format(locale, "%.2f 万", tokens / 10_000.0)
+        else -> String.format(locale, "%,d", tokens)
+    }
+}
