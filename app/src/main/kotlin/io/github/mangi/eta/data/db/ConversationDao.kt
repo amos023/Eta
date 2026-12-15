@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.Flow
 internal interface ConversationDao : ChunkedTextDao {
     @Query(
         "SELECT c.id, c.title, c.reasoning_effort, c.created_at, c.updated_at, c.model_id, c.is_pinned, " +
-            "c.parent_conversation_id, c.group_id, " +
+            "c.parent_conversation_id, c.group_id, c.archived_at, " +
             "(c.roleplay_json != '') AS has_roleplay, " +
             "m.id AS message_id, m.type AS message_type, m.tool_name, " +
             "COALESCE((SELECT substr(content, 1, 256) FROM agent_text_chunks " +
@@ -26,8 +26,11 @@ internal interface ConversationDao : ChunkedTextDao {
     )
     suspend fun conversationIndex(): List<ConversationIndexRow>
 
-    @Query("SELECT id, title, created_at, updated_at, is_pinned, group_id, parent_conversation_id FROM conversations")
+    @Query("SELECT id, title, created_at, updated_at, is_pinned, group_id, parent_conversation_id, archived_at FROM conversations")
     suspend fun conversationIdentities(): List<ConversationIdentity>
+
+    @Query("UPDATE conversations SET archived_at = :archivedAt WHERE id = :conversationId")
+    suspend fun setConversationArchived(conversationId: String, archivedAt: Long?)
 
     @Query("UPDATE conversations SET parent_conversation_id = :parentId WHERE id = :conversationId")
     suspend fun setConversationParent(conversationId: String, parentId: String?)

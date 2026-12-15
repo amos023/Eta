@@ -29,6 +29,8 @@ internal data class ConversationEntity(
     @ColumnInfo(name = "parent_conversation_id") val parentConversationId: String? = null,
     /** 手动归入的分组；null 表示未分组。 */
     @ColumnInfo(name = "group_id") val groupId: String? = null,
+    /** 归档时间；null 表示未归档。归档会话不出现在侧栏主列表，收进底部「已归档」。 */
+    @ColumnInfo(name = "archived_at") val archivedAt: Long? = null,
 )
 
 /**
@@ -78,6 +80,7 @@ internal data class ConversationIndexRow(
     @ColumnInfo(name = "is_pinned") val isPinned: Boolean = false,
     @ColumnInfo(name = "parent_conversation_id") val parentConversationId: String? = null,
     @ColumnInfo(name = "group_id") val groupId: String? = null,
+    @ColumnInfo(name = "archived_at") val archivedAt: Long? = null,
 )
 
 internal data class ConversationIdentity(
@@ -89,6 +92,7 @@ internal data class ConversationIdentity(
     /** 会话落库是整行 upsert，必须带上分组与父会话，否则会被写回 null。 */
     @ColumnInfo(name = "group_id") val groupId: String? = null,
     @ColumnInfo(name = "parent_conversation_id") val parentConversationId: String? = null,
+    @ColumnInfo(name = "archived_at") val archivedAt: Long? = null,
 )
 
 internal data class ConversationMessageContent(val id: String, val content: String)

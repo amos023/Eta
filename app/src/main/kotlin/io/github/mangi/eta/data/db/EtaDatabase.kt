@@ -29,7 +29,7 @@ import androidx.room.migration.Migration
         ScheduledTaskEntity::class,
         ScheduledTaskRunEntity::class,
     ],
-    version = 39,
+    version = 40,
     exportSchema = false,
 )
 internal abstract class EtaDatabase : RoomDatabase() {
@@ -86,6 +86,7 @@ internal abstract class EtaDatabase : RoomDatabase() {
                         MIGRATION_36_37,
                         MIGRATION_37_38,
                         MIGRATION_38_39,
+                        MIGRATION_39_40,
                     )
                     .addCallback(object : Callback() {
                         override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) { createTextChunkCleanup(db) }
@@ -275,6 +276,11 @@ internal abstract class EtaDatabase : RoomDatabase() {
         /** 消息写入时间：用于用量统计的时间筛选；旧消息留空，只计入「全部」。 */
         internal val MIGRATION_38_39 = Migration(38, 39) { database ->
             database.addColumnIfMissing("conversation_messages", "created_at", "INTEGER")
+        }
+
+        /** 会话归档时间；null 表示未归档。 */
+        internal val MIGRATION_39_40 = Migration(39, 40) { database ->
+            database.addColumnIfMissing("conversations", "archived_at", "INTEGER")
         }
 
         /** 模型计费单价：按模型存 JSON，'null' 表示未配置。 */

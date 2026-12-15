@@ -38,6 +38,7 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.DriveFileMove
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -131,6 +132,7 @@ internal fun ConversationPanePanel(
     onConversationExport: (ConversationSummaryUi) -> Unit,
     onConversationDelete: (ConversationSummaryUi) -> Unit,
     onConversationMoveToGroup: (ConversationSummaryUi, String?) -> Unit,
+    onConversationToggleArchive: (ConversationSummaryUi) -> Unit,
     onConversationCreateGroup: (ConversationSummaryUi, String) -> Unit,
     onGroupRename: (String, String) -> Unit,
     onGroupDelete: (String) -> Unit,
@@ -145,9 +147,16 @@ internal fun ConversationPanePanel(
     // state.conversations 已由 AgentAppState 按标题、预览与消息内容过滤。
     val query = state.searchQuery.trim()
     val isSearching = query.isNotBlank()
-    val groups = remember(state.conversations, state.groups) {
-        state.conversations.groupForDrawer(state.groups)
+    val activeConversations = remember(state.conversations) {
+        state.conversations.filterNot { it.isArchived }
     }
+    val archivedConversations = remember(state.conversations) {
+        state.conversations.filter { it.isArchived }
+    }
+    val groups = remember(activeConversations, state.groups) {
+        activeConversations.groupForDrawer(state.groups)
+    }
+    var archivedExpanded by remember { mutableStateOf(false) }
     // 长按菜单「移动到项目」的当前目标会话。
     var moveTarget by remember { mutableStateOf<ConversationSummaryUi?>(null) }
     // 「新建分组」等用户填名字的目标会话：确认后才真正建组并把会话放进去。
@@ -202,11 +211,11 @@ internal fun ConversationPanePanel(
                             verticalArrangement = Arrangement.spacedBy(ConversationPanelMetrics.RowGap),
                             overscrollEffect = null,
                         ) {
-                            if (state.conversations.isEmpty()) {
+                            if (activeConversations.isEmpty() && archivedConversations.isEmpty()) {
                                 item(key = "pane_empty_conversations") {
                                     EmptyConversations(isSearching = isSearching)
                                 }
-                            } else {
+                            } else if (activeConversations.isNotEmpty()) {
                                 if (!isSearching && groups.any { it.section is ConversationDrawerSection.Project }) {
                                     item(key = "project_group_header") {
                                         val headerInset = ConversationPanelMetrics.PaneHorizontalPadding +
@@ -242,6 +251,7 @@ internal fun ConversationPanePanel(
                                                 onExport = onConversationExport,
                                                 onDelete = onConversationDelete,
                                                 onMoveToGroup = { conversation -> moveTarget = conversation },
+                                                onToggleArchive = onConversationToggleArchive,
                                                 onRenameGroup = { renameGroupTarget = projectSection },
                                                 onDeleteGroup = { deleteGroupTarget = projectSection },
                                             )
@@ -266,8 +276,60 @@ internal fun ConversationPanePanel(
                                                 onExport = { onConversationExport(conversation) },
                                                 onDelete = { onConversationDelete(conversation) },
                                                 onMoveToGroup = { moveTarget = conversation },
+                                                onToggleArchive = { onConversationToggleArchive(conversation) },
                                             )
                                         }
+                                    }
+                                }
+                            }
+                            if (!isSearching && archivedConversations.isNotEmpty()) {
+                                item(key = "archived_header") {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(
+                                                horizontal = ConversationPanelMetrics.PaneHorizontalPadding +
+                                                    ConversationPanelMetrics.RowHorizontalPadding,
+                                            )
+                                            .clickable { archivedExpanded = !archivedExpanded }
+                                            .padding(
+                                                top = ConversationPanelMetrics.SectionTopPadding,
+                                                bottom = ConversationPanelMetrics.SectionBottomPadding,
+                                            ),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        CouiText(
+                                            text = "已归档 ${archivedConversations.size}",
+                                            kind = CouiTextKind.GroupTitle,
+                                            color = CouiPageDefaults.themeColors().summary,
+                                            modifier = Modifier.weight(1f),
+                                            textAlign = TextAlign.Start,
+                                        )
+                                        CouiIcon(
+                                            imageVector = Icons.Rounded.KeyboardArrowDown,
+                                            contentDescription = if (archivedExpanded) "收起" else "展开",
+                                            modifier = Modifier.size(20.dp),
+                                            tint = CouiPageDefaults.themeColors().summary,
+                                        )
+                                    }
+                                }
+                                if (archivedExpanded) {
+                                    items(
+                                        items = archivedConversations,
+                                        key = { "archived-${it.id}" },
+                                    ) { conversation ->
+                                        ConversationHistoryRow(
+                                            conversation = conversation,
+                                            selected = conversation.id == state.selectedConversationId,
+                                            onClick = { onConversationSelected(conversation.id) },
+                                            onTogglePin = { onConversationTogglePin(conversation) },
+                                            onRename = { onConversationRename(conversation) },
+                                            onExport = { onConversationExport(conversation) },
+                                            onDelete = { onConversationDelete(conversation) },
+                                            onMoveToGroup = { moveTarget = conversation },
+                                            onToggleArchive = { onConversationToggleArchive(conversation) },
+                                            archived = true,
+                                        )
                                     }
                                 }
                             }
@@ -426,6 +488,8 @@ private fun ConversationHistoryRow(
     onExport: () -> Unit,
     onDelete: () -> Unit,
     onMoveToGroup: () -> Unit,
+    onToggleArchive: () -> Unit,
+    archived: Boolean = false,
 ) {
     var showActionMenu by remember { mutableStateOf(false) }
     val hapticFeedback = LocalHapticFeedback.current
@@ -601,23 +665,39 @@ private fun ConversationHistoryRow(
         )
         val renameText = stringResource(R.string.action_rename)
         val moveText = "移动"
+        val archiveText = if (archived) "取消归档" else "归档"
         val exportText = stringResource(R.string.action_export)
         val deleteText = stringResource(R.string.action_delete)
                 val destructiveColor = CouiDialogDefaults.themeColors().destructive
-                val menuItems = remember(pinText, renameText, moveText, exportText, deleteText, destructiveColor) {
-                    listOf(
-                        CouiMenuItem(value = 0, text = pinText, icon = Icons.Outlined.PushPin),
-                        CouiMenuItem(value = 1, text = renameText, icon = Icons.Outlined.Edit),
-                        CouiMenuItem(value = 2, text = moveText, icon = Icons.Outlined.DriveFileMove),
-                        CouiMenuItem(value = 3, text = exportText, icon = Icons.Outlined.Download),
-                        CouiMenuItem(
-                            value = 4,
-                            text = deleteText,
-                            icon = Icons.Outlined.Delete,
-                            iconTint = destructiveColor,
-                            dividerBefore = true,
-                        ),
-                    )
+                val menuItems = remember(pinText, renameText, moveText, archiveText, exportText, deleteText, destructiveColor, archived) {
+                    if (archived) {
+                        listOf(
+                            CouiMenuItem(value = 5, text = archiveText, icon = Icons.Outlined.Archive),
+                            CouiMenuItem(value = 3, text = exportText, icon = Icons.Outlined.Download),
+                            CouiMenuItem(
+                                value = 4,
+                                text = deleteText,
+                                icon = Icons.Outlined.Delete,
+                                iconTint = destructiveColor,
+                                dividerBefore = true,
+                            ),
+                        )
+                    } else {
+                        listOf(
+                            CouiMenuItem(value = 0, text = pinText, icon = Icons.Outlined.PushPin),
+                            CouiMenuItem(value = 1, text = renameText, icon = Icons.Outlined.Edit),
+                            CouiMenuItem(value = 2, text = moveText, icon = Icons.Outlined.DriveFileMove),
+                            CouiMenuItem(value = 5, text = archiveText, icon = Icons.Outlined.Archive),
+                            CouiMenuItem(value = 3, text = exportText, icon = Icons.Outlined.Download),
+                            CouiMenuItem(
+                                value = 4,
+                                text = deleteText,
+                                icon = Icons.Outlined.Delete,
+                                iconTint = destructiveColor,
+                                dividerBefore = true,
+                            ),
+                        )
+                    }
                 }
                 Menu(
                     expanded = showActionMenu,
@@ -631,6 +711,7 @@ private fun ConversationHistoryRow(
                             2 -> onMoveToGroup()
                             3 -> onExport()
                             4 -> onDelete()
+                            5 -> onToggleArchive()
                         }
                     },
                     anchor = anchor,
@@ -859,6 +940,7 @@ private fun ProjectGroupRow(
     onExport: (ConversationSummaryUi) -> Unit,
     onDelete: (ConversationSummaryUi) -> Unit,
     onMoveToGroup: (ConversationSummaryUi) -> Unit,
+    onToggleArchive: (ConversationSummaryUi) -> Unit,
     onRenameGroup: () -> Unit,
     onDeleteGroup: () -> Unit,
 ) {
@@ -948,6 +1030,7 @@ private fun ProjectGroupRow(
                         onExport = { onExport(conversation) },
                         onDelete = { onDelete(conversation) },
                         onMoveToGroup = { onMoveToGroup(conversation) },
+                        onToggleArchive = { onToggleArchive(conversation) },
                     )
                 }
             }

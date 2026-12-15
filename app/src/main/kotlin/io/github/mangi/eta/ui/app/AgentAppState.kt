@@ -158,6 +158,8 @@ internal class AgentAppState(
     private var conversationPinnedIds: Set<String> = initialConversations.pinnedIds
     private var conversationParents: Map<String, String> = initialConversations.parents
     private var conversationGroups: Map<String, String> = initialConversations.groups
+    /** 已归档会话 -> 归档时间。 */
+    private var conversationArchivedAt: Map<String, Long> = initialConversations.archivedAt
     /** 手动分组定义；侧栏按 sortOrder 渲染。 */
     private var groupDefinitions: List<ConversationGroupUi> = emptyList()
 
@@ -361,6 +363,7 @@ internal class AgentAppState(
             conversationPinnedIds = snapshot.pinnedIds
             conversationParents = snapshot.parents
             conversationGroups = snapshot.groups
+            conversationArchivedAt = snapshot.archivedAt
             conversationPersistence = AgentConversationPersistence(snapshot)
             fileAttachmentOwnerVersion += 1
             homeState = selectedConversationId
@@ -1391,6 +1394,25 @@ internal class AgentAppState(
         }
         refreshConversationSummaries()
         persistConversations()
+    }
+
+    /** 归档或取消归档；归档后的会话收进侧栏底部「已归档」。 */
+    fun toggleConversationArchive(conversationId: String) {
+        if (conversationId !in conversationsById) return
+        val archive = conversationId !in conversationArchivedAt
+        val archivedAt = if (archive) System.currentTimeMillis() else null
+        conversationArchivedAt = if (archivedAt == null) {
+            conversationArchivedAt - conversationId
+        } else {
+            conversationArchivedAt + (conversationId to archivedAt)
+        }
+        refreshConversationSummaries()
+        scope.launch {
+            withContext(Dispatchers.IO) {
+                EtaDatabase.get(appContext).conversationDao()
+                    .setConversationArchived(conversationId, archivedAt)
+            }
+        }
     }
 
     suspend fun exportConversationMarkdown(conversationId: String): String? {
@@ -2943,6 +2965,7 @@ internal class AgentAppState(
                     isPinned = id in conversationPinnedIds,
                     parentConversationId = conversationParents[id],
                     groupId = conversationGroups[id],
+                    isArchived = id in conversationArchivedAt,
                     characterName = state.roleplay?.characterName ?: state.conversationCharacterName,
                     characterAvatarPath = state.roleplay?.avatarPath ?: state.conversationCharacterAvatarPath,
                     isActiveRun = state.isStreaming,

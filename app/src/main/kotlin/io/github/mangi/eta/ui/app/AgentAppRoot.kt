@@ -379,6 +379,9 @@ fun AgentAppRoot(
             onConversationMoveToGroup = { conversation, groupId ->
                 agentState.assignConversationGroup(conversation.id, groupId)
             },
+            onConversationToggleArchive = { conversation ->
+                agentState.toggleConversationArchive(conversation.id)
+            },
             onConversationCreateGroup = { conversation, name ->
                 agentState.createConversationGroupAndAssign(conversation.id, name)
             },

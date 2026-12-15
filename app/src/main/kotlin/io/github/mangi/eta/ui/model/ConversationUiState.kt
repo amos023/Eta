@@ -36,6 +36,8 @@ data class ConversationSummaryUi(
     val parentConversationId: String? = null,
     /** 手动归入的分组；null 表示未分组。 */
     val groupId: String? = null,
+    /** 已归档的会话收在侧栏底部「已归档」，不占主列表。 */
+    val isArchived: Boolean = false,
 )
 
 @Immutable

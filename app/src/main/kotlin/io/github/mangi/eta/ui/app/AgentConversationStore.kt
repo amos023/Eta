@@ -59,6 +59,8 @@ internal object AgentConversationStore {
         val parents: Map<String, String> = emptyMap(),
         /** 会话 -> 分组 id。 */
         val groups: Map<String, String> = emptyMap(),
+        /** 已归档会话 -> 归档时间。 */
+        val archivedAt: Map<String, Long> = emptyMap(),
         /**
          * 加载后列表下标与库中 sort_index 不一致的会话。流式占位等未入库消息会在排序中留下空洞，
          * 重启后列表被压紧；增量保存按下标截断后缀，这些会话必须先整段重写一次。
@@ -125,6 +127,7 @@ internal object AgentConversationStore {
                                     isPinned = state.isPinned,
                                     groupId = stored[id]?.groupId,
                                     parentConversationId = stored[id]?.parentConversationId,
+                                    archivedAt = stored[id]?.archivedAt,
                                 )
                                 phase = "write_metadata"
                                 dao.insertConversations(listOf(row))
@@ -211,6 +214,7 @@ internal object AgentConversationStore {
         val pinnedIds = mutableSetOf<String>()
         val parents = mutableMapOf<String, String>()
         val groups = mutableMapOf<String, String>()
+        val archivedAt = mutableMapOf<String, Long>()
         conversations.forEach { conversation ->
             val effort = ReasoningEffort.fromWireValue(conversation.reasoningEffort) ?: ReasoningEffort.DEFAULT
             val character = if (conversation.hasRoleplay) loadCharacterSummary(dao, conversation.id) else null
@@ -231,6 +235,7 @@ internal object AgentConversationStore {
             if (conversation.isPinned) pinnedIds += conversation.id
             conversation.parentConversationId?.takeIf { it.isNotBlank() }?.let { parents[conversation.id] = it }
             conversation.groupId?.takeIf { it.isNotBlank() }?.let { groups[conversation.id] = it }
+            conversation.archivedAt?.let { archivedAt[conversation.id] = it }
         }
 
         val selected = dao.state()?.selectedConversationId
@@ -250,6 +255,7 @@ internal object AgentConversationStore {
             pinnedIds = pinnedIds,
             parents = parents,
             groups = groups,
+            archivedAt = archivedAt,
             unalignedConversationIds = unaligned,
         )
     }
