@@ -86,6 +86,9 @@ internal data class ConversationIdentity(
     @ColumnInfo(name = "created_at") val createdAt: Long,
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
     @ColumnInfo(name = "is_pinned") val isPinned: Boolean = false,
+    /** 会话落库是整行 upsert，必须带上分组与父会话，否则会被写回 null。 */
+    @ColumnInfo(name = "group_id") val groupId: String? = null,
+    @ColumnInfo(name = "parent_conversation_id") val parentConversationId: String? = null,
 )
 
 internal data class ConversationMessageContent(val id: String, val content: String)

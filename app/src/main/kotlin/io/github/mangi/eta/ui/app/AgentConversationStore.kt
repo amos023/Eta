@@ -123,6 +123,8 @@ internal object AgentConversationStore {
                                     updatedAt = state.updatedAt.takeIf { it != 0L } ?: System.currentTimeMillis(),
                                     modelId = state.modelId,
                                     isPinned = state.isPinned,
+                                    groupId = stored[id]?.groupId,
+                                    parentConversationId = stored[id]?.parentConversationId,
                                 )
                                 phase = "write_metadata"
                                 dao.insertConversations(listOf(row))

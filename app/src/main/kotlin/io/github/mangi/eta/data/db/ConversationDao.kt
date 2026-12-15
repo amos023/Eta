@@ -26,7 +26,7 @@ internal interface ConversationDao : ChunkedTextDao {
     )
     suspend fun conversationIndex(): List<ConversationIndexRow>
 
-    @Query("SELECT id, title, created_at, updated_at, is_pinned FROM conversations")
+    @Query("SELECT id, title, created_at, updated_at, is_pinned, group_id, parent_conversation_id FROM conversations")
     suspend fun conversationIdentities(): List<ConversationIdentity>
 
     @Query("UPDATE conversations SET parent_conversation_id = :parentId WHERE id = :conversationId")
