@@ -140,6 +140,8 @@ import io.github.mangi.eta.ui.components.label
 import io.github.mangi.eta.ui.components.pulseAlpha
 import io.github.mangi.eta.ui.components.rememberDrawPhasePulse
 import io.github.mangi.eta.ui.components.rememberSteppedPhase
+import io.github.mangi.eta.ui.components.MessagePathChips
+import io.github.mangi.eta.ui.components.extractOpenablePaths
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 
@@ -953,6 +955,8 @@ private fun AgentMessageBlock(
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
+                // 正文里出现的绝对路径做成可点胶囊，点一下交给系统打开，长按复制。
+                MessagePathChips(paths = remember(message.content) { extractOpenablePaths(message.content) })
             }
             message.content.isNotBlank() -> {
                 SelectionContainer {

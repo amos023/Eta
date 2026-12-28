@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
+    <!-- 正文路径胶囊可能指向共享存储或任意绝对路径，只读授权按次临时授予。 -->
+    <external-path name="external" path="." />
+    <root-path name="root" path="/" />
     <files-path
         name="generated_images"
         path="generated_images/" />
