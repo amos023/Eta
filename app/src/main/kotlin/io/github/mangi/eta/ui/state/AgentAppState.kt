@@ -3128,6 +3128,7 @@ internal class AgentAppState(
                             notice = notice,
                             detail = result.error.takeIf { notice == SystemNoticeCode.RuntimeFailed },
                             pendingUsage = pendingTurnUsage,
+                            optionsJson = result.optionsJson,
                         )
                         updateConversation(id, state.copy(messages = nextMessages, liveTurnUsage = null))
                     }

@@ -289,6 +289,7 @@ internal fun ChatMessageItem(
             onRegenerate = { onRegenerateMessage(message.id) },
             onEdit = { onEditMessage(message.id) },
             onSelectCandidate = { onSelectReplyCandidate(message.id, it) },
+            onOptionSubmit = onSuggestionClick,
             modifier = modifier,
         )
         is SystemNoticeMessageUi -> when (message.code) {
@@ -881,6 +882,7 @@ private fun AgentMessageBlock(
     regenerateTooltip: String = stringResource(R.string.ui_regenerate_2e1905),
     regenerateContentDescription: String = stringResource(R.string.ui_regenerate_reply_84a7d9),
     messageActionsEnabled: Boolean,
+    onOptionSubmit: (String) -> Unit = {},
     onDelete: () -> Unit,
     onRegenerate: () -> Unit,
     onEdit: () -> Unit = {},
@@ -970,6 +972,14 @@ private fun AgentMessageBlock(
                     )
                 }
             }
+        }
+
+        if (message.optionsJson.isNotBlank() && !message.isStreaming) {
+            MessageOptionsButtons(
+                json = message.optionsJson,
+                enabled = messageActionsEnabled,
+                onSubmit = onOptionSubmit,
+            )
         }
 
         AnimatedVisibility(
@@ -1544,3 +1554,126 @@ private fun SuggestionChipsRow(
         }
     }
 }
+
+
+private data class OptionsPayloadUi(
+    val question: String,
+    val options: List<String>,
+    val multi: Boolean,
+)
+
+private fun parseOptionsPayloadUi(json: String): OptionsPayloadUi? = runCatching {
+    val obj = org.json.JSONObject(json)
+    val raw = obj.getJSONArray("options")
+    val options = (0 until raw.length()).map { raw.getString(it) }
+    if (options.size < 2) return null
+    OptionsPayloadUi(
+        question = obj.optString("question"),
+        options = options,
+        // 没表态就按可多选处理：单选是模型的明确选择，不是默认值。
+        multi = if (obj.has("multi")) obj.optBoolean("multi", false) else true,
+    )
+}.getOrNull()
+
+/** 选项按钮：数据来自消息字段，单选点一下即提交，多选勾选后确认。 */
+@Composable
+private fun MessageOptionsButtons(
+    json: String,
+    enabled: Boolean,
+    onSubmit: (String) -> Unit,
+) {
+    val payload = remember(json) { parseOptionsPayloadUi(json) } ?: return
+    val colors = MiuixTheme.colorScheme
+    var selected by remember(json) { mutableStateOf<Set<String>>(emptySet()) }
+    var submitted by remember(json) { mutableStateOf(false) }
+    val active = enabled && !submitted
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (payload.question.isNotBlank()) {
+            Text(
+                text = payload.question,
+                style = MiuixTheme.textStyles.footnote1,
+                color = colors.onSurfaceVariantSummary,
+            )
+        }
+        payload.options.forEach { option ->
+            val isSelected = option in selected
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (isSelected) colors.primary.copy(alpha = 0.12f) else colors.surface)
+                    .border(
+                        width = 0.5.dp,
+                        color = if (isSelected) colors.primary.copy(alpha = 0.7f) else colors.dividerLine,
+                        shape = RoundedCornerShape(12.dp),
+                    )
+                    .clickable(enabled = active) {
+                        if (!payload.multi) {
+                            selected = setOf(option)
+                            submitted = true
+                            onSubmit(option)
+                        } else {
+                            selected = if (isSelected) selected - option else selected + option
+                        }
+                    }
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = option,
+                    style = MiuixTheme.textStyles.body2,
+                    color = if (active || isSelected) colors.onSurface else colors.onSurfaceVariantSummary,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (isSelected) {
+                    Spacer(Modifier.width(8.dp))
+                    Icon(
+                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Ok),
+                        contentDescription = null,
+                        tint = colors.primary,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+        }
+        if (submitted) {
+            Text(
+                text = "已选择：${selected.joinToString("、")}",
+                style = MiuixTheme.textStyles.footnote1,
+                color = colors.onSurfaceVariantSummary,
+            )
+        } else if (payload.multi) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(colors.primary.copy(alpha = if (selected.isEmpty()) 0.2f else 0.9f))
+                    .clickable(enabled = selected.isNotEmpty() && active) {
+                        submitted = true
+                        onSubmit(selected.joinToString("、"))
+                    }
+                    .padding(vertical = 11.dp),
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    text = when {
+                        selected.isEmpty() -> "选择一个或多个选项"
+                        selected.size == 1 -> "确认：${selected.first()}"
+                        else -> "确认（${selected.size}）"
+                    },
+                    style = MiuixTheme.textStyles.body2,
+                    color = if (selected.isEmpty()) colors.onSurfaceVariantSummary else Color.White,
+                )
+            }
+        }
+    }
+}
+

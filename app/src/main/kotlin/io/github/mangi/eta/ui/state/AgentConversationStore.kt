@@ -644,6 +644,7 @@ internal object AgentConversationStore {
                         sortIndex = sortIndex,
                         type = TYPE_ASSISTANT,
                         content = content,
+                        optionsJson = optionsJson,
                         renderMarkdown = renderMarkdown,
                         contextTokens = usage?.contextTokens,
                         inputTokens = usage?.inputTokens,
@@ -758,6 +759,7 @@ internal object AgentConversationStore {
                 content = content,
                 isStreaming = false,
                 renderMarkdown = renderMarkdown ?: true,
+                optionsJson = optionsJson,
                 usage = TokenUsageUi(
                     contextTokens = contextTokens,
                     inputTokens = inputTokens,

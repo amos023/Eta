@@ -1112,6 +1112,7 @@ internal class AgentRunMessageProjector(
             notice: SystemNoticeCode?,
             detail: String? = null,
             pendingUsage: TokenUsageUi? = null,
+            optionsJson: String = "",
         ): List<AgentChatMessageUi> {
             val turnStartIndex = messages.indexOfLast { it is UserMessageUi }
             val existingSegmentUsage = messages.indices.lastOrNull { index ->
@@ -1147,6 +1148,7 @@ internal class AgentRunMessageProjector(
                         isStreaming = false,
                         renderMarkdown = true,
                         usage = settledUsage,
+                        optionsJson = optionsJson,
                     )
                 } else {
                     SystemNoticeMessageUi(id = id, code = notice, detail = detail, usage = settledUsage)
@@ -1166,6 +1168,7 @@ internal class AgentRunMessageProjector(
                     isStreaming = false,
                     renderMarkdown = true,
                     usage = settledUsage,
+                    optionsJson = optionsJson,
                 )
             }
             return messages.mapIndexed { index, message ->

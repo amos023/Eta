@@ -15,6 +15,7 @@ import io.github.mangi.eta.agent.media.ModelImageBudget
 import io.github.mangi.eta.agent.mind.MindToolsExecutor
 import io.github.mangi.eta.agent.model.AgentScreenObservationContract
 import io.github.mangi.eta.agent.model.catalog.AgentFileToolCatalog
+import io.github.mangi.eta.agent.model.catalog.AgentOptionsToolCatalog
 import io.github.mangi.eta.agent.model.catalog.AgentMindToolCatalog
 import io.github.mangi.eta.agent.model.catalog.AgentPhoneToolCatalog
 import io.github.mangi.eta.agent.model.catalog.AgentTerminalToolCatalog
@@ -194,6 +195,13 @@ internal class AgentLocalTools(
         writable = memoryWritable,
     )
 
+    private fun presentOptions(args: JSONObject): String {
+        val raw = args.optJSONArray("options") ?: return JSONObject().put("ok", false).put("error", "missing options").toString()
+        val options = (0 until raw.length()).mapNotNull { raw.optString(it).trim().takeIf { v -> v.isNotEmpty() } }
+        if (options.size < 2) return JSONObject().put("ok", false).put("error", "need >=2 options").toString()
+        return JSONObject().put("ok", true).put("shown", minOf(6, options.size)).toString()
+    }
+
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
         guiTools.clearObservation()
@@ -352,6 +360,7 @@ internal class AgentLocalTools(
                 in AgentFileToolCatalog.names -> terminalToolResult { terminalController.fileToolResult(effectiveName, args) }
                 "memory_get" -> textResult(memoryGet(args))
                 "memory_write" -> textResult(memoryWrite(args))
+                AgentOptionsToolCatalog.PRESENT -> textResult(presentOptions(args))
                 in AgentMindToolCatalog.names -> textResult(mindTools.execute(effectiveName, args))
                 "skills_list" -> textResult(skillTools.list(args))
                 "skills_read" -> textResult(skillTools.read(args))

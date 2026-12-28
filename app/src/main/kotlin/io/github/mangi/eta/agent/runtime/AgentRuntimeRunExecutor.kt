@@ -689,6 +689,7 @@ internal class AgentRuntimeRunExecutor(
                 contextSnapshot = completedResponse.contextSnapshot?.copy(operationId = request.runId),
                 operation = request.operation,
                 rewriteTargetMessageId = request.rewriteTargetMessageId,
+                optionsJson = completedResponse.optionsJson,
             )
         } catch (throwable: Throwable) {
             // 失败时历史是否完整落盘不确定，放弃固定的记忆快照；记忆未变时重新注入的内容逐字节相同。

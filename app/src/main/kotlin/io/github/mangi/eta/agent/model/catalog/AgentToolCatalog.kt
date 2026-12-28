@@ -23,6 +23,7 @@ internal object AgentToolCatalog {
     ): JSONArray =
         capabilities.project(JSONArray().also { tools ->
             AgentContextAppToolCatalog.appendTo(tools)
+            AgentOptionsToolCatalog.appendTo(tools)
             AgentContextAppToolCatalog.appendAppFunctions(
                 tools = tools,
                 allowList = deviceDirectTools,

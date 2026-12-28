@@ -89,6 +89,7 @@ data class AgentMessageUi(
     val candidateCount: Int = 1,
     val selectedCandidate: Int = 0,
     val sources: List<MessageSourceUi> = emptyList(),
+    val optionsJson: String = "",
 ) : AgentChatMessageUi
 
 enum class SystemNoticeCode(val wireValue: String) {

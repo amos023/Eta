@@ -13,6 +13,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.supervisorScope
+import io.github.mangi.eta.agent.model.catalog.AgentOptionsToolCatalog
+import org.json.JSONArray
 import org.json.JSONObject
 import io.github.mangi.eta.agent.model.format.AgentTraceFormatter
 import io.github.mangi.eta.agent.model.format.CitationFormatter
@@ -64,6 +66,7 @@ internal class AgentLoop(
         val reasoningContent: String,
         val stopReason: String = SubagentActivitySnapshot.STOP_COMPLETED,
         val sources: List<CitationSource> = emptyList(),
+        val optionsJson: String = "",
     )
 
     private data class ToolOutcome(
@@ -416,6 +419,25 @@ internal class AgentLoop(
                 }
                 publishTranscript()
                 appendToolImages(round, outcomes)
+                // present_options 是终止性工具：选项已解析好，正文非空时直接收尾，不多跑一轮生成。
+                val optionsContent = assistantMessage.textContent.trim()
+                if (purpose.allowsTools &&
+                    optionsContent.isNotEmpty() && optionsContent != "null" &&
+                    toolCalls.isNotEmpty() && toolCalls.all { it.name == AgentOptionsToolCatalog.PRESENT }
+                ) {
+                    val optionsJson = optionsPayloadOf(toolCalls)
+                    if (optionsJson.isNotEmpty()) {
+                        context.compact(final = true)
+                        onEvent(AgentEvent.RunFinished(round = round, contentChars = optionsContent.length))
+                        return Result(
+                            content = optionsContent,
+                            reasoningContent = reasoningSnapshot(),
+                            stopReason = SubagentActivitySnapshot.STOP_COMPLETED,
+                            sources = CitationFormatter.merge(retainedTurnSources + fetchedWebSources, searchedWebSources),
+                            optionsJson = optionsJson,
+                        )
+                    }
+                }
 
                 if (repeatToolBreakerEnabled) {
                     val signature = toolBatchSignature(toolCalls)
@@ -655,6 +677,25 @@ internal class AgentLoop(
         toolCalls.joinToString("\u001f") { call ->
             "${call.name.trim()}:${call.argumentsJson.trim()}"
         }
+
+    private fun optionsPayloadOf(toolCalls: List<AgentModelClient.ToolCall>): String {
+        for (call in toolCalls.asReversed()) {
+            val payload = runCatching {
+                val args = JSONObject(call.argumentsJson.ifBlank { "{}" })
+                val question = args.optString("question").trim().take(200)
+                val raw = args.optJSONArray("options") ?: return@runCatching ""
+                val options = (0 until raw.length())
+                    .mapNotNull { index -> raw.optString(index).trim().takeIf { it.isNotEmpty() }?.take(60) }
+                    .take(6)
+                if (options.size < 2) return@runCatching ""
+                val json = JSONObject().put("question", question).put("options", JSONArray(options))
+                if (args.has("multi")) json.put("multi", args.optBoolean("multi", false))
+                json.toString()
+            }.getOrDefault("")
+            if (payload.isNotEmpty()) return payload
+        }
+        return ""
+    }
 
     private fun executeToolBatch(
         round: Int,

@@ -302,6 +302,7 @@ internal object AgentModelClient {
             transcript = AgentConversationCodec.transcript(transcript, 0),
             stopReason = result.stopReason,
             sources = result.sources,
+            optionsJson = result.optionsJson,
         )
     }
 
@@ -484,6 +485,7 @@ internal object AgentModelClient {
             val stopReason: String = SubagentActivitySnapshot.STOP_COMPLETED,
             val sources: List<CitationSource> = emptyList(),
             val hasSensitiveReads: Boolean = false,
+            val optionsJson: String = "",
         ) : ModelResponse
     }
 

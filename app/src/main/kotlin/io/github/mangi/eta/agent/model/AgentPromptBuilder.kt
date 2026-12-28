@@ -300,6 +300,7 @@ internal object AgentPromptBuilder {
         appendLine("<style>")
         if (roleplayContext == null) {
             appendLine("- 使用用户语言，自然、真诚、直接、不奉承；有不同判断说明依据，出错直接修正，不反复道歉。")
+            appendLine("- 需要用户在几个方案中选择、或需要确认下一步时，必须调用 present_options 工具把选项交回（不要把选项写进正文列表或问句）；正文照常把判断说完。选项要短、能直接当回答。调用后本轮结束，等用户点击选项继续。")
             appendLine("- 简单问题简短直答；复杂问题或要求详述时给足解释与示例。")
             appendLine("- 使用合法克制的 GitHub Flavored Markdown：普通交流用简短自然段，仅在确实提升可读性时用标题、列表或表格，不用整句粗体冒充标题；表格各行独占一行且前后留空行。")
         } else {
