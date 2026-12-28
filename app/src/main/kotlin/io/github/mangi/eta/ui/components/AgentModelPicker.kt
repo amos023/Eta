@@ -420,6 +420,7 @@ internal fun AgentTopBarChatHeader(
             }
         }
 
+        val pullState = remember { ModelPickerPullState() }
         GlassBottomSheet(
             show = showSheet,
             backdrop = overlayBackdrop,
@@ -431,6 +432,7 @@ internal fun AgentTopBarChatHeader(
             key(sheetSession) {
                 ModelSheetContent(
                     state = state,
+                    pullState = pullState,
                     onModelSelected = { modelId ->
                         showSheet = false
                         onModelSelected(modelId)
@@ -438,6 +440,7 @@ internal fun AgentTopBarChatHeader(
                 )
             }
         }
+        ModelPickerPullOverlays(state = pullState)
     }
 }
 
@@ -647,10 +650,12 @@ private sealed interface ModelSheetEntry {
 @Composable
 private fun ModelSheetContent(
     state: AgentModelPickerUiState,
+    pullState: ModelPickerPullState,
     onModelSelected: (String) -> Unit,
 ) {
     ModelPickerSheetContent(
         pickerState = state,
+        pullState = pullState,
         selectedModelId = state.selectedModel?.id,
         followOption = null,
         onSelectModel = { modelId ->
@@ -665,16 +670,12 @@ internal fun ModelPickerSheetContent(
     selectedModelId: String?,
     followOption: ModelPickerFollowOption?,
     onSelectModel: (String?) -> Unit,
+    pullState: ModelPickerPullState? = null,
 ) {
     var query by remember { mutableStateOf("") }
     var providerFilter by remember { mutableStateOf<String?>(null) }
     var collapsedProviderIds by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var fetchingProviderIds by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var pendingImport by remember { mutableStateOf<RemoteModelImport?>(null) }
-    var deletedNotice by remember { mutableStateOf<String?>(null) }
-    var retainedDeletedNotice by remember { mutableStateOf("") }
     val fetchScope = rememberCoroutineScope()
-    val isImportingInternalGuard = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
     val context = LocalContext.current
     val entries = remember(pickerState.providerGroups, query, providerFilter, followOption, collapsedProviderIds) {
         val followEntries = if (followOption != null && query.isBlank() && providerFilter == null) {
@@ -685,18 +686,14 @@ internal fun ModelPickerSheetContent(
         val groupEntries = pickerState.filterGroups(query)
             .filter { providerFilter == null || it.providerId == providerFilter }
             .flatMap { group ->
-                // 只看一个服务商时，筛选标签已经说明了归属，分组标题只会重复；搜索时保持展开以露出匹配结果。
+                // 只看一个服务商时，筛选标签已经说明了归属，分组标题只会重复。
                 val isCollapsed = query.isBlank() && group.providerId in collapsedProviderIds
                 val header = if (providerFilter == null) {
                     listOf(ModelSheetEntry.Header(group.providerId, group.providerName, isCollapsed))
                 } else {
                     emptyList()
                 }
-                val options = if (isCollapsed) {
-                    emptyList()
-                } else {
-                    group.models.map(ModelSheetEntry::Option)
-                }
+                val options = if (isCollapsed) emptyList() else group.models.map(ModelSheetEntry::Option)
                 header + options
             }
         followEntries + groupEntries
@@ -712,14 +709,6 @@ internal fun ModelPickerSheetContent(
     LaunchedEffect(listState) {
         snapshotFlow { query to providerFilter }.drop(1).collect { listState.scrollToItem(0) }
     }
-    // 拉取清理旧模型导致列表变短时，重置停在原处的滚动位置，避免底部残留空区；首次打开不影响定位选中模型。
-    var previousEntryCount by remember { mutableStateOf(entries.size) }
-    LaunchedEffect(entries.size, listState) {
-        if (entries.size < previousEntryCount) {
-            listState.scrollToItem(0)
-        }
-        previousEntryCount = entries.size
-    }
     val select = rememberConfirmedSelection(onSelectModel)
     val effectiveSelectedId = select.pending?.let { it.modelId } ?: selectedModelId
     val isFollowSelected = if (select.pending != null) {
@@ -733,7 +722,7 @@ internal fun ModelPickerSheetContent(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(max = sheetHeight)
+            .height(sheetHeight)
             .navigationBarsPadding(),
     ) {
         InputField(
@@ -777,7 +766,7 @@ internal fun ModelPickerSheetContent(
             state = listState,
             contentPadding = PaddingValues(top = 2.dp, bottom = 16.dp),
             modifier = Modifier
-                .weight(1f, fill = false)
+                .weight(1f)
                 .fillMaxWidth(),
         ) {
             if (entries.isEmpty()) {
@@ -806,38 +795,40 @@ internal fun ModelPickerSheetContent(
                     is ModelSheetEntry.Header -> ModelProviderLabel(
                         name = entry.name,
                         collapsed = entry.collapsed,
-                        isFetching = entry.providerId in fetchingProviderIds,
-                        onFetch = {
-                            val providerId = entry.providerId
-                            if (providerId !in fetchingProviderIds) {
-                                fetchingProviderIds = fetchingProviderIds + providerId
-                                fetchScope.launch {
-                                    try {
-                                        val (_, catalog, candidates) = fetchProviderCatalogNow(providerId)
-                                        if (candidates.isEmpty()) {
-                                            val removedNames = withContext(Dispatchers.IO) {
-                                                ModelRepository.syncRemoteCatalog(catalog, emptySet())
-                                                val list = deleteStaleModelsAfterPull(providerId, catalog.models.map { it.modelId })
-                                                RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
-                                                list
-                                            }
-                                            if (removedNames.isNotEmpty()) {
-                                                retainedDeletedNotice = "以下 ${removedNames.size} 个旧模型在本次远端拉取结果里已不存在，已删除：\n\n" +
-                                                    removedNames.joinToString("\n")
-                                                deletedNotice = retainedDeletedNotice
+                        isFetching = pullState?.let { entry.providerId in it.fetchingProviderIds } == true,
+                        onFetch = pullState?.let { st ->
+                            {
+                                val providerId = entry.providerId
+                                if (providerId !in st.fetchingProviderIds) {
+                                    st.fetchingProviderIds = st.fetchingProviderIds + providerId
+                                    fetchScope.launch {
+                                        try {
+                                            val (_, catalog, candidates) = fetchProviderCatalogNow(providerId)
+                                            if (candidates.isEmpty()) {
+                                                val removedNames = withContext(Dispatchers.IO) {
+                                                    ModelRepository.syncRemoteCatalog(catalog, emptySet())
+                                                    val list = deleteStaleModelsAfterPull(providerId, catalog.models.map { it.modelId })
+                                                    RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
+                                                    list
+                                                }
+                                                if (removedNames.isNotEmpty()) {
+                                                    st.retainedDeletedNotice = "以下 ${removedNames.size} 个旧模型在本次远端拉取结果里已不存在，已删除：\n\n" +
+                                                        removedNames.joinToString("\n")
+                                                    st.deletedNotice = st.retainedDeletedNotice
+                                                } else {
+                                                    Toast.makeText(context, "模型已是最新，无新增模型", Toast.LENGTH_SHORT).show()
+                                                }
                                             } else {
-                                                Toast.makeText(context, "模型已是最新，无新增模型", Toast.LENGTH_SHORT).show()
+                                                st.pendingImport = RemoteModelImport(catalog, candidates)
                                             }
-                                        } else {
-                                            pendingImport = RemoteModelImport(catalog, candidates)
+                                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                            throw cancelled
+                                        } catch (throwable: Throwable) {
+                                            val detail = throwable.message?.takeIf { it.isNotBlank() } ?: "网络请求失败"
+                                            Toast.makeText(context, "拉取失败：$detail", Toast.LENGTH_SHORT).show()
+                                        } finally {
+                                            st.fetchingProviderIds = st.fetchingProviderIds - providerId
                                         }
-                                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                                        throw cancelled
-                                    } catch (throwable: Throwable) {
-                                        val detail = throwable.message?.takeIf { it.isNotBlank() } ?: "网络请求失败"
-                                        Toast.makeText(context, "拉取失败：$detail", Toast.LENGTH_SHORT).show()
-                                    } finally {
-                                        fetchingProviderIds = fetchingProviderIds - providerId
                                     }
                                 }
                             }
@@ -865,69 +856,7 @@ internal fun ModelPickerSheetContent(
             }
         }
     }
-
-    RemoteModelImportSheet(
-        pending = pendingImport,
-        onDismissRequest = { pendingImport = null },
-        onConfirm = { target, adopted ->
-            pendingImport = null
-            if (!isImportingInternalGuard.getAndSet(true)) {
-                fetchScope.launch {
-                    try {
-                        val (sync, removed) = withContext(Dispatchers.IO) {
-                            val r = ModelRepository.syncRemoteCatalog(target.catalog, adopted)
-                            val n = deleteStaleModelsAfterPull(
-                                target.catalog.connection.id,
-                                target.catalog.models.map { it.modelId },
-                            )
-                            if (r.applied || n.isNotEmpty()) {
-                                RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
-                            }
-                            r to n
-                        }
-                        if (removed.isNotEmpty()) {
-                            retainedDeletedNotice = "已添加 ${sync.addedCount} 个模型。\n\n以下 ${removed.size} 个旧模型在远端已不存在，已一并删除：\n\n" +
-                                removed.joinToString("\n")
-                            deletedNotice = retainedDeletedNotice
-                        } else {
-                            Toast.makeText(context, "已添加 ${sync.addedCount} 个模型", Toast.LENGTH_SHORT).show()
-                        }
-                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                        throw cancelled
-                    } catch (throwable: Throwable) {
-                        val detail = throwable.message?.takeIf { it.isNotBlank() } ?: "保存失败"
-                        Toast.makeText(context, "添加失败：$detail", Toast.LENGTH_SHORT).show()
-                    } finally {
-                        isImportingInternalGuard.set(false)
-                    }
-                }
-            }
-        },
-    )
-
-    TopLayer {
-        GlassDialog(
-            show = deletedNotice != null,
-            backdrop = currentGlassOverlayBackdrop(),
-            title = "已删除过期旧模型",
-            summary = retainedDeletedNotice,
-            onDismissRequest = { deletedNotice = null },
-            onDismissFinished = { if (deletedNotice == null) retainedDeletedNotice = "" },
-        ) {
-            GlassDialogButton(
-                onClick = { deletedNotice = null },
-                role = GlassDialogButtonRole.Normal,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(
-                    text = stringResource(R.string.ui_misc_got_it),
-                    style = MiuixTheme.textStyles.button,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-    }}
+}
 
 
 private class PendingModelSelection(val modelId: String?)
@@ -976,6 +905,82 @@ private suspend fun deleteStaleModelsAfterPull(providerId: String, remoteModelId
         stale.map { it.displayName.ifBlank { it.modelId } }
     }
 
+@androidx.compose.runtime.Stable
+private class ModelPickerPullState {
+    var pendingImport by mutableStateOf<RemoteModelImport?>(null)
+    var fetchingProviderIds by mutableStateOf<Set<String>>(emptySet())
+    var deletedNotice by mutableStateOf<String?>(null)
+    var retainedDeletedNotice by mutableStateOf("")
+}
+
+@Composable
+private fun ModelPickerPullOverlays(state: ModelPickerPullState) {
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val guard = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
+
+    RemoteModelImportSheet(
+        pending = state.pendingImport,
+        onDismissRequest = { state.pendingImport = null },
+        onConfirm = { target, adopted ->
+            state.pendingImport = null
+            if (!guard.getAndSet(true)) {
+                scope.launch {
+                    try {
+                        val (sync, removed) = withContext(Dispatchers.IO) {
+                            val r = ModelRepository.syncRemoteCatalog(target.catalog, adopted)
+                            val n = deleteStaleModelsAfterPull(
+                                target.catalog.connection.id,
+                                target.catalog.models.map { it.modelId },
+                            )
+                            if (r.applied || n.isNotEmpty()) {
+                                RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
+                            }
+                            r to n
+                        }
+                        if (removed.isNotEmpty()) {
+                            state.retainedDeletedNotice = "已添加 ${sync.addedCount} 个模型。\n\n以下 ${removed.size} 个旧模型在远端已不存在，已一并删除：\n\n" +
+                                removed.joinToString("\n")
+                            state.deletedNotice = state.retainedDeletedNotice
+                        } else {
+                            Toast.makeText(context, "已添加 ${sync.addedCount} 个模型", Toast.LENGTH_SHORT).show()
+                        }
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (throwable: Throwable) {
+                        val detail = throwable.message?.takeIf { it.isNotBlank() } ?: "保存失败"
+                        Toast.makeText(context, "添加失败：$detail", Toast.LENGTH_SHORT).show()
+                    } finally {
+                        guard.set(false)
+                    }
+                }
+            }
+        },
+    )
+
+    GlassDialog(
+        show = state.deletedNotice != null,
+        backdrop = currentGlassOverlayBackdrop(),
+        title = "已删除过期旧模型",
+        summary = state.retainedDeletedNotice,
+        onDismissRequest = { state.deletedNotice = null },
+        onDismissFinished = { if (state.deletedNotice == null) state.retainedDeletedNotice = "" },
+    ) {
+        GlassDialogButton(
+            onClick = { state.deletedNotice = null },
+            role = GlassDialogButtonRole.Normal,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(
+                text = stringResource(R.string.ui_misc_got_it),
+                style = MiuixTheme.textStyles.button,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
 private suspend fun fetchProviderCatalogNow(providerId: String) =
     withContext(Dispatchers.IO) {
         val provider = requireNotNull(ProviderRepository.providerById(providerId)) { "服务商连接不存在" }
@@ -989,7 +994,7 @@ private fun ModelProviderLabel(
     name: String,
     collapsed: Boolean,
     isFetching: Boolean,
-    onFetch: () -> Unit,
+    onFetch: (() -> Unit)?,
     onToggle: () -> Unit,
     horizontalPadding: Dp = 24.dp,
 ) {
@@ -1021,42 +1026,38 @@ private fun ModelProviderLabel(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        Spacer(Modifier.width(4.dp))
-        Box(
-            modifier = Modifier
-                .size(28.dp)
-                .clip(CircleShape)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    enabled = !isFetching,
-                    role = Role.Button,
-                    onClick = onFetch,
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                painter = rememberSymbolPainter(MiuixIcons.Symbol.Refresh),
-                contentDescription = "拉取该供应商模型",
-                modifier = Modifier.size(16.dp),
-                tint = if (isFetching) contentColor.copy(alpha = 0.35f) else contentColor,
-            )
+        if (onFetch != null) {
+            Spacer(Modifier.width(4.dp))
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        enabled = !isFetching,
+                        role = Role.Button,
+                        onClick = onFetch,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Refresh),
+                    contentDescription = "拉取该供应商模型",
+                    modifier = Modifier.size(16.dp),
+                    tint = if (isFetching) contentColor.copy(alpha = 0.35f) else contentColor,
+                )
+            }
         }
         Spacer(Modifier.width(2.dp))
-        Box(
+        Icon(
+            painter = rememberSymbolPainter(MiuixIcons.Symbol.ExpandList),
+            contentDescription = if (collapsed) "展开供应商模型" else "折叠供应商模型",
             modifier = Modifier
-                .size(24.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                painter = rememberSymbolPainter(MiuixIcons.Symbol.ExpandList),
-                contentDescription = if (collapsed) "展开供应商模型" else "折叠供应商模型",
-                modifier = Modifier
-                    .size(16.dp)
-                    .rotate(chevronRotation),
-                tint = contentColor,
-            )
-        }
+                .size(16.dp)
+                .rotate(chevronRotation),
+            tint = contentColor,
+        )
     }
 }
 
