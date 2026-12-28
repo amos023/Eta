@@ -7,7 +7,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,7 +24,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
@@ -40,18 +38,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.LayerOutsets
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -60,13 +57,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastCoerceIn
-import androidx.compose.ui.util.fastRoundToInt
 import io.github.mangi.eta.R
 import io.github.mangi.eta.ui.layout.rememberFloatingBottomBarInsets
 import top.yukonga.miuix.kmp.basic.Icon
@@ -101,11 +94,20 @@ import io.github.mangi.eta.ui.components.TopBarBackdrop
 import io.github.mangi.eta.ui.components.color
 import io.github.mangi.eta.ui.components.label
 import io.github.mangi.eta.ui.components.progressiveTopBarBackdrop
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.util.fastRoundToInt
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.ui.res.painterResource
 
 internal object ConversationPanelMetrics {
-    val PaneHorizontalPadding = 12.dp
+    val PaneHorizontalPadding = 16.dp
     val TopBarHeight = 56.dp
     val BottomDockHeight = 44.dp
     val BottomDockVerticalPadding = 10.dp
@@ -123,10 +125,13 @@ internal object ConversationPanelMetrics {
     val FirstSectionTopPadding = 18.dp
     val SectionTopPadding = 20.dp
     val SectionBottomPadding = 6.dp
-    val RowMinHeight = 46.dp
-    val RowGap = 2.dp
+    val RowMinHeight = 48.dp
+    val RowGap = 0.dp
     val RowCornerRadius = 14.dp
-    val RowHorizontalPadding = 12.dp
+    val RowHorizontalPadding = 14.dp
+    val BrandBadgeSize = 26.dp
+    val BrandIconSize = 16.dp
+    val QuickActionSize = 34.dp
     val RowVerticalPadding = 10.dp
     val CharacterAvatarSize = 24.dp
     val CharacterAvatarGap = 10.dp
@@ -184,6 +189,10 @@ internal fun ConversationPaneTopBar(
     containerColor: Color,
     backdrop: LayerBackdrop?,
     onNewConversation: () -> Unit,
+    onOpenModelProviders: () -> Unit = {},
+    onOpenCharacters: () -> Unit = {},
+    onOpenTools: () -> Unit = {},
+    onOpenSkills: () -> Unit = {},
     modifier: Modifier = Modifier,
     backdropAlpha: (() -> Float)? = null,
     selectionMode: Boolean = false,
@@ -219,7 +228,7 @@ internal fun ConversationPaneTopBar(
                 .windowInsetsPadding(
                     WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Left),
                 )
-                .padding(horizontal = ConversationPanelMetrics.PaneHorizontalPadding + 4.dp)
+                .padding(horizontal = ConversationPanelMetrics.PaneHorizontalPadding)
                 .height(ConversationPanelMetrics.TopBarHeight),
             contentAlignment = Alignment.Center,
         ) {
@@ -239,7 +248,29 @@ internal fun ConversationPaneTopBar(
                         },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    PaneBrandHeader(modifier = Modifier.weight(1f))
+                    PaneBrandHeader()
+                    Spacer(modifier = Modifier.weight(1f))
+                    PaneQuickAction(
+                        icon = ConversationPaneIcons.Model,
+                        contentDescription = stringResource(R.string.route_model_providers),
+                        onClick = onOpenModelProviders,
+                    )
+                    PaneQuickAction(
+                        icon = ConversationPaneIcons.Character,
+                        contentDescription = "角色",
+                        onClick = onOpenCharacters,
+                    )
+                    PaneQuickAction(
+                        icon = ConversationPaneIcons.Tools,
+                        contentDescription = stringResource(R.string.route_tools),
+                        onClick = onOpenTools,
+                    )
+                    PaneQuickAction(
+                        icon = ConversationPaneIcons.Skills,
+                        contentDescription = stringResource(R.string.route_skills),
+                        onClick = onOpenSkills,
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
                     PaneNewChatButton(
                         backdrop = backdrop,
                         onClick = { if (!selectionMode) onNewConversation() },
@@ -277,28 +308,66 @@ internal fun ConversationPaneTopBar(
 
 @Composable
 private fun PaneBrandHeader(modifier: Modifier = Modifier) {
+    val dark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
+    val accent = MiuixTheme.colorScheme.primary
+    val badgeBrush = remember(accent, dark) {
+        Brush.linearGradient(
+            colors = listOf(
+                accent,
+                lerp(accent, if (dark) Color.White else Color.Black, 0.12f),
+            ),
+        )
+    }
+
     Row(
-        modifier = modifier.padding(start = 2.dp),
+        modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            modifier = Modifier.size(28.dp),
+            modifier = Modifier
+                .size(ConversationPanelMetrics.BrandBadgeSize)
+                .clip(CircleShape)
+                .background(badgeBrush, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Image(
-                painter = painterResource(R.drawable.ic_splash_mascot),
+            Icon(
+                imageVector = ConversationPaneIcons.BrandEta,
                 contentDescription = null,
-                modifier = Modifier.requiredSize(48.dp),
+                modifier = Modifier.size(ConversationPanelMetrics.BrandIconSize),
+                tint = Color.White,
             )
         }
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(10.dp))
         Text(
             text = stringResource(R.string.app_name),
-            style = MiuixTheme.textStyles.title2.copy(letterSpacing = (-0.3).sp),
+            style = MiuixTheme.textStyles.title3,
             fontWeight = FontWeight.SemiBold,
             color = MiuixTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun PaneQuickAction(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    Box(
+        modifier = Modifier
+            .size(ConversationPanelMetrics.QuickActionSize)
+            .clip(CircleShape)
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            modifier = Modifier.size(20.dp),
+            tint = colors.onSurface,
         )
     }
 }
@@ -395,12 +464,12 @@ private fun PaneNewChatButton(
     GlassIconButton(
         onClick = onClick,
         backdrop = backdrop,
-        size = GlassTopAppBarDefaults.ButtonSize,
+        size = 38.dp,
     ) {
         Icon(
             painter = rememberSymbolPainter(MiuixIcons.Symbol.NewMessage),
             contentDescription = description,
-            modifier = Modifier.size(28.dp),
+            modifier = Modifier.size(24.dp),
             tint = colors.onSurface,
         )
     }
@@ -528,7 +597,7 @@ internal fun ConversationPaneBottomDock(
                         CoordinatedDockSearchLayout(
                 searchExpanded = searchExpanded,
                 buttonsProgress = { buttonsProgress },
-                horizontalMargin = ConversationPanelMetrics.PaneHorizontalPadding + 4.dp,
+                horizontalMargin = 16.dp,
                 buttonGap = ConversationPanelMetrics.BottomDockGap,
                 searchBar = {
                     SearchBar(

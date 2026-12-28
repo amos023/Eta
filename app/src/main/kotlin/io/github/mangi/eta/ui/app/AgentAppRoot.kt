@@ -635,7 +635,9 @@ fun AgentAppRoot(
                     )
                 }
             },
-            onOpenScheduledTasks = { pushRoute(AppRoute.ScheduledTasks) },
+            onOpenCharacters = { pushRoute(AppRoute.Characters) },
+            onOpenTools = { pushRoute(AppRoute.Tools) },
+            onOpenSkills = { pushRoute(AppRoute.Skills) },
             onOpenPermissions = { pushRoute(AppRoute.Permissions) },
             onOpenSettings = { pushRoute(AppRoute.Settings) },
             onOpenModelProviders = { pushRoute(AppRoute.ModelProviders) },

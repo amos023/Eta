@@ -98,7 +98,9 @@ fun ConversationSidePaneScaffold(
     onConversationsMoveToProject: (List<ConversationSummaryUi>, () -> Unit) -> Unit = { _, _ -> },
     onOpenSettings: () -> Unit,
     onOpenModelProviders: () -> Unit,
-    onOpenScheduledTasks: () -> Unit = {},
+    onOpenCharacters: () -> Unit = {},
+    onOpenTools: () -> Unit = {},
+    onOpenSkills: () -> Unit = {},
     onOpenPermissions: () -> Unit,
     modifier: Modifier = Modifier,
     hasPermissionAttention: Boolean = false,
@@ -252,7 +254,9 @@ fun ConversationSidePaneScaffold(
                             onConversationsMoveToProject = onConversationsMoveToProject,
                             onOpenSettings = onOpenSettings,
                             onOpenModelProviders = onOpenModelProviders,
-                            onOpenScheduledTasks = onOpenScheduledTasks,
+                            onOpenCharacters = onOpenCharacters,
+                            onOpenTools = onOpenTools,
+                            onOpenSkills = onOpenSkills,
                             onOpenPermissions = onOpenPermissions,
                             onRequestCloseDrawer = {
                                 if (!isDocked) closePane()
