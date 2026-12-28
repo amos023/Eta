@@ -906,7 +906,7 @@ private suspend fun deleteStaleModelsAfterPull(providerId: String, remoteModelId
     }
 
 @androidx.compose.runtime.Stable
-private class ModelPickerPullState {
+internal class ModelPickerPullState {
     var pendingImport by mutableStateOf<RemoteModelImport?>(null)
     var fetchingProviderIds by mutableStateOf<Set<String>>(emptySet())
     var deletedNotice by mutableStateOf<String?>(null)
