@@ -63,9 +63,9 @@ internal object FileOpener {
             return
         }
         val extension = file.extension.lowercase()
-        // APK 交给系统安装器，避免混进普通查看器的选择列表。
+        // APK 直接交给系统安装器，不弹系统选择器。
         if (extension == "apk") {
-            if (openWithChooser(context, uri, "application/vnd.android.package-archive")) return
+            if (openInstaller(context, uri)) return
             toast(context, "没有可打开安装包的应用")
             return
         }
@@ -74,6 +74,18 @@ internal object FileOpener {
             ?: "*/*"
         if (openWithChooser(context, uri, mime)) return
         toast(context, "没有可打开该文件的应用")
+    }
+
+    /** APK 直接唤起系统安装器，不经过选择器。 */
+    private fun openInstaller(context: Context, uri: Uri): Boolean = try {
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(intent)
+        true
+    } catch (_: Throwable) {
+        false
     }
 
     private fun openWithChooser(context: Context, uri: Uri, mime: String): Boolean = try {
