@@ -270,9 +270,7 @@ internal fun ConversationPaneTopBar(
                         contentDescription = stringResource(R.string.route_skills),
                         onClick = onOpenSkills,
                     )
-                    Spacer(modifier = Modifier.width(4.dp))
                     PaneNewChatButton(
-                        backdrop = backdrop,
                         onClick = { if (!selectionMode) onNewConversation() },
                     )
                 }
@@ -456,20 +454,21 @@ private fun androidx.compose.foundation.layout.RowScope.PaneSelectionTopBarConte
 
 @Composable
 private fun PaneNewChatButton(
-    backdrop: Backdrop?,
     onClick: () -> Unit,
 ) {
     val description = stringResource(R.string.action_new_conversation)
     val colors = MiuixTheme.colorScheme
-    GlassIconButton(
-        onClick = onClick,
-        backdrop = backdrop,
-        size = 38.dp,
+    Box(
+        modifier = Modifier
+            .size(ConversationPanelMetrics.QuickActionSize)
+            .clip(CircleShape)
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
     ) {
         Icon(
             painter = rememberSymbolPainter(MiuixIcons.Symbol.NewMessage),
             contentDescription = description,
-            modifier = Modifier.size(24.dp),
+            modifier = Modifier.size(20.dp),
             tint = colors.onSurface,
         )
     }

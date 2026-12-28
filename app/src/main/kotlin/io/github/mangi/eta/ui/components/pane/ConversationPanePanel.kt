@@ -518,8 +518,6 @@ internal fun ConversationPanePanel(
                                                             isCurrentConversation = conversation.id == state.selectedConversationId,
                                                             showProjectBadge = false,
                                                             inProjectGroup = true,
-                                                            groupFirst = index == 0,
-                                                            groupLast = index == visibleChats.lastIndex,
                                                             leadingIndent = 6.dp,
                                                             selectionMode = selectionMode,
                                                             keepSelectionSlot = isSelectionTransitionActive,
@@ -1076,7 +1074,7 @@ private fun PaneProjectRow(
         ) {
             Text(
                 text = project.name,
-                style = MiuixTheme.textStyles.body1.copy(fontSize = 19.sp),
+                style = MiuixTheme.textStyles.body1.copy(fontSize = 15.5.sp),
                 fontWeight = FontWeight.Normal,
                 color = colors.onSurface,
                 maxLines = 1,
@@ -1257,8 +1255,6 @@ private fun ConversationHistoryRow(
     showProjectBadge: Boolean,
     leadingIndent: Dp = 0.dp,
     inProjectGroup: Boolean = false,
-    groupFirst: Boolean = true,
-    groupLast: Boolean = true,
     selectionMode: Boolean,
     keepSelectionSlot: Boolean,
     selectionProgress: () -> Float,
@@ -1311,35 +1307,10 @@ private fun ConversationHistoryRow(
         pressColor = if (isDark) Color.White else Color.Black,
         pressAlpha = if (isPressed || !selected) pressAlpha else 0f,
     )
-    val groupCorner = 14.dp
-    val groupShape = RoundedCornerShape(
-        topStart = if (groupFirst) groupCorner else 0.dp,
-        topEnd = if (groupFirst) groupCorner else 0.dp,
-        bottomStart = if (groupLast) groupCorner else 0.dp,
-        bottomEnd = if (groupLast) groupCorner else 0.dp,
+    val rowModifier = Modifier.squircleSurface(
+        color = rowBackground,
+        cornerRadius = ConversationPanelMetrics.RowCornerRadius,
     )
-    val finalRowBackground = if (inProjectGroup) {
-        val overlay = activeColor.copy(alpha = activeColor.alpha * highlightAlpha.coerceIn(0f, 1f))
-        val press = (if (isDark) Color.White else Color.Black).copy(alpha = pressAlpha.coerceIn(0f, 1f))
-        press.compositeOver(overlay)
-    } else {
-        rowBackground
-    }
-    val rowModifier = if (inProjectGroup && groupFirst != groupLast) {
-        Modifier
-            .clip(groupShape)
-            .background(finalRowBackground, groupShape)
-    } else if (inProjectGroup) {
-        Modifier.squircleSurface(
-            color = finalRowBackground,
-            cornerRadius = ConversationPanelMetrics.RowCornerRadius,
-        )
-    } else {
-        Modifier.squircleSurface(
-            color = finalRowBackground,
-            cornerRadius = ConversationPanelMetrics.RowCornerRadius,
-        )
-    }
 
     val titleColor = colors.onSurface
     val summaryColor = colors.onSurfaceVariantSummary

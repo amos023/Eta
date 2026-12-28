@@ -1,6 +1,20 @@
 package io.github.mangi.eta.ui.components
 
+import android.widget.Toast
+import io.github.mangi.eta.EtaApp
+import io.github.mangi.eta.data.repository.ModelRepository
+import io.github.mangi.eta.data.repository.ProviderRepository
+import io.github.mangi.eta.data.repository.RuntimeConfigRepository
+import io.github.mangi.eta.data.repository.catalog.RemoteModelFetcher
+import io.github.mangi.eta.ui.screens.providers.RemoteModelImport
+import io.github.mangi.eta.ui.screens.providers.RemoteModelImportContent
+import top.yukonga.miuix.kmp.basic.TextButton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import androidx.compose.ui.platform.LocalContext
+
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -45,6 +59,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -68,6 +83,7 @@ import io.github.mangi.eta.ui.app.LocalGlassPageBackdrop
 import io.github.mangi.eta.ui.model.AgentModelOptionUi
 import io.github.mangi.eta.ui.model.AgentModelPickerUiState
 import io.github.mangi.eta.ui.model.filterGroups
+import io.github.mangi.eta.ui.model.formatCompactTokenCount
 import io.github.mangi.eta.ui.model.modelCount
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
@@ -78,6 +94,9 @@ import top.yukonga.miuix.kmp.basic.InputField
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.glass.GlassPopupDefaults
 import top.yukonga.miuix.kmp.glass.GlassPopupSizing
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
@@ -88,6 +107,7 @@ import top.yukonga.miuix.kmp.glass.glassPress
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.ExpandList
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
 import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.icon.symbol.Router
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
@@ -616,7 +636,7 @@ private sealed interface ModelSheetEntry {
         override val key: String get() = "follow_primary"
     }
 
-    data class Header(val providerId: String, val name: String) : ModelSheetEntry {
+    data class Header(val providerId: String, val name: String, val collapsed: Boolean) : ModelSheetEntry {
         override val key: String get() = "header:$providerId"
     }
 
@@ -649,7 +669,17 @@ internal fun ModelPickerSheetContent(
 ) {
     var query by remember { mutableStateOf("") }
     var providerFilter by remember { mutableStateOf<String?>(null) }
-    val entries = remember(pickerState.providerGroups, query, providerFilter, followOption) {
+    var collapsedProviderIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var fetchingProviderIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var pendingImport by remember { mutableStateOf<RemoteModelImport?>(null) }
+    var importProviderName by remember { mutableStateOf("") }
+    var importSelection by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var isImporting by remember { mutableStateOf(false) }
+    var deletedNotice by remember { mutableStateOf<String?>(null) }
+    var retainedDeletedNotice by remember { mutableStateOf("") }
+    val fetchScope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val entries = remember(pickerState.providerGroups, query, providerFilter, followOption, collapsedProviderIds) {
         val followEntries = if (followOption != null && query.isBlank() && providerFilter == null) {
             listOf(ModelSheetEntry.Follow(followOption))
         } else {
@@ -658,13 +688,19 @@ internal fun ModelPickerSheetContent(
         val groupEntries = pickerState.filterGroups(query)
             .filter { providerFilter == null || it.providerId == providerFilter }
             .flatMap { group ->
-                // 只看一个服务商时，筛选标签已经说明了归属，分组标题只会重复。
+                // 只看一个服务商时，筛选标签已经说明了归属，分组标题只会重复；搜索时保持展开以露出匹配结果。
+                val isCollapsed = query.isBlank() && group.providerId in collapsedProviderIds
                 val header = if (providerFilter == null) {
-                    listOf(ModelSheetEntry.Header(group.providerId, group.providerName))
+                    listOf(ModelSheetEntry.Header(group.providerId, group.providerName, isCollapsed))
                 } else {
                     emptyList()
                 }
-                header + group.models.map(ModelSheetEntry::Option)
+                val options = if (isCollapsed) {
+                    emptyList()
+                } else {
+                    group.models.map(ModelSheetEntry::Option)
+                }
+                header + options
             }
         followEntries + groupEntries
     }
@@ -689,6 +725,86 @@ internal fun ModelPickerSheetContent(
     val density = LocalDensity.current
     val sheetHeight = with(density) { LocalWindowInfo.current.containerSize.height.toDp() } * 0.68f
 
+    val importTarget = pendingImport
+    if (importTarget != null) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(sheetHeight)
+                .navigationBarsPadding(),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 20.dp, end = 12.dp, top = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "$importProviderName · 选择模型",
+                    style = MiuixTheme.textStyles.body1,
+                    fontWeight = FontWeight.Medium,
+                    color = MiuixTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(
+                    text = "取消",
+                    onClick = { if (!isImporting) pendingImport = null },
+                    minWidth = 0.dp,
+                    minHeight = 32.dp,
+                    insideMargin = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                )
+            }
+            RemoteModelImportContent(
+                pending = importTarget,
+                selected = importSelection,
+                onSelectionChange = { importSelection = it },
+                confirmText = if (isImporting) {
+                    "正在添加…"
+                } else if (importSelection.isNotEmpty()) {
+                    "添加所选 (${importSelection.size})"
+                } else {
+                    stringResource(R.string.remote_model_import_pick_hint)
+                },
+                onConfirm = { adopted ->
+                    if (!isImporting) {
+                        isImporting = true
+                        fetchScope.launch {
+                            try {
+                                val (sync, removed) = withContext(Dispatchers.IO) {
+                                    val r = ModelRepository.syncRemoteCatalog(importTarget.catalog, adopted)
+                                    val n = deleteStaleModelsAfterPull(
+                                        importTarget.catalog.connection.id,
+                                        importTarget.catalog.models.map { it.modelId },
+                                    )
+                                    if (r.applied || n.isNotEmpty()) {
+                                        RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
+                                    }
+                                    r to n
+                                }
+                                if (removed.isNotEmpty()) {
+                                    retainedDeletedNotice = "已添加 ${sync.addedCount} 个模型。\n\n以下 ${removed.size} 个旧模型在远端已不存在，已一并删除：\n\n" +
+                                        removed.joinToString("\n")
+                                    deletedNotice = retainedDeletedNotice
+                                } else {
+                                    Toast.makeText(context, "已添加 ${sync.addedCount} 个模型", Toast.LENGTH_SHORT).show()
+                                }
+                                pendingImport = null
+                            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                throw cancelled
+                            } catch (throwable: Throwable) {
+                                val detail = throwable.message?.takeIf { it.isNotBlank() } ?: "保存失败"
+                                Toast.makeText(context, "添加失败：$detail", Toast.LENGTH_SHORT).show()
+                            } finally {
+                                isImporting = false
+                            }
+                        }
+                    }
+                },
+            )
+        }
+    } else {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -762,9 +878,58 @@ internal fun ModelPickerSheetContent(
                         selected = isFollowSelected,
                         onClick = { select(null) },
                     )
-                    is ModelSheetEntry.Header -> ModelProviderLabel(entry.name)
+                    is ModelSheetEntry.Header -> ModelProviderLabel(
+                        name = entry.name,
+                        collapsed = entry.collapsed,
+                        isFetching = entry.providerId in fetchingProviderIds,
+                        onFetch = {
+                            val providerId = entry.providerId
+                            if (providerId !in fetchingProviderIds) {
+                                fetchingProviderIds = fetchingProviderIds + providerId
+                                fetchScope.launch {
+                                    try {
+                                        val (provider, catalog, candidates) = fetchProviderCatalogNow(providerId)
+                                        if (candidates.isEmpty()) {
+                                            val removedNames = withContext(Dispatchers.IO) {
+                                                ModelRepository.syncRemoteCatalog(catalog, emptySet())
+                                                val list = deleteStaleModelsAfterPull(providerId, catalog.models.map { it.modelId })
+                                                RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
+                                                list
+                                            }
+                                            if (removedNames.isNotEmpty()) {
+                                                retainedDeletedNotice = "以下 ${removedNames.size} 个旧模型在本次远端拉取结果里已不存在，已删除：\n\n" +
+                                                    removedNames.joinToString("\n")
+                                                deletedNotice = retainedDeletedNotice
+                                            } else {
+                                                Toast.makeText(context, "模型已是最新，无新增模型", Toast.LENGTH_SHORT).show()
+                                            }
+                                        } else {
+                                            importSelection = emptySet()
+                                            importProviderName = provider.name
+                                            pendingImport = RemoteModelImport(catalog, candidates)
+                                        }
+                                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                        throw cancelled
+                                    } catch (throwable: Throwable) {
+                                        val detail = throwable.message?.takeIf { it.isNotBlank() } ?: "网络请求失败"
+                                        Toast.makeText(context, "拉取失败：$detail", Toast.LENGTH_SHORT).show()
+                                    } finally {
+                                        fetchingProviderIds = fetchingProviderIds - providerId
+                                    }
+                                }
+                            }
+                        },
+                        onToggle = {
+                            collapsedProviderIds = if (entry.providerId in collapsedProviderIds) {
+                                collapsedProviderIds - entry.providerId
+                            } else {
+                                collapsedProviderIds + entry.providerId
+                            }
+                        },
+                    )
                     is ModelSheetEntry.Option -> ModelPickerOptionRow(
                         title = entry.model.displayName,
+                        contextWindow = entry.model.contextWindow,
                         subtitle = entry.model.modelId.takeIf {
                             !it.equals(entry.model.displayName, ignoreCase = true)
                         },
@@ -777,7 +942,32 @@ internal fun ModelPickerSheetContent(
             }
         }
     }
-}
+    }
+
+
+    TopLayer {
+        GlassDialog(
+            show = deletedNotice != null,
+            title = "已删除过期旧模型",
+            summary = retainedDeletedNotice,
+            onDismissRequest = { deletedNotice = null },
+            onDismissFinished = { if (deletedNotice == null) retainedDeletedNotice = "" },
+        ) {
+            GlassDialogButton(
+                onClick = { deletedNotice = null },
+                role = GlassDialogButtonRole.Normal,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = stringResource(R.string.ui_misc_got_it),
+                    style = MiuixTheme.textStyles.button,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }}
+
 
 private class PendingModelSelection(val modelId: String?)
 
@@ -815,24 +1005,104 @@ private fun rememberConfirmedSelection(onConfirm: (String?) -> Unit): ConfirmedS
     return remember { ConfirmedSelection({ currentOnConfirm(it) }) { block -> scope.launch { block() } } }
 }
 
+/** 拉取同步后删除所有不在远端本次拉取结果里的本地旧模型，返回被删模型名称列表。 */
+private suspend fun deleteStaleModelsAfterPull(providerId: String, remoteModelIds: List<String>): List<String> =
+    withContext(Dispatchers.IO) {
+        val remoteKeys = remoteModelIds.mapTo(mutableSetOf()) { it.trim().lowercase() }
+        val stale = ModelRepository.modelsByProvider(providerId)
+            .filter { it.modelId.trim().lowercase() !in remoteKeys }
+        if (stale.isNotEmpty()) ModelRepository.deleteModels(providerId, stale.mapTo(mutableSetOf()) { it.id })
+        stale.map { it.displayName.ifBlank { it.modelId } }
+    }
+
+private suspend fun fetchProviderCatalogNow(providerId: String) =
+    withContext(Dispatchers.IO) {
+        val provider = requireNotNull(ProviderRepository.providerById(providerId)) { "服务商连接不存在" }
+        val catalog = RemoteModelFetcher.fetchCatalog(provider).getOrThrow()
+        val candidates = ModelRepository.newRemoteModels(providerId, catalog.models)
+        Triple(provider, catalog, candidates)
+    }
+
 @Composable
-private fun ModelProviderLabel(name: String, horizontalPadding: Dp = 24.dp) {
-    Text(
-        text = name,
-        style = MiuixTheme.textStyles.footnote1,
-        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
+private fun ModelProviderLabel(
+    name: String,
+    collapsed: Boolean,
+    isFetching: Boolean,
+    onFetch: () -> Unit,
+    onToggle: () -> Unit,
+    horizontalPadding: Dp = 24.dp,
+) {
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (collapsed) -90f else 0f,
+        animationSpec = tween(200),
+        label = "ModelProviderChevron",
+    )
+    val contentColor = MiuixTheme.colorScheme.onSurfaceVariantSummary
+    Row(
         modifier = Modifier
             .fillMaxWidth()
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.Button,
+                onClick = onToggle,
+            )
             .padding(horizontal = horizontalPadding)
-            .padding(top = 12.dp, bottom = 4.dp),
-    )
+            .padding(top = 8.dp, bottom = 2.dp)
+            .heightIn(min = 28.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = name,
+            style = MiuixTheme.textStyles.footnote1,
+            color = contentColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Spacer(Modifier.width(4.dp))
+        Box(
+            modifier = Modifier
+                .size(28.dp)
+                .clip(CircleShape)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    enabled = !isFetching,
+                    role = Role.Button,
+                    onClick = onFetch,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painter = rememberSymbolPainter(MiuixIcons.Symbol.Refresh),
+                contentDescription = "拉取该供应商模型",
+                modifier = Modifier.size(16.dp),
+                tint = if (isFetching) contentColor.copy(alpha = 0.35f) else contentColor,
+            )
+        }
+        Spacer(Modifier.width(2.dp))
+        Box(
+            modifier = Modifier
+                .size(24.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painter = rememberSymbolPainter(MiuixIcons.Symbol.ExpandList),
+                contentDescription = if (collapsed) "展开供应商模型" else "折叠供应商模型",
+                modifier = Modifier
+                    .size(16.dp)
+                    .rotate(chevronRotation),
+                tint = contentColor,
+            )
+        }
+    }
 }
 
 @Composable
 private fun ModelPickerOptionRow(
     title: String,
+    contextWindow: Int? = null,
     subtitle: String?,
     modelId: String?,
     sourceType: String?,
@@ -871,14 +1141,26 @@ private fun ModelPickerOptionRow(
         )
         Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MiuixTheme.textStyles.body1,
-                fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-                color = contentColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = title,
+                    style = MiuixTheme.textStyles.body1,
+                    fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                    color = contentColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (contextWindow != null && contextWindow > 0) {
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = formatCompactTokenCount(contextWindow),
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        maxLines = 1,
+                    )
+                }
+            }
             if (!subtitle.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(1.dp))
                 Text(

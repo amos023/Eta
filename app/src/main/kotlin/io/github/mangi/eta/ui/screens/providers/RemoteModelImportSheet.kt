@@ -88,7 +88,7 @@ internal fun RemoteModelImportSheet(
 }
 
 @Composable
-private fun RemoteModelImportContent(
+internal fun RemoteModelImportContent(
     pending: RemoteModelImport,
     selected: Set<String>,
     onSelectionChange: (Set<String>) -> Unit,
