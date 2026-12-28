@@ -158,6 +158,7 @@ internal class AgentLoop(
         var forcedWrapUpReason: String? = null
         var lastToolBatchSignature: String? = null
         var consecutiveIdenticalBatches = 0
+        var pendingOptionsJson = ""
 
         while (true) {
             runController.throwIfCancelled()
@@ -409,6 +410,7 @@ internal class AgentLoop(
                         reasoningContent = reasoningSnapshot(),
                         stopReason = forcedWrapUpReason,
                         sources = mergedSources,
+                        optionsJson = pendingOptionsJson,
                     )
                 }
 
@@ -419,24 +421,25 @@ internal class AgentLoop(
                 }
                 publishTranscript()
                 appendToolImages(round, outcomes)
-                // present_options 是终止性工具：选项已解析好，正文非空时直接收尾，不多跑一轮生成。
+                // present_options 交回按钮参数：本轮带正文就直接收尾；只有思考+工具调用时先记住选项，
+                // 继续跑下一轮让模型补正文，最终 Result 仍带上 optionsJson，避免按钮数据丢失。
+                val roundOptionsJson = optionsPayloadOf(toolCalls)
+                if (roundOptionsJson.isNotEmpty()) pendingOptionsJson = roundOptionsJson
                 val optionsContent = assistantMessage.textContent.trim()
                 if (purpose.allowsTools &&
+                    roundOptionsJson.isNotEmpty() &&
                     optionsContent.isNotEmpty() && optionsContent != "null" &&
                     toolCalls.isNotEmpty() && toolCalls.all { it.name == AgentOptionsToolCatalog.PRESENT }
                 ) {
-                    val optionsJson = optionsPayloadOf(toolCalls)
-                    if (optionsJson.isNotEmpty()) {
-                        context.compact(final = true)
-                        onEvent(AgentEvent.RunFinished(round = round, contentChars = optionsContent.length))
-                        return Result(
-                            content = optionsContent,
-                            reasoningContent = reasoningSnapshot(),
-                            stopReason = SubagentActivitySnapshot.STOP_COMPLETED,
-                            sources = CitationFormatter.merge(retainedTurnSources + fetchedWebSources, searchedWebSources),
-                            optionsJson = optionsJson,
-                        )
-                    }
+                    context.compact(final = true)
+                    onEvent(AgentEvent.RunFinished(round = round, contentChars = optionsContent.length))
+                    return Result(
+                        content = optionsContent,
+                        reasoningContent = reasoningSnapshot(),
+                        stopReason = SubagentActivitySnapshot.STOP_COMPLETED,
+                        sources = CitationFormatter.merge(retainedTurnSources + fetchedWebSources, searchedWebSources),
+                        optionsJson = roundOptionsJson,
+                    )
                 }
 
                 if (repeatToolBreakerEnabled) {
@@ -540,6 +543,7 @@ internal class AgentLoop(
                 reasoningContent = reasoningSnapshot(),
                 stopReason = forcedWrapUpReason ?: SubagentActivitySnapshot.STOP_COMPLETED,
                 sources = allSources,
+                optionsJson = pendingOptionsJson,
             )
         }
     }
@@ -678,24 +682,12 @@ internal class AgentLoop(
             "${call.name.trim()}:${call.argumentsJson.trim()}"
         }
 
-    private fun optionsPayloadOf(toolCalls: List<AgentModelClient.ToolCall>): String {
-        for (call in toolCalls.asReversed()) {
-            val payload = runCatching {
-                val args = JSONObject(call.argumentsJson.ifBlank { "{}" })
-                val question = args.optString("question").trim().take(200)
-                val raw = args.optJSONArray("options") ?: return@runCatching ""
-                val options = (0 until raw.length())
-                    .mapNotNull { index -> raw.optString(index).trim().takeIf { it.isNotEmpty() }?.take(60) }
-                    .take(6)
-                if (options.size < 2) return@runCatching ""
-                val json = JSONObject().put("question", question).put("options", JSONArray(options))
-                if (args.has("multi")) json.put("multi", args.optBoolean("multi", false))
-                json.toString()
-            }.getOrDefault("")
-            if (payload.isNotEmpty()) return payload
-        }
-        return ""
-    }
+    private fun optionsPayloadOf(toolCalls: List<AgentModelClient.ToolCall>): String =
+        toolCalls.asReversed()
+            .firstNotNullOfOrNull { call ->
+                AgentOptionsToolCatalog.parsePayload(call.argumentsJson).takeIf { it.isNotEmpty() }
+            }
+            .orEmpty()
 
     private fun executeToolBatch(
         round: Int,

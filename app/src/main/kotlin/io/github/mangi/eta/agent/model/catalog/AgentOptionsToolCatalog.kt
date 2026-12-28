@@ -12,6 +12,21 @@ internal object AgentOptionsToolCatalog {
 
     const val PRESENT = "present_options"
 
+    /** 从工具 arguments 解析标准 optionsJson；参数不足两个选项时返回空串。 */
+    fun parsePayload(argumentsJson: String): String =
+        runCatching {
+            val args = JSONObject(argumentsJson.ifBlank { "{}" })
+            val question = args.optString("question").trim().take(200)
+            val raw = args.optJSONArray("options") ?: return@runCatching ""
+            val options = (0 until raw.length())
+                .mapNotNull { index -> raw.optString(index).trim().takeIf { it.isNotEmpty() }?.take(60) }
+                .take(6)
+            if (options.size < 2) return@runCatching ""
+            val json = JSONObject().put("question", question).put("options", JSONArray(options))
+            if (args.has("multi")) json.put("multi", args.optBoolean("multi", true))
+            json.toString()
+        }.getOrDefault("")
+
     val names = setOf(PRESENT)
 
     fun appendTo(tools: JSONArray) {

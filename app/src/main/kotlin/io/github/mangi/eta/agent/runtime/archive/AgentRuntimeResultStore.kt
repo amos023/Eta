@@ -2,6 +2,8 @@ package io.github.mangi.eta.agent.runtime.archive
 
 import android.content.Context
 import io.github.mangi.eta.agent.model.AgentContextSnapshot
+import io.github.mangi.eta.agent.model.catalog.AgentOptionsToolCatalog
+import org.json.JSONArray
 import io.github.mangi.eta.agent.model.AgentConversationCodec
 import io.github.mangi.eta.agent.model.provider.AgentModelClient
 import io.github.mangi.eta.data.db.EtaDatabase
@@ -109,8 +111,15 @@ internal object AgentRuntimeResultStore {
         )
     }
 
-    private fun RuntimeResultEntity.toDomain(): AgentRuntimeWire.CompletedRun =
-        AgentRuntimeWire.CompletedRun(
+    private fun RuntimeResultEntity.toDomain(): AgentRuntimeWire.CompletedRun {
+        val decodedTranscript = legacyCompatibleTranscript(
+            raw = transcriptJson,
+            ok = ok,
+            content = content,
+            reasoningContent = reasoningContent,
+        )
+        val recoveredOptionsJson = optionsFromTranscript(decodedTranscript)
+        return AgentRuntimeWire.CompletedRun(
             handoff = AgentRuntimeWire.EntryHandoff(
                 id = handoffId,
                 source = handoffSource,
@@ -126,15 +135,31 @@ internal object AgentRuntimeResultStore {
                 contextSnapshot = AgentContextSnapshot.decode(contextSnapshotJson),
                 operation = operation,
                 rewriteTargetMessageId = rewriteTargetMessageId,
-                transcript = legacyCompatibleTranscript(
-                    raw = transcriptJson,
-                    ok = ok,
-                    content = content,
-                    reasoningContent = reasoningContent,
-                ),
+                transcript = decodedTranscript,
+                optionsJson = recoveredOptionsJson,
             ),
             createdAt = createdAt,
         )
+    }
+
+    private fun optionsFromTranscript(
+        transcript: List<AgentModelClient.ConversationMessage>,
+    ): String {
+        transcript.asReversed().forEach { message ->
+            val callsJson = message.toolCallsJson
+            if (callsJson.isNullOrBlank()) return@forEach
+            runCatching {
+                val calls = JSONArray(callsJson)
+                for (i in calls.length() - 1 downTo 0) {
+                    val fn = calls.optJSONObject(i)?.optJSONObject("function") ?: continue
+                    if (fn.optString("name") != AgentOptionsToolCatalog.PRESENT) continue
+                    val payload = AgentOptionsToolCatalog.parsePayload(fn.optString("arguments"))
+                    if (payload.isNotEmpty()) return payload
+                }
+            }
+        }
+        return ""
+    }
 
     private fun legacyCompatibleTranscript(
         raw: String,
