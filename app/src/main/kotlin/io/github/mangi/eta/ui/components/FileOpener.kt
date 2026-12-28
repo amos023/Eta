@@ -1,7 +1,9 @@
 package io.github.mangi.eta.ui.components
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.webkit.MimeTypeMap
 import android.widget.Toast
@@ -41,16 +43,35 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 /**
  * 正文里出现的绝对路径打开器。
  *
- * 取得临时可读的 content:// URI 后交给系统选择器，由用户挑一个能接收的应用。
- * APK 单独走系统安装器。
+ * 已装第三方管理器时直接交给它：同时装 NP 与 MT 时优先 NP 管理器（`com.wn.app.np`），
+ * 只装了 MT 管理器（`bin.mt.plus`）就用 MT；两者都没装才弹系统「打开方式」选择器。
+ * APK 一律交给系统安装器。
  */
 internal object FileOpener {
+    /** 首选外部打开器：NP 管理器。 */
+    const val NP_PACKAGE = "com.wn.app.np"
+
+    /** 次选外部打开器：MT 管理器。 */
+    const val MT_PACKAGE = "bin.mt.plus"
+
+    /** 兼容旧名：默认打开器仍是 NP 管理器。 */
+    const val DEFAULT_PACKAGE = NP_PACKAGE
 
     fun open(context: Context, rawPath: String) {
         val path = rawPath.trim().trim('`', '"', '\'')
         val file = File(path)
         if (!file.exists()) {
             toast(context, "文件不存在：${file.name}")
+            return
+        }
+        val openers = installedOpeners(context)
+        if (file.isDirectory) {
+            // 目录交给文件管理器；ACTION_VIEW 对目录基本没有接收方。
+            for (pkg in openers) {
+                if (openWith(context, Uri.fromFile(file), "*/*", pkg)) return
+            }
+            if (openRequester(context, Uri.fromFile(file), "*/*")) return
+            toast(context, "没有可打开该目录的应用")
             return
         }
         val uri = try {
@@ -63,37 +84,67 @@ internal object FileOpener {
             return
         }
         val extension = file.extension.lowercase()
-        // APK 直接交给系统安装器，不弹系统选择器。
+        // APK 交给系统安装器，不走第三方管理器：指定包名会把它塞进管理器的界面里。
         if (extension == "apk") {
-            if (openInstaller(context, uri)) return
+            if (openWith(context, uri, "application/vnd.android.package-archive", null)) return
             toast(context, "没有可打开安装包的应用")
             return
         }
         val mime = context.contentResolver.getType(uri)
             ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
             ?: "*/*"
-        if (openWithChooser(context, uri, mime)) return
+        for (opener in openers) {
+            // 直接交给选中的管理器：系统会在包内按 MIME 匹配对应界面（NP 有各类预览页）。
+            if (openWith(context, uri, mime, opener)) return
+            if (opener == NP_PACKAGE && locateInManager(context, file)) return
+        }
+        // 两个管理器都没装，或管理器拒收该文件：交给系统选择器。
+        if (openRequester(context, uri, mime)) return
+        if (openWith(context, uri, mime, null)) return
         toast(context, "没有可打开该文件的应用")
     }
 
-    /** APK 直接唤起系统安装器，不经过选择器。 */
-    private fun openInstaller(context: Context, uri: Uri): Boolean = try {
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, "application/vnd.android.package-archive")
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-        context.startActivity(intent)
-        true
-    } catch (_: Throwable) {
-        false
+    /** 已安装的优选打开器：NP 优先，其次 MT；都没装返回空列表。 */
+    private fun installedOpeners(context: Context): List<String> = buildList {
+        if (isInstalled(context, NP_PACKAGE)) add(NP_PACKAGE)
+        if (isInstalled(context, MT_PACKAGE)) add(MT_PACKAGE)
     }
 
-    private fun openWithChooser(context: Context, uri: Uri, mime: String): Boolean = try {
+    private fun isInstalled(context: Context, pkg: String): Boolean = runCatching {
+        context.packageManager.getPackageInfo(pkg, PackageManager.PackageInfoFlags.of(0))
+        true
+    }.getOrDefault(false)
+
+    /** 最后一档：打开不了就让 NP 定位到文件所在位置，而不是只弹一句提示。 */
+    private fun locateInManager(context: Context, file: File): Boolean {
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            component = ComponentName(NP_PACKAGE, "player.normal.np.activity.NPLocateActivity")
+            setDataAndType(Uri.fromFile(file), "*/*")
+            putExtra("path", file.absolutePath)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return runCatching { context.startActivity(intent) }.isSuccess
+    }
+
+    /** 系统「打开方式」选择器。 */
+    private fun openRequester(context: Context, uri: Uri, mime: String): Boolean = try {
         val intent = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, mime)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         context.startActivity(Intent.createChooser(intent, null))
+        true
+    } catch (_: Throwable) {
+        false
+    }
+
+    private fun openWith(context: Context, uri: Uri, mime: String, pkg: String?): Boolean = try {
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, mime)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            if (!pkg.isNullOrBlank()) setPackage(pkg)
+        }
+        context.startActivity(intent)
         true
     } catch (_: Throwable) {
         false
