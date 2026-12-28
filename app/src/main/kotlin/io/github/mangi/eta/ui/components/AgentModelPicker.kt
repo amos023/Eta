@@ -7,8 +7,7 @@ import io.github.mangi.eta.data.repository.ProviderRepository
 import io.github.mangi.eta.data.repository.RuntimeConfigRepository
 import io.github.mangi.eta.data.repository.catalog.RemoteModelFetcher
 import io.github.mangi.eta.ui.screens.providers.RemoteModelImport
-import io.github.mangi.eta.ui.screens.providers.RemoteModelImportContent
-import top.yukonga.miuix.kmp.basic.TextButton
+import io.github.mangi.eta.ui.screens.providers.RemoteModelImportSheet
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.platform.LocalContext
@@ -672,12 +671,10 @@ internal fun ModelPickerSheetContent(
     var collapsedProviderIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var fetchingProviderIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var pendingImport by remember { mutableStateOf<RemoteModelImport?>(null) }
-    var importProviderName by remember { mutableStateOf("") }
-    var importSelection by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var isImporting by remember { mutableStateOf(false) }
     var deletedNotice by remember { mutableStateOf<String?>(null) }
     var retainedDeletedNotice by remember { mutableStateOf("") }
     val fetchScope = rememberCoroutineScope()
+    val isImportingInternalGuard = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
     val context = LocalContext.current
     val entries = remember(pickerState.providerGroups, query, providerFilter, followOption, collapsedProviderIds) {
         val followEntries = if (followOption != null && query.isBlank() && providerFilter == null) {
@@ -715,6 +712,14 @@ internal fun ModelPickerSheetContent(
     LaunchedEffect(listState) {
         snapshotFlow { query to providerFilter }.drop(1).collect { listState.scrollToItem(0) }
     }
+    // 拉取清理旧模型导致列表变短时，重置停在原处的滚动位置，避免底部残留空区；首次打开不影响定位选中模型。
+    var previousEntryCount by remember { mutableStateOf(entries.size) }
+    LaunchedEffect(entries.size, listState) {
+        if (entries.size < previousEntryCount) {
+            listState.scrollToItem(0)
+        }
+        previousEntryCount = entries.size
+    }
     val select = rememberConfirmedSelection(onSelectModel)
     val effectiveSelectedId = select.pending?.let { it.modelId } ?: selectedModelId
     val isFollowSelected = if (select.pending != null) {
@@ -725,90 +730,10 @@ internal fun ModelPickerSheetContent(
     val density = LocalDensity.current
     val sheetHeight = with(density) { LocalWindowInfo.current.containerSize.height.toDp() } * 0.68f
 
-    val importTarget = pendingImport
-    if (importTarget != null) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(sheetHeight)
-                .navigationBarsPadding(),
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 20.dp, end = 12.dp, top = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "$importProviderName · 选择模型",
-                    style = MiuixTheme.textStyles.body1,
-                    fontWeight = FontWeight.Medium,
-                    color = MiuixTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(
-                    text = "取消",
-                    onClick = { if (!isImporting) pendingImport = null },
-                    minWidth = 0.dp,
-                    minHeight = 32.dp,
-                    insideMargin = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                )
-            }
-            RemoteModelImportContent(
-                pending = importTarget,
-                selected = importSelection,
-                onSelectionChange = { importSelection = it },
-                confirmText = if (isImporting) {
-                    "正在添加…"
-                } else if (importSelection.isNotEmpty()) {
-                    "添加所选 (${importSelection.size})"
-                } else {
-                    stringResource(R.string.remote_model_import_pick_hint)
-                },
-                onConfirm = { adopted ->
-                    if (!isImporting) {
-                        isImporting = true
-                        fetchScope.launch {
-                            try {
-                                val (sync, removed) = withContext(Dispatchers.IO) {
-                                    val r = ModelRepository.syncRemoteCatalog(importTarget.catalog, adopted)
-                                    val n = deleteStaleModelsAfterPull(
-                                        importTarget.catalog.connection.id,
-                                        importTarget.catalog.models.map { it.modelId },
-                                    )
-                                    if (r.applied || n.isNotEmpty()) {
-                                        RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
-                                    }
-                                    r to n
-                                }
-                                if (removed.isNotEmpty()) {
-                                    retainedDeletedNotice = "已添加 ${sync.addedCount} 个模型。\n\n以下 ${removed.size} 个旧模型在远端已不存在，已一并删除：\n\n" +
-                                        removed.joinToString("\n")
-                                    deletedNotice = retainedDeletedNotice
-                                } else {
-                                    Toast.makeText(context, "已添加 ${sync.addedCount} 个模型", Toast.LENGTH_SHORT).show()
-                                }
-                                pendingImport = null
-                            } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                                throw cancelled
-                            } catch (throwable: Throwable) {
-                                val detail = throwable.message?.takeIf { it.isNotBlank() } ?: "保存失败"
-                                Toast.makeText(context, "添加失败：$detail", Toast.LENGTH_SHORT).show()
-                            } finally {
-                                isImporting = false
-                            }
-                        }
-                    }
-                },
-            )
-        }
-    } else {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(sheetHeight)
+            .heightIn(max = sheetHeight)
             .navigationBarsPadding(),
     ) {
         InputField(
@@ -852,7 +777,7 @@ internal fun ModelPickerSheetContent(
             state = listState,
             contentPadding = PaddingValues(top = 2.dp, bottom = 16.dp),
             modifier = Modifier
-                .weight(1f)
+                .weight(1f, fill = false)
                 .fillMaxWidth(),
         ) {
             if (entries.isEmpty()) {
@@ -888,7 +813,7 @@ internal fun ModelPickerSheetContent(
                                 fetchingProviderIds = fetchingProviderIds + providerId
                                 fetchScope.launch {
                                     try {
-                                        val (provider, catalog, candidates) = fetchProviderCatalogNow(providerId)
+                                        val (_, catalog, candidates) = fetchProviderCatalogNow(providerId)
                                         if (candidates.isEmpty()) {
                                             val removedNames = withContext(Dispatchers.IO) {
                                                 ModelRepository.syncRemoteCatalog(catalog, emptySet())
@@ -904,8 +829,6 @@ internal fun ModelPickerSheetContent(
                                                 Toast.makeText(context, "模型已是最新，无新增模型", Toast.LENGTH_SHORT).show()
                                             }
                                         } else {
-                                            importSelection = emptySet()
-                                            importProviderName = provider.name
                                             pendingImport = RemoteModelImport(catalog, candidates)
                                         }
                                     } catch (cancelled: kotlinx.coroutines.CancellationException) {
@@ -942,8 +865,45 @@ internal fun ModelPickerSheetContent(
             }
         }
     }
-    }
 
+    RemoteModelImportSheet(
+        pending = pendingImport,
+        onDismissRequest = { pendingImport = null },
+        onConfirm = { target, adopted ->
+            pendingImport = null
+            if (!isImportingInternalGuard.getAndSet(true)) {
+                fetchScope.launch {
+                    try {
+                        val (sync, removed) = withContext(Dispatchers.IO) {
+                            val r = ModelRepository.syncRemoteCatalog(target.catalog, adopted)
+                            val n = deleteStaleModelsAfterPull(
+                                target.catalog.connection.id,
+                                target.catalog.models.map { it.modelId },
+                            )
+                            if (r.applied || n.isNotEmpty()) {
+                                RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
+                            }
+                            r to n
+                        }
+                        if (removed.isNotEmpty()) {
+                            retainedDeletedNotice = "已添加 ${sync.addedCount} 个模型。\n\n以下 ${removed.size} 个旧模型在远端已不存在，已一并删除：\n\n" +
+                                removed.joinToString("\n")
+                            deletedNotice = retainedDeletedNotice
+                        } else {
+                            Toast.makeText(context, "已添加 ${sync.addedCount} 个模型", Toast.LENGTH_SHORT).show()
+                        }
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (throwable: Throwable) {
+                        val detail = throwable.message?.takeIf { it.isNotBlank() } ?: "保存失败"
+                        Toast.makeText(context, "添加失败：$detail", Toast.LENGTH_SHORT).show()
+                    } finally {
+                        isImportingInternalGuard.set(false)
+                    }
+                }
+            }
+        },
+    )
 
     TopLayer {
         GlassDialog(
