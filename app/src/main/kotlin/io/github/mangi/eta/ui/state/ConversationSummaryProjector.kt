@@ -27,13 +27,17 @@ internal class ConversationSummaryProjector(
 ) {
     // 内容匹配按（查询词, 会话状态引用）缓存：刷新摘要时未变化的会话不重复全文扫描。
     private val contentMatchCache = mutableMapOf<String, ContentMatchCacheEntry>()
+    /** 执行中会话的冻结排序时间，结束后自动移除。 */
+    private val frozenOrderTimestamps = mutableMapOf<String, Long>()
 
     fun clearCache() {
         contentMatchCache.clear()
+        frozenOrderTimestamps.clear()
     }
 
     fun evict(conversationId: String) {
         contentMatchCache.remove(conversationId)
+        frozenOrderTimestamps.remove(conversationId)
     }
 
     fun project(
@@ -50,8 +54,14 @@ internal class ConversationSummaryProjector(
             .sortedWith(
                 compareByDescending<Map.Entry<String, AgentChatHomeUiState>> { (id, _) ->
                     id in pinnedIds
-                }.thenByDescending { (id, _) ->
-                    updatedAt[id] ?: 0L
+                }.thenByDescending { (id, state) ->
+                    // 执行中的会话冻结排序权重：流式输出会不断刷新时间戳，不冻结就会上下跳动。
+                    if (state.isStreaming) {
+                        frozenOrderTimestamps.getOrPut(id) { updatedAt[id] ?: 0L }
+                    } else {
+                        frozenOrderTimestamps.remove(id)
+                        updatedAt[id] ?: 0L
+                    }
                 },
             )
             .map { (id, state) ->

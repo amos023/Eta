@@ -411,7 +411,7 @@ internal fun ConversationPanePanel(
                             if (!isSearching) {
                                 item(key = "section-projects") {
                                     PaneSectionHeader(
-                                        label = "分组",
+                                        label = "项目",
                                         isFirstSection = visibleProactiveInbox.isEmpty(),
                                         hasShortcutsAbove = false,
                                         collapsible = !selectionMode,
@@ -1024,10 +1024,8 @@ private fun PaneProjectRow(
     val hapticFeedback = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val moreAnchor = rememberGlassPopupAnchor()
     var showMenu by remember { mutableStateOf(false) }
     var rowBounds by remember { mutableStateOf(Rect.Zero) }
-    val showMoreButton = true
     val pressAlpha by animateFloatAsState(
         targetValue = if (isPressed && enabled) {
             if (isDark) 0.06f else 0.045f
@@ -1049,7 +1047,6 @@ private fun PaneProjectRow(
     )
     val actionTint = colors.onSurfaceVariantActions
     val summaryColor = colors.onSurfaceVariantSummary
-    val moreLabel = stringResource(R.string.action_more)
     val newChatLabel = stringResource(R.string.project_new_chat_desc, project.name)
 
     Box(
@@ -1079,8 +1076,8 @@ private fun PaneProjectRow(
         ) {
             Text(
                 text = project.name,
-                style = MiuixTheme.textStyles.body1.copy(fontSize = 17.sp),
-                fontWeight = FontWeight.Bold,
+                style = MiuixTheme.textStyles.body1.copy(fontSize = 19.sp),
+                fontWeight = FontWeight.Normal,
                 color = colors.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -1101,28 +1098,6 @@ private fun PaneProjectRow(
                     .graphicsLayer { rotationZ = chevronRotation },
                 tint = summaryColor,
             )
-            Box(
-                modifier = Modifier
-                    .glassPopupAnchor(anchor = moreAnchor, cornerRadius = 14.dp)
-                    .size(26.dp)
-                    .clip(CircleShape)
-                    .clickable(
-                        enabled = enabled,
-                        role = Role.Button,
-                        onClickLabel = moreLabel,
-                        onClick = { showMenu = true },
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    painter = rememberSymbolPainter(MiuixIcons.Symbol.More),
-                    contentDescription = moreLabel,
-                    modifier = Modifier
-                        .size(17.dp)
-                        .glassPopupAnchorContent(moreAnchor),
-                    tint = actionTint,
-                )
-            }
             Box(
                 modifier = Modifier
                     .size(26.dp)
@@ -1336,7 +1311,6 @@ private fun ConversationHistoryRow(
         pressColor = if (isDark) Color.White else Color.Black,
         pressAlpha = if (isPressed || !selected) pressAlpha else 0f,
     )
-    val groupCardColor = conversationPaneCardColor()
     val groupCorner = 14.dp
     val groupShape = RoundedCornerShape(
         topStart = if (groupFirst) groupCorner else 0.dp,
@@ -1347,14 +1321,19 @@ private fun ConversationHistoryRow(
     val finalRowBackground = if (inProjectGroup) {
         val overlay = activeColor.copy(alpha = activeColor.alpha * highlightAlpha.coerceIn(0f, 1f))
         val press = (if (isDark) Color.White else Color.Black).copy(alpha = pressAlpha.coerceIn(0f, 1f))
-        press.compositeOver(overlay.compositeOver(groupCardColor))
+        press.compositeOver(overlay)
     } else {
         rowBackground
     }
-    val rowModifier = if (inProjectGroup) {
+    val rowModifier = if (inProjectGroup && groupFirst != groupLast) {
         Modifier
             .clip(groupShape)
             .background(finalRowBackground, groupShape)
+    } else if (inProjectGroup) {
+        Modifier.squircleSurface(
+            color = finalRowBackground,
+            cornerRadius = ConversationPanelMetrics.RowCornerRadius,
+        )
     } else {
         Modifier.squircleSurface(
             color = finalRowBackground,
