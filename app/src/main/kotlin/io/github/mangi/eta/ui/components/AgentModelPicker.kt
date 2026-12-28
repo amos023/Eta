@@ -948,6 +948,7 @@ internal fun ModelPickerSheetContent(
     TopLayer {
         GlassDialog(
             show = deletedNotice != null,
+            backdrop = currentGlassOverlayBackdrop(),
             title = "已删除过期旧模型",
             summary = retainedDeletedNotice,
             onDismissRequest = { deletedNotice = null },
