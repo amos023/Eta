@@ -44,11 +44,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.model.catalog.AgentTaskChecklistToolCatalog
 import io.github.mangi.eta.agent.model.catalog.TaskChecklistItem
 import io.github.mangi.eta.agent.model.catalog.TaskChecklistState
 import io.github.mangi.eta.agent.model.catalog.TaskItemStatus
+import io.github.mangi.eta.ui.components.StatusSuccess
 import io.github.mangi.eta.ui.model.AgentChatMessageUi
 import io.github.mangi.eta.ui.model.ToolActivityMessageUi
 import io.github.mangi.eta.ui.model.ToolActivityStatusUi
@@ -156,8 +158,11 @@ internal fun TaskChecklistCard(
                     stiffness = Spring.StiffnessMediumLow,
                 ),
             ),
-            exit = fadeOut(tween(110)) + shrinkVertically(
-                animationSpec = tween(160),
+            exit = fadeOut(tween(220)) + shrinkVertically(
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMediumLow,
+                ),
             ),
         ) {
             Column(
@@ -226,27 +231,32 @@ internal fun AgentTaskChecklistDockCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .height(40.dp)
                 .clip(RoundedCornerShape(ChecklistCornerRadius))
                 .clickable { expanded = !expanded }
-                .padding(horizontal = 14.dp, vertical = 11.dp),
+                .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TaskChecklistGlyphIcon(color = colors.primary)
-            Spacer(modifier = Modifier.width(9.dp))
+            Spacer(modifier = Modifier.width(10.dp))
             Text(
                 text = summaryText,
-                style = MiuixTheme.textStyles.body1,
-                fontWeight = FontWeight.SemiBold,
+                style = MiuixTheme.textStyles.footnote1.copy(
+                    fontSize = 14.sp,
+                    lineHeight = 18.sp,
+                    fontWeight = FontWeight.Normal,
+                ),
+                fontWeight = FontWeight.Normal,
                 color = colors.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            Spacer(modifier = Modifier.width(10.dp))
+            Spacer(modifier = Modifier.width(8.dp))
             Box(
                 modifier = Modifier
-                    .width(64.dp)
-                    .height(7.dp)
+                    .width(36.dp)
+                    .height(5.dp)
                     .clip(CircleShape)
                     .background(colors.onSurface.copy(alpha = 0.12f)),
             ) {
@@ -254,7 +264,7 @@ internal fun AgentTaskChecklistDockCard(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth(progress.coerceIn(0f, 1f))
-                            .height(7.dp)
+                            .height(5.dp)
                             .clip(CircleShape)
                             .background(progressFill),
                     )
@@ -265,7 +275,7 @@ internal fun AgentTaskChecklistDockCard(
                 painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronForward),
                 contentDescription = null,
                 modifier = Modifier
-                    .size(18.dp)
+                    .size(14.dp)
                     .graphicsLayer { rotationZ = chevronRotation },
                 tint = colors.onSurfaceVariantSummary,
             )
@@ -279,8 +289,11 @@ internal fun AgentTaskChecklistDockCard(
                     stiffness = Spring.StiffnessMediumLow,
                 ),
             ),
-            exit = fadeOut(tween(110)) + shrinkVertically(
-                animationSpec = tween(160),
+            exit = fadeOut(tween(220)) + shrinkVertically(
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMediumLow,
+                ),
             ),
         ) {
             Column(
@@ -299,8 +312,8 @@ internal fun AgentTaskChecklistDockCard(
 /** 左侧蓝色双勾清单图标（与设计图一致，自绘保证与主题色同步）。 */
 @Composable
 private fun TaskChecklistGlyphIcon(color: Color) {
-    Canvas(modifier = Modifier.size(22.dp)) {
-        val stroke = 2.dp.toPx()
+    Canvas(modifier = Modifier.size(14.dp)) {
+        val stroke = 1.7.dp.toPx()
         val w = size.width
         val h = size.height
         fun drawRow(cy: Float) {
@@ -369,7 +382,7 @@ private fun TaskStepIndicator(status: TaskItemStatus) {
     val inProgress = status == TaskItemStatus.IN_PROGRESS
     val background by animateColorAsState(
         targetValue = when {
-            completed -> colors.primary.copy(alpha = 0.16f)
+            completed -> StatusSuccess.copy(alpha = 0.16f)
             inProgress -> colors.primary.copy(alpha = 0.22f)
             else -> Color.Transparent
         },
@@ -411,7 +424,7 @@ private fun TaskStepIndicator(status: TaskItemStatus) {
                 modifier = Modifier
                     .size(10.dp)
                     .graphicsLayer { alpha = okAlpha },
-                tint = colors.primary,
+                tint = StatusSuccess,
             )
         }
         if (dotAlpha > 0f) {
