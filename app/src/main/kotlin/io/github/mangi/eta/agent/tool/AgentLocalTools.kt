@@ -16,6 +16,7 @@ import io.github.mangi.eta.agent.mind.MindToolsExecutor
 import io.github.mangi.eta.agent.model.AgentScreenObservationContract
 import io.github.mangi.eta.agent.model.catalog.AgentFileToolCatalog
 import io.github.mangi.eta.agent.model.catalog.AgentOptionsToolCatalog
+import io.github.mangi.eta.agent.model.catalog.AgentTaskChecklistToolCatalog
 import io.github.mangi.eta.agent.model.catalog.AgentMindToolCatalog
 import io.github.mangi.eta.agent.model.catalog.AgentPhoneToolCatalog
 import io.github.mangi.eta.agent.model.catalog.AgentTerminalToolCatalog
@@ -361,6 +362,9 @@ internal class AgentLocalTools(
                 "memory_get" -> textResult(memoryGet(args))
                 "memory_write" -> textResult(memoryWrite(args))
                 AgentOptionsToolCatalog.PRESENT -> textResult(presentOptions(args))
+                AgentTaskChecklistToolCatalog.NAME -> textResult(
+                    AgentTaskChecklistToolCatalog.resultJson(AgentTaskChecklistToolCatalog.parseArguments(toolCall.argumentsJson.ifBlank { "{}" })),
+                )
                 in AgentMindToolCatalog.names -> textResult(mindTools.execute(effectiveName, args))
                 "skills_list" -> textResult(skillTools.list(args))
                 "skills_read" -> textResult(skillTools.read(args))

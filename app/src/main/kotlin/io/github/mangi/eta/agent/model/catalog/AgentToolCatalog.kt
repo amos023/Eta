@@ -24,6 +24,7 @@ internal object AgentToolCatalog {
         capabilities.project(JSONArray().also { tools ->
             AgentContextAppToolCatalog.appendTo(tools)
             AgentOptionsToolCatalog.appendTo(tools)
+            AgentTaskChecklistToolCatalog.appendTo(tools)
             AgentContextAppToolCatalog.appendAppFunctions(
                 tools = tools,
                 allowList = deviceDirectTools,

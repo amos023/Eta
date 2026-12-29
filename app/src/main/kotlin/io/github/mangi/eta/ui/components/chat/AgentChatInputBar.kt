@@ -160,6 +160,7 @@ internal fun AgentChatInputBar(
     pendingImages: List<PendingImageUi>,
     pendingFileReferences: List<PendingFileReferenceUi>,
     queuedMessages: List<QueuedMessageUi> = emptyList(),
+    taskChecklist: Pair<String, io.github.mangi.eta.agent.model.catalog.TaskChecklistState>? = null,
     inputSyncVersion: Int = 0,
     focusInputOnSync: Boolean = true,
     isEditingMessage: Boolean,
@@ -274,6 +275,15 @@ internal fun AgentChatInputBar(
             },
     ) {
         if (recognitionEnabled) SpeechInputFeedback(dictation, holdCancelling = holdCancelling)
+        val checklistPair = taskChecklist
+        if (checklistPair != null) {
+            AgentTaskChecklistDockCard(
+                sourceId = checklistPair.first,
+                checklist = checklistPair.second,
+                isStreaming = isStreaming,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+        }
         AnimatedVisibility(
             visible = queuedMessages.isNotEmpty(),
             enter = fadeIn(tween(160)) + expandVertically(

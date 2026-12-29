@@ -580,6 +580,7 @@ private fun AgentChatScaffold(
                 bottomBar = {
                     val isStreamingReplyText = isStreaming && visibleMessages.lastOrNull() is AgentMessageUi
                     AgentChatBottomBar(
+                        taskChecklist = remember(visibleMessages) { activeTaskChecklistFromMessages(visibleMessages) },
                         conversationKey = conversationKey,
                         input = input,
                         imeAvoidanceEnabled = !isDrawerOpen,
@@ -1544,6 +1545,7 @@ internal fun AgentChatBottomBar(
     pendingImages: List<PendingImageUi>,
     pendingFileReferences: List<PendingFileReferenceUi>,
     queuedMessages: List<QueuedMessageUi>,
+    taskChecklist: Pair<String, io.github.mangi.eta.agent.model.catalog.TaskChecklistState>? = null,
     inputSyncVersion: Int,
     focusInputOnSync: Boolean,
     messageEdit: MessageEditUiState?,
@@ -1642,6 +1644,7 @@ internal fun AgentChatBottomBar(
                         .padding(top = 12.dp, start = 14.dp, end = 14.dp, bottom = 10.dp),
                 ) {
                     AgentChatInputBar(
+                        taskChecklist = taskChecklist,
                         conversationKey = conversationKey,
                         input = input,
                         isCompacting = isCompacting,

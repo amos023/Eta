@@ -139,6 +139,19 @@ internal fun ToolActivityRow(
         )
         return
     }
+    if (message.toolName == io.github.mangi.eta.agent.model.catalog.AgentTaskChecklistToolCatalog.NAME) {
+        val checklist = remember(message.command) {
+            io.github.mangi.eta.agent.model.catalog.AgentTaskChecklistToolCatalog.decode(message.command)
+        }
+        if (checklist != null) {
+            TaskChecklistCard(
+                message = message,
+                checklist = checklist,
+                modifier = modifier,
+            )
+            return
+        }
+    }
     var expanded by rememberSaveable(message.id) { mutableStateOf(false) }
     var showFileSheet by rememberSaveable(message.id) { mutableStateOf(false) }
     val onExpandItem = LocalOnChatItemExpand.current

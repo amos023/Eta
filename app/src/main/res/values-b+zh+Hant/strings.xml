@@ -1746,4 +1746,9 @@
   <string name="magpie_err_max_tasks_reached">背景守護任務數量已達上限，無法自動啟動本機 Magpie 閘道，請先停止部分背景任務。</string>
   <string name="magpie_err_auto_start_failed">自動啟動本機 Magpie 閘道失敗，請於 Linux 工具環境 → Magpie 中檢視狀態與日誌。</string>
 
+  <string name="task_checklist_tool_title">任務清單</string>
+  <string name="task_checklist_progress_title">任務清單 · %1$d/%2$d</string>
+  <string name="task_checklist_dock_done">%1$d/%2$d · 全部完成</string>
+  <string name="task_checklist_dock_doing">%1$d/%2$d · 正在：%3$s</string>
+  <string name="trace_arg_task_checklist">任務清單</string>
 </resources>

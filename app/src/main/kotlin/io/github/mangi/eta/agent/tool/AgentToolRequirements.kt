@@ -44,7 +44,7 @@ internal object AgentToolRequirements {
             "mind_read", "mind_update", "mind_write_brief", "mind_forget",
             "skills_list", "skills_read", "skills_read_resource", "skills_list_curated",
             "skills_inspect_github", "skills_install_from_github",
-            "generate_image", "present_options",
+            "generate_image", "present_options", "task_checklist",
         )
         register(
             RootRequirement.PARTIAL,

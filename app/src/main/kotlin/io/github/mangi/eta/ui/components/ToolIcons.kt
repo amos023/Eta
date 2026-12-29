@@ -15,6 +15,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Edit
 import top.yukonga.miuix.kmp.icon.symbol.File
 import top.yukonga.miuix.kmp.icon.symbol.Folder
 import top.yukonga.miuix.kmp.icon.symbol.Forward
+import top.yukonga.miuix.kmp.icon.symbol.MultiSelect
 import top.yukonga.miuix.kmp.icon.symbol.GlobalVpn
 import top.yukonga.miuix.kmp.icon.symbol.GridView
 import top.yukonga.miuix.kmp.icon.symbol.HapticIntensity
@@ -53,6 +54,7 @@ import top.yukonga.miuix.kmp.symbol.VariableSymbol
 
 internal fun iconForTool(toolId: String): VariableSymbol = when (toolId) {
     "present_options" -> MiuixIcons.Symbol.Forward
+    "task_checklist" -> MiuixIcons.Symbol.MultiSelect
     "observe", "observe_screen" -> MiuixIcons.Symbol.Scan
     "click", "tap", "tap_element" -> MiuixIcons.Symbol.HapticIntensity
     "tap_area" -> MiuixIcons.Symbol.Location

@@ -1873,4 +1873,9 @@
   <string name="magpie_err_max_tasks_reached">Background daemon task limit reached. Stop an unused background task before starting local Magpie.</string>
   <string name="magpie_err_auto_start_failed">Failed to auto-start local Magpie gateway. Check its status and logs in Linux environment → Magpie.</string>
 
+  <string name="task_checklist_tool_title">Task checklist</string>
+  <string name="task_checklist_progress_title">Task checklist · %1$d/%2$d</string>
+  <string name="task_checklist_dock_done">%1$d/%2$d · All steps completed</string>
+  <string name="task_checklist_dock_doing">%1$d/%2$d · Doing: %3$s</string>
+  <string name="trace_arg_task_checklist">Task checklist</string>
 </resources>

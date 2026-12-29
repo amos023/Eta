@@ -1849,4 +1849,9 @@
   <string name="magpie_err_max_tasks_reached">后台守护任务数量已达上限，无法自动启动本机 Magpie 网关，请先停止部分后台任务。</string>
   <string name="magpie_err_auto_start_failed">自动启动本机 Magpie 网关失败，请在 Linux 工具环境 → Magpie 中查看状态与日志。</string>
 
+  <string name="task_checklist_tool_title">任务清单</string>
+  <string name="task_checklist_progress_title">任务清单 · %1$d/%2$d</string>
+  <string name="task_checklist_dock_done">%1$d/%2$d · 全部完成</string>
+  <string name="task_checklist_dock_doing">%1$d/%2$d · 正在：%3$s</string>
+  <string name="trace_arg_task_checklist">任务清单</string>
 </resources>

@@ -16,6 +16,7 @@ import io.github.mangi.eta.agent.model.catalog.AgentConversationToolCatalog
 import io.github.mangi.eta.agent.model.catalog.AgentFileToolCatalog
 import io.github.mangi.eta.agent.model.catalog.AgentPhoneToolCatalog
 import io.github.mangi.eta.agent.model.catalog.AgentTerminalToolCatalog
+import io.github.mangi.eta.agent.model.catalog.AgentTaskChecklistToolCatalog
 import io.github.mangi.eta.agent.model.provider.AgentModelClient
 import io.github.mangi.eta.agent.terminal.files.FileActivityPayload
 import io.github.mangi.eta.agent.tool.AgentConsolidatedTools
@@ -35,6 +36,11 @@ internal class AgentTraceFormatter {
             CONSOLIDATED_FALLBACK_LABELS[toolCall.name]?.let { return it.resolve() }
         }
         return when (toolCall.name) {
+            AgentTaskChecklistToolCatalog.NAME -> {
+                val st = AgentTaskChecklistToolCatalog.parseArguments(toolCall.argumentsJson)
+                val baseLabel = AppStrings.get(R.string.trace_arg_task_checklist, "任务清单")
+                if (st != null) "$baseLabel · ${st.completed}/${st.total}" else baseLabel
+            }
             BROWSER_TOOL_NAME -> summarizeBrowserArguments(toolCall.argumentsJson)
             "web_search" -> AppStrings.get(R.string.trace_arg_web_search, "搜索网页")
             "fetch_url" -> summarizeFetchArguments(toolCall.argumentsJson)
@@ -158,7 +164,11 @@ internal class AgentTraceFormatter {
 
     /** 命令以脱敏后的用户可见投影进入运行轨迹；日志仍只记录长度。 */
     fun displayCommand(toolCall: AgentModelClient.ToolCall): String? =
-        if (toolCall.name == AgentSubagentToolCatalog.TOOL_NAME) {
+        if (toolCall.name == AgentTaskChecklistToolCatalog.NAME) {
+            AgentTaskChecklistToolCatalog.parseArguments(toolCall.argumentsJson)
+                ?.let(AgentTaskChecklistToolCatalog::encode)
+                ?.takeIf { it.length <= MAX_DISPLAY_COMMAND_CHARS }
+        } else if (toolCall.name == AgentSubagentToolCatalog.TOOL_NAME) {
             SubagentActivitySnapshot.initialFromArguments(toolCall.argumentsJson)?.encodeForWire()
         } else if (toolCall.name == ImageGenToolCatalog.TOOL_NAME) {
             GeneratedImageActivityPayload.initialFromArguments(toolCall.argumentsJson)?.encode()

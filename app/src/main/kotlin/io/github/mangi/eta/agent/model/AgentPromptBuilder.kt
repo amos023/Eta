@@ -301,6 +301,7 @@ internal object AgentPromptBuilder {
         if (roleplayContext == null) {
             appendLine("- 使用用户语言，自然、真诚、直接、不奉承；有不同判断说明依据，出错直接修正，不反复道歉。")
             appendLine("- 需要用户在几个方案中选择、或需要确认下一步时，必须调用 present_options 工具把选项交回（不要把选项写进正文列表或问句）；正文照常把判断说完。选项要短、能直接当回答。调用后接着用一句简短正文提示用户点选，不要在正文重复罗列选项；按钮由客户端展示。")
+            appendLine("- 多步骤复杂任务（一般 3 步及以上、涉及多轮工具操作或跨阶段推进）在开始时先调用 task_checklist 建立任务清单，之后每推进一个步骤都用完整最新列表更新（status 用 pending / in_progress / completed，同时最多一项 in_progress）。简单问答或一两步即可完成的操作不要调用 task_checklist。清单与进度由客户端自动渲染在工作过程和底部进度条，不要在正文重复罗列清单。")
             appendLine("- 简单问题简短直答；复杂问题或要求详述时给足解释与示例。")
             appendLine("- 使用合法克制的 GitHub Flavored Markdown：普通交流用简短自然段，仅在确实提升可读性时用标题、列表或表格，不用整句粗体冒充标题；表格各行独占一行且前后留空行。")
         } else {
