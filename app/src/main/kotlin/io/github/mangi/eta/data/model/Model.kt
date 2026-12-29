@@ -1,5 +1,6 @@
 package io.github.mangi.eta.data.model
 
+import io.github.mangi.eta.data.provider.OfficialModelCatalog
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -35,6 +36,7 @@ data class Model(
 ) {
     val effectiveContextWindow: Int?
         get() = contextWindowOverride ?: contextWindow
+            ?: OfficialModelCatalog.contextWindowForModelId(modelId)
 
     val effectiveMaxOutputTokens: Int?
         get() = maxOutputTokensOverride ?: maxOutputTokens

@@ -17,6 +17,8 @@ import io.github.mangi.eta.EtaApp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.data.model.ConversationTitleSettings
 import io.github.mangi.eta.data.model.ReasoningEffort
+import io.github.mangi.eta.ui.components.localizedLabel
+import io.github.mangi.eta.ui.components.reasoningEffortLabelMap
 import io.github.mangi.eta.data.model.enabledModel
 import io.github.mangi.eta.data.repository.ProviderRepository
 import io.github.mangi.eta.data.repository.RuntimeConfigRepository
@@ -81,12 +83,13 @@ internal fun ConversationTitleSettingsScreen(
     }
     val autoMinimalLabel = stringResource(R.string.conversation_title_settings_reasoning_auto_minimal)
     val providerDefaultLabel = stringResource(R.string.conversation_title_settings_reasoning_provider_default)
-    val effortLabels = remember(effortOptions, autoMinimalLabel, providerDefaultLabel) {
+    val levelLabels = reasoningEffortLabelMap()
+    val effortLabels = remember(effortOptions, autoMinimalLabel, providerDefaultLabel, levelLabels) {
         effortOptions.map { effort ->
             when (effort) {
                 null -> autoMinimalLabel
                 ReasoningEffort.DEFAULT -> providerDefaultLabel
-                else -> effort.displayName
+                else -> levelLabels[effort] ?: effort.displayName
             }
         }
     }

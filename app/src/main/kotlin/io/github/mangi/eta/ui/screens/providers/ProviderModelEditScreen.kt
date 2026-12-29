@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -41,7 +42,9 @@ import io.github.mangi.eta.data.model.Model
 import io.github.mangi.eta.data.model.ModelReasoningCapabilities
 import io.github.mangi.eta.data.model.ProviderSetting
 import io.github.mangi.eta.data.model.ReasoningEffort
+import io.github.mangi.eta.ui.components.localizedLabel
 import io.github.mangi.eta.data.provider.GeminiModelCapabilities
+import io.github.mangi.eta.data.provider.OfficialModelCatalog
 import io.github.mangi.eta.data.provider.effectiveProtocol
 import io.github.mangi.eta.data.provider.supportsModelProtocolOverride
 import io.github.mangi.eta.data.repository.ModelRepository
@@ -56,6 +59,7 @@ import io.github.mangi.eta.ui.components.TopBarActionButton
 import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
 import io.github.mangi.eta.ui.model.formatCompactTokenCount
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
@@ -79,6 +83,32 @@ private val editableReasoningEfforts = listOf(
     ReasoningEffort.XHIGH,
     ReasoningEffort.MAX,
 )
+
+/**
+ * 按当前模型 ID 与供应商配置解析模型自身的自动思考能力。
+ * 数据库里还没存 `reasoningCapabilities` 的手动添加模型，也会按内置目录/家族规则解析出对应档位。
+ */
+internal fun resolveModelAutoReasoningCapabilities(
+    provider: ProviderSetting,
+    model: Model,
+    modelId: String,
+): ModelReasoningCapabilities {
+    val effectiveModelId = modelId.trim().ifBlank { model.modelId }
+    val probeModel = model.copy(
+        modelId = effectiveModelId,
+        reasoning = true,
+        reasoningOverride = null,
+        reasoningCapabilitiesOverride = null,
+    )
+    val resolved = RuntimeConfigRepository.reasoningCapabilities(provider, probeModel)
+    if (!resolved?.supportedEfforts.isNullOrEmpty()) return resolved!!
+    // custom 网关的 sourceType 命中不了按品牌分区的目录分支，再跨目录按模型 ID（含日期快照后缀）兜底。
+    val presetCaps = OfficialModelCatalog.presetModelFor(effectiveModelId)
+        ?.takeIf { it.reasoning != false }
+        ?.reasoningCapabilities
+        ?.takeIf { it.supportedEfforts.isNotEmpty() }
+    return presetCaps ?: resolved ?: model.effectiveReasoningCapabilities ?: ModelReasoningCapabilities()
+}
 
 @Composable
 internal fun ProviderModelEditScreen(
@@ -199,8 +229,8 @@ private fun ProviderModelEditContent(
         TextFieldState(initialModel.normalizedBaseUrlOverride.orEmpty())
     }
     val contextWindowState = remember(formKey) {
-        // 早先拉取、未写入窗口的模型也带着远端标注，打开编辑时直接预填。
-        TextFieldState((initialModel.contextWindowOverride ?: initialModel.contextWindow)?.toString().orEmpty())
+        // 早先拉取、未写入窗口的模型也带着远端标注，打开编辑时直接预填；手动模型再查跨目录预设。
+        TextFieldState(initialModel.effectiveContextWindow?.toString().orEmpty())
     }
     val maxOutputTokensState = remember(formKey) {
         TextFieldState(initialModel.effectiveMaxOutputTokens?.toString().orEmpty())
@@ -216,18 +246,52 @@ private fun ProviderModelEditContent(
             if (nativeGemini) {
                 initialModel.reasoningOverride ?: initialCapabilities?.supportedEfforts.orEmpty().isNotEmpty()
             } else {
-                initialModel.supportsReasoning
+                initialModel.supportsReasoning ||
+                    (!initialModel.reasoningOverride.let { it == false } &&
+                        resolveModelAutoReasoningCapabilities(provider, initialModel, initialModel.modelId)
+                            .supportedEfforts.isNotEmpty())
             },
         )
     }
     var selectedEffortWires by rememberSaveable(formKey) {
         mutableStateOf(
-            (initialCapabilities?.selectableEfforts?.toSet().orEmpty() + ReasoningEffort.DEFAULT)
+            resolveModelAutoReasoningCapabilities(provider, initialModel, modelIdState.text.toString())
+                .selectableEfforts
+                .let { it.toSet() + ReasoningEffort.DEFAULT }
                 .map { it.wireValue },
         )
     }
     val selectedReasoningEfforts = remember(selectedEffortWires) {
         selectedEffortWires.mapNotNull(ReasoningEffort::fromWireValue).toSet() + ReasoningEffort.DEFAULT
+    }
+
+    var autoContextFilledId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(formKey, provider, nativeGemini) {
+        snapshotFlow { modelIdState.text.toString() }
+            .distinctUntilChanged()
+            .collect { rawModelId ->
+                val trimmed = rawModelId.trim()
+                if (trimmed.isEmpty() || reasoningOverrideActive) return@collect
+                val preset = OfficialModelCatalog.presetModelFor(trimmed)
+                val autoCaps = resolveModelAutoReasoningCapabilities(provider, initialModel, trimmed)
+                val supportsThinking = preset?.reasoning == true || autoCaps.supportedEfforts.isNotEmpty()
+                if (supportsThinking) {
+                    // 新增或尚未手动改过思考开关的模型：识别到支持思考就自动打开并填上对应档位。
+                    reasoningEnabled = true
+                    selectedEffortWires = (autoCaps.selectableEfforts.toSet() + ReasoningEffort.DEFAULT)
+                        .map { it.wireValue }
+                }
+                val currentContextText = contextWindowState.text.toString().trim()
+                val presetWindow = OfficialModelCatalog.contextWindowForModelId(trimmed)
+                if (presetWindow != null &&
+                    (currentContextText.isEmpty() || autoContextFilledId != null)
+                ) {
+                    contextWindowState.setTextAndPlaceCursorAtEnd(presetWindow.toString())
+                    autoContextFilledId = trimmed
+                } else if (currentContextText.isEmpty() && preset == null) {
+                    autoContextFilledId = null
+                }
+            }
     }
 
     var customBodyJson by rememberSaveable(formKey) {
@@ -312,27 +376,44 @@ private fun ProviderModelEditContent(
         } else {
             initialModel.reasoning == true
         }
-        selectedEffortWires = (automaticCapabilities?.selectableEfforts?.toSet().orEmpty() + ReasoningEffort.DEFAULT)
-            .map { it.wireValue }
+        val selected = resolveModelAutoReasoningCapabilities(
+            provider,
+            initialModel,
+            modelIdState.text.toString(),
+        ).selectableEfforts
+        selectedEffortWires = (selected.toSet() + ReasoningEffort.DEFAULT).map { it.wireValue }
     }
 
-    fun buildUpdatedModel(): Model = initialModel.copy(
+    fun buildUpdatedModel(): Model {
+        val buildAutoCaps = resolveModelAutoReasoningCapabilities(provider, initialModel, modelIdState.text.toString())
+        return initialModel.copy(
         displayName = displayNameState.text.toString().trim(),
         modelId = modelIdState.text.toString().trim(),
         apiProtocolOverride = if (allowProtocolOverride) protocolOverride?.wireId else initialModel.apiProtocolOverride,
         baseUrlOverride = if (allowProtocolOverride) rawBaseUrlOverride.takeIf(String::isNotEmpty) else initialModel.baseUrlOverride,
+        contextWindow = initialModel.contextWindow
+            ?: OfficialModelCatalog.contextWindowForModelId(modelIdState.text.toString()),
         contextWindowOverride = contextText.trim().takeIf(String::isNotEmpty)?.toInt(),
         maxOutputTokensOverride = maxOutputValue?.takeUnless { it == initialModel.maxOutputTokens },
+        reasoning = if (reasoningEnabled) true else initialModel.reasoning,
+        reasoningCapabilities = if (reasoningEnabled && !reasoningOverrideActive) {
+            initialModel.reasoningCapabilities ?: buildAutoCaps.takeIf { it.supportedEfforts.isNotEmpty() }
+        } else {
+            initialModel.reasoningCapabilities
+        },
         reasoningOverride = reasoningEnabled.takeIf { reasoningOverrideActive },
         reasoningCapabilitiesOverride = if (reasoningOverrideActive && reasoningEnabled) {
             val canDisable = !nativeGemini && ReasoningEffort.OFF in selectedReasoningEfforts
-            (initialModel.effectiveReasoningCapabilities ?: ModelReasoningCapabilities()).copy(
+            val autoCaps = resolveModelAutoReasoningCapabilities(
+                provider,
+                initialModel,
+                modelIdState.text.toString(),
+            )
+            autoCaps.copy(
                 supportedEfforts = availableEfforts.filter { effort ->
                     effort != ReasoningEffort.OFF && effort in selectedReasoningEfforts
                 },
-                defaultEffort = initialModel.effectiveReasoningCapabilities
-                    ?.defaultEffort
-                    ?.takeIf { it in selectedReasoningEfforts },
+                defaultEffort = autoCaps.defaultEffort?.takeIf { it in selectedReasoningEfforts },
                 defaultEnabled = true,
                 mandatory = !canDisable,
                 canDisable = canDisable,
@@ -340,8 +421,9 @@ private fun ProviderModelEditContent(
         } else {
             null
         },
-        customBody = (customBodyParsed as? CustomBodyFilter.ParseResult.Valid)?.entries ?: initialModel.customBody,
-    )
+            customBody = (customBodyParsed as? CustomBodyFilter.ParseResult.Valid)?.entries ?: initialModel.customBody,
+        )
+    }
 
     val onSave: () -> Unit = {
         if (canSave) {
@@ -580,6 +662,18 @@ private fun ProviderModelEditContent(
                     onCheckedChange = { enabled ->
                         reasoningOverrideActive = true
                         reasoningEnabled = enabled
+                        if (enabled) {
+                            // 打开「支持思考」时按当前模型 ID 自动勾选该模型对应的思考档位，
+                            // 不再停留在手动添加模型默认只有 Default 的状态。
+                            val autoCaps = resolveModelAutoReasoningCapabilities(
+                                provider,
+                                initialModel,
+                                modelIdState.text.toString(),
+                            )
+                            selectedEffortWires = (
+                                autoCaps.selectableEfforts.toSet() + ReasoningEffort.DEFAULT
+                                ).map { it.wireValue }
+                        }
                     },
                 )
                 if (reasoningEnabled) {
@@ -593,7 +687,7 @@ private fun ProviderModelEditContent(
                         availableEfforts.forEach { effort ->
                             val checked = effort in selectedReasoningEfforts
                             ChoiceChip(
-                                text = effort.displayName,
+                                text = effort.localizedLabel(),
                                 selected = checked,
                                 onClick = {
                                     reasoningOverrideActive = true

@@ -17,6 +17,8 @@ import io.github.mangi.eta.EtaApp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.data.model.AssistantOverlaySettings
 import io.github.mangi.eta.data.model.ReasoningEffort
+import io.github.mangi.eta.ui.components.localizedLabel
+import io.github.mangi.eta.ui.components.reasoningEffortLabelMap
 import io.github.mangi.eta.data.model.enabledModel
 import io.github.mangi.eta.data.repository.ProviderRepository
 import io.github.mangi.eta.data.repository.RuntimeConfigRepository
@@ -80,12 +82,13 @@ internal fun AssistantOverlaySettingsScreen(
     }
     val followDefaultLabel = stringResource(R.string.assistant_overlay_settings_reasoning_follow_default)
     val providerDefaultLabel = stringResource(R.string.conversation_title_settings_reasoning_provider_default)
-    val effortLabels = remember(effortOptions, followDefaultLabel, providerDefaultLabel) {
+    val levelLabels = reasoningEffortLabelMap()
+    val effortLabels = remember(effortOptions, followDefaultLabel, providerDefaultLabel, levelLabels) {
         effortOptions.map { effort ->
             when (effort) {
                 null -> followDefaultLabel
                 ReasoningEffort.DEFAULT -> providerDefaultLabel
-                else -> effort.displayName
+                else -> levelLabels[effort] ?: effort.displayName
             }
         }
     }

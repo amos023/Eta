@@ -85,6 +85,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.data.model.ReasoningEffort
+import io.github.mangi.eta.ui.components.localizedLabel
 import io.github.mangi.eta.data.repository.SpeechSettingsRepository
 import io.github.mangi.eta.ui.markdown.EditorialLineHeightStyle
 import io.github.mangi.eta.ui.model.AgentContextUsageUi
@@ -717,7 +718,7 @@ internal fun AgentChatInputBar(
 }
 
 /**
- * 思考强度胶囊：仅含开关两态时单击直接切换，支持多档强度时展开菜单并在胶囊上直接标明英文档位。
+ * 思考强度胶囊：仅含开关两态时单击直接切换，支持多档强度时展开菜单并在胶囊上标明当前档位。
  */
 @Composable
 private fun ThinkingEffortChip(
@@ -782,9 +783,9 @@ private fun ThinkingEffortChip(
     val chipLabel = when (effort) {
         ReasoningEffort.OFF -> stringResource(R.string.reasoning_chip_off)
         ReasoningEffort.DEFAULT -> stringResource(R.string.reasoning_chip_default)
-        else -> effort.displayName
+        else -> effort.localizedLabel()
     }
-    val accessibilityLabel = stringResource(R.string.chat_reasoning_effort, effort.displayName)
+    val accessibilityLabel = stringResource(R.string.chat_reasoning_effort, effort.localizedLabel())
     val interactionSource = remember { MutableInteractionSource() }
     val useTransformPopup = binaryToggleTarget == null
     val popupLayout = rememberInputBarPopupLayout(
@@ -888,7 +889,7 @@ private fun ThinkingEffortChip(
                 ) {
                     options.forEach { option ->
                         GlassPopupItem(
-                            text = option.displayName,
+                            text = option.localizedLabel(),
                             selected = option == effort,
                             onClick = {
                                 showPopup = false

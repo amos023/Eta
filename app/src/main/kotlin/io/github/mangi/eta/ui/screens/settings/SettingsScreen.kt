@@ -37,6 +37,8 @@ import io.github.mangi.eta.data.mind.MindSettings
 import io.github.mangi.eta.data.mind.MindVaultRepository
 import io.github.mangi.eta.data.mind.MindVolume
 import io.github.mangi.eta.data.model.ReasoningEffort
+import io.github.mangi.eta.ui.components.localizedLabel
+import io.github.mangi.eta.ui.components.reasoningEffortLabelMap
 import io.github.mangi.eta.data.model.StartupConversationMode
 import io.github.mangi.eta.data.model.enabledModel
 import io.github.mangi.eta.data.provider.BuiltinProviders
@@ -234,11 +236,12 @@ private fun SettingsPageContent(
         effectiveCapabilities?.selectableEfforts.orEmpty()
     }
     val providerDefaultLabel = stringResource(R.string.conversation_title_settings_reasoning_provider_default)
-    val effortLabels = remember(effortOptions, providerDefaultLabel) {
+    val levelLabels = reasoningEffortLabelMap()
+    val effortLabels = remember(effortOptions, providerDefaultLabel, levelLabels) {
         effortOptions.map { effort ->
             when (effort) {
                 ReasoningEffort.DEFAULT -> providerDefaultLabel
-                else -> effort.displayName
+                else -> levelLabels[effort] ?: effort.displayName
             }
         }
     }

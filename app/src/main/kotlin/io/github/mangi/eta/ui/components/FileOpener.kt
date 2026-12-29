@@ -47,8 +47,8 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  *
  * 已装第三方管理器时直接交给它：同时装 NP 与 MT 时优先 NP 管理器（`com.wn.app.np`）。
  * 非 APK 文件在 NP 里按类型显式指定对应的预览/查看页（NP 多个通用入口过滤器重叠，
- * 只 setPackage 会再弹一次选择或落到非预览页）；没有专用预览页的格式再交给 MT 或系统选择器。
- * APK 一律交给系统安装器。
+ * 只 setPackage 会再弹一次选择或落到非预览页）；没有专用预览页的格式直接走 NP 或 MT 的定位，
+ * 不弹系统「打开方式」选择器。APK 一律交给系统安装器。
  */
 internal object FileOpener {
     /** 首选外部打开器：NP 管理器。 */
@@ -96,19 +96,27 @@ internal object FileOpener {
         val mime = context.contentResolver.getType(uri)
             ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
             ?: "*/*"
+        val npPreview = npPreviewComponent(extension)
         for (opener in openers) {
             if (opener == NP_PACKAGE) {
-                val component = npPreviewComponent(extension)
-                if (component != null && openNpComponent(context, component, uri, mime)) return
-                // NP 没有专用预览页的格式不投给它的通用入口，继续尝试 MT 或系统选择器。
+                if (npPreview != null) {
+                    if (openNpComponent(context, npPreview, uri, mime)) return
+                } else if (locateInManager(context, file, uri, NP_PACKAGE)) {
+                    // 没有专用预览页的格式：直接让 NP 定位到文件所在目录。
+                    return
+                }
                 continue
             }
-            if (openWith(context, uri, mime, opener)) return
+            // MT：只有 NP 没装、或 NP 入口都失败时才走到。无专用预览页的格式同样直接定位。
+            if (npPreview == null) {
+                if (locateInManager(context, file, uri, MT_PACKAGE)) return
+            } else if (openWith(context, uri, mime, opener)) {
+                return
+            }
         }
-        // 管理器没装或对应格式没有专用预览页：交给系统选择器，最后兜底定位文件。
+        // 两个管理器都没装，或它们的定位入口全部启动失败：最后才兜底系统选择器。
         if (openRequester(context, uri, mime)) return
         if (openWith(context, uri, mime, null)) return
-        if (locateInManager(context, file)) return
         toast(context, "没有可打开该文件的应用")
     }
 
@@ -123,13 +131,21 @@ internal object FileOpener {
         true
     }.getOrDefault(false)
 
-    /** 最后一档：打开不了就让 NP 定位到文件所在位置，而不是只弹一句提示。 */
-    private fun locateInManager(context: Context, file: File): Boolean {
+    /**
+     * 让管理器直接定位到文件：NP 用专用的 NPLocateActivity；MT 没有独立定位页，用它导出的 OpenFileActivity。
+     * data 传 FileProvider 的 content:// 避开 targetSdk 24+ 的 FileUriExposedException，同时带上真实路径 extra。
+     */
+    private fun locateInManager(context: Context, file: File, uri: Uri, pkg: String): Boolean {
+        val className = if (pkg == NP_PACKAGE) {
+            "player.normal.np.activity.NPLocateActivity"
+        } else {
+            "bin.mt.plus.OpenFileActivity"
+        }
         val intent = Intent(Intent.ACTION_VIEW).apply {
-            component = ComponentName(NP_PACKAGE, "player.normal.np.activity.NPLocateActivity")
-            setDataAndType(Uri.fromFile(file), "*/*")
+            component = ComponentName(pkg, className)
+            setDataAndType(uri, "*/*")
             putExtra("path", file.absolutePath)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         return runCatching { context.startActivity(intent) }.isSuccess
     }

@@ -55,6 +55,7 @@ import io.github.mangi.eta.EtaApp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.scheduler.ScheduledTaskScheduleCalculator
 import io.github.mangi.eta.data.model.ReasoningEffort
+import io.github.mangi.eta.ui.components.reasoningEffortLabelMap
 import io.github.mangi.eta.data.model.ScheduledTask
 import io.github.mangi.eta.data.model.ScheduledTaskCapabilities
 import io.github.mangi.eta.data.model.ScheduledTaskDeliveryMode
@@ -235,11 +236,12 @@ internal fun ScheduledTaskEditorScreen(
     val effortOptions = remember(effectiveCapabilities) {
         listOf<ReasoningEffort?>(null) + effectiveCapabilities?.selectableEfforts.orEmpty()
     }
+    val levelLabels = reasoningEffortLabelMap()
     val effortLabels = effortOptions.map { effort ->
         when (effort) {
             null -> stringResource(R.string.scheduled_effort_follow_default)
             ReasoningEffort.DEFAULT -> stringResource(R.string.scheduled_effort_model_default)
-            else -> effort.displayName
+            else -> levelLabels[effort] ?: effort.displayName
         }
     }
     val selectedEffortIndex = remember(effortOptions, selectedReasoningEffort) {

@@ -17,6 +17,8 @@ import io.github.mangi.eta.EtaApp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.data.model.ReasoningEffort
+import io.github.mangi.eta.ui.components.localizedLabel
+import io.github.mangi.eta.ui.components.reasoningEffortLabelMap
 import io.github.mangi.eta.data.model.SubagentSettings
 import io.github.mangi.eta.data.model.enabledModel
 import io.github.mangi.eta.data.provider.BuiltinProviders
@@ -88,12 +90,13 @@ internal fun SubagentSettingsScreen(
     }
     val followDefaultEffortLabel = stringResource(R.string.subagent_settings_reasoning_follow_default)
     val autoEffortLabel = stringResource(R.string.subagent_i18n_reasoning_auto)
-    val effortLabels = remember(effortOptions, followDefaultEffortLabel, autoEffortLabel) {
+    val levelLabels = reasoningEffortLabelMap()
+    val effortLabels = remember(effortOptions, followDefaultEffortLabel, autoEffortLabel, levelLabels) {
         effortOptions.map { effort ->
             when (effort) {
                 null -> followDefaultEffortLabel
                 ReasoningEffort.DEFAULT -> autoEffortLabel
-                else -> effort.displayName
+                else -> levelLabels[effort] ?: effort.displayName
             }
         }
     }

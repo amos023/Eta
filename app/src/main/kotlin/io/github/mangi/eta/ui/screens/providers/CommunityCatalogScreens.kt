@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.data.model.ApiProtocol
 import io.github.mangi.eta.data.model.ReasoningEffort
+import io.github.mangi.eta.ui.components.localizedLabel
 import io.github.mangi.eta.data.provider.CommunityCatalog
 import io.github.mangi.eta.data.provider.CommunityCatalogModel
 import io.github.mangi.eta.data.provider.CommunityCatalogProvider
@@ -460,9 +461,9 @@ private fun catalogReasoningSummary(model: CommunityCatalogModel): String? {
     if (capabilities.supportedEfforts.isNotEmpty()) {
         val labels = buildList {
             if (capabilities.canDisable && !capabilities.mandatory) {
-                add(ReasoningEffort.OFF.displayName)
+                add(ReasoningEffort.OFF.localizedLabel())
             }
-            capabilities.supportedEfforts.forEach { add(it.displayName) }
+            capabilities.supportedEfforts.forEach { add(it.localizedLabel()) }
         }
         return stringResource(R.string.catalog_i18n_reasoning_efforts, labels.joinToString("/"))
     }

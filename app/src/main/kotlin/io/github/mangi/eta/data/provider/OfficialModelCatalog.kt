@@ -587,6 +587,58 @@ internal object OfficialModelCatalog {
         }
     }
 
+    private val presetByModelId: Map<String, Model> by lazy {
+        modelsByCatalogId.entries
+            .flatMap { (catalogId, list) ->
+                list.map { model -> model.withCatalogReasoningCapabilities(catalogId) }
+            }
+            .groupBy { it.modelId.lowercase() }
+            .mapValues { (_, candidates) ->
+                candidates.firstOrNull { it.contextWindow != null } ?: candidates.first()
+            }
+    }
+    private val dateSnapshotSuffixRegex = Regex("-(?:\\d{8}|\\d{4})$")
+
+    /**
+     * 跨供应商目录按模型 ID 查找官方预设（带思考能力目录）。
+     * 支持 `-1017`、`-20261017` 这类日期快照后缀归一到基础型号；不模糊吞掉非数字型号后缀。
+     */
+    fun presetModelFor(modelId: String): Model? {
+        var current = modelId.trim().lowercase()
+        if (current.isEmpty()) return null
+        repeat(3) {
+            presetByModelId[current]?.let { return it }
+            val stripped = current.replace(dateSnapshotSuffixRegex, "")
+            if (stripped == current || stripped.isBlank()) return null
+            current = stripped
+        }
+        return presetByModelId[current]
+    }
+
+    /**
+     * 模型上下文窗口：先查跨目录精确/日期快照预设，再按「同系全部预设窗口一致」的家族前缀兜底。
+     * 只做有预设依据的映射，未识别的型号保持 null，避免高估上下文导致请求超长。
+     */
+    fun contextWindowForModelId(modelId: String): Int? {
+        presetModelFor(modelId)?.contextWindow?.let { return it }
+        val normalized = modelId.trim().lowercase()
+        // 去掉末尾日期快照后仍没命中时，也尝试家族前缀。
+        val base = normalized.replace(dateSnapshotSuffixRegex, "")
+        return familyContextWindows.firstOrNull { (prefix, _) ->
+            normalized.startsWith(prefix) || base.startsWith(prefix)
+        }?.second
+    }
+
+    private val familyContextWindows = listOf(
+        "gpt-6" to 1_050_000,
+        "gemini-4" to 1_048_576,
+        "gemini-3" to 1_048_576,
+        "glm-5" to 1_000_000,
+        "mimo-v2." to 1_000_000,
+        "qwen3.8-" to 1_000_000,
+        "qwen3.7-" to 1_000_000,
+    )
+
     private fun modelsForCatalogId(catalogId: String?): List<Model> =
         modelsByCatalogId[catalogId].orEmpty()
 
