@@ -1,7 +1,6 @@
 package io.github.mangi.eta.ui.components.chat
 
 import androidx.compose.foundation.MutatorMutex
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,41 +19,92 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.platform.Clipboard
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.NativeClipboard
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import io.github.mangi.eta.R
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * 聊天正文选区菜单：接管 SelectionContainer 的选区工具栏，显示「复制 / 引用追问 / 全选」。
- * 与语音浮窗的 AssistantTextContextMenuToolbarProvider 同一套 Compose TextContextMenu API，
- * 使用聊天界面的 Miuix 风格胶囊外观。
+ * 仅在点击「引用」的瞬间截获选区复制文本的内存句柄：不经过系统剪贴板，
+ * 避免系统剪贴板浮窗与 ColorOS 读取剪贴板弹窗叠加产生的一长串震动。
+ */
+@Suppress("DEPRECATION")
+@Stable
+internal class SelectionCopyCapture(
+    private val clipboard: Clipboard,
+    private val legacy: ClipboardManager,
+) : Clipboard, ClipboardManager {
+    var onCapturedText: ((String) -> Unit)? = null
+
+    override suspend fun getClipEntry(): ClipEntry? = clipboard.getClipEntry()
+
+    override suspend fun setClipEntry(clipEntry: ClipEntry?) {
+        val cb = onCapturedText
+        if (cb != null) {
+            onCapturedText = null
+            cb(clipEntry?.clipData?.let { clip ->
+                (0 until clip.itemCount).joinToString("") { idx ->
+                    clip.getItemAt(idx).text?.toString().orEmpty()
+                }
+            }.orEmpty())
+        } else {
+            clipboard.setClipEntry(clipEntry)
+        }
+    }
+
+    override fun setText(annotatedString: AnnotatedString) {
+        val cb = onCapturedText
+        if (cb != null) {
+            onCapturedText = null
+            cb(annotatedString.text)
+        } else {
+            legacy.setText(annotatedString)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    override fun getText(): AnnotatedString? = legacy.getText()
+
+    @Suppress("DEPRECATION")
+    override val nativeClipboard: NativeClipboard
+        get() = clipboard.nativeClipboard
+}
+
+/**
+ * 聊天正文选区菜单：接管 SelectionContainer 的选区工具栏，显示「复制 / 引用 / 全选」。
  */
 @Stable
 internal class ChatTextContextMenuProvider(
+    val copyCapture: SelectionCopyCapture,
     private val onQuoteSelected: (String) -> Unit,
 ) : TextContextMenuProvider {
     private val mutatorMutex = MutatorMutex()
@@ -82,14 +132,12 @@ internal class ChatTextContextMenuProvider(
         modifier: Modifier = Modifier,
     ) {
         val session = activeSession ?: return
+        val scope = rememberCoroutineScope()
         val data = session.dataProvider.data()
         val copyItem = data.firstItem(TextContextMenuKeys.CopyKey)
         val selectAllItem = data.firstItem(TextContextMenuKeys.SelectAllKey)
         if (copyItem == null && selectAllItem == null) return
 
-        val haptics = LocalHapticFeedback.current
-        @Suppress("DEPRECATION")
-        val clipboardManager = LocalClipboardManager.current
         val colors = MiuixTheme.colorScheme
 
         Layout(
@@ -100,7 +148,7 @@ internal class ChatTextContextMenuProvider(
                         .squircleSurface(color = colors.surfaceContainer, cornerRadius = 16.dp)
                         .squircleBorder(
                             width = 0.5.dp,
-                            color = colors.outline.copy(alpha = 0.55f),
+                            color = colors.outline.copy(alpha = 0.5f),
                             cornerRadius = 16.dp,
                         )
                         .padding(horizontal = 4.dp, vertical = 4.dp),
@@ -110,38 +158,38 @@ internal class ChatTextContextMenuProvider(
                     if (copyItem != null) {
                         ChatTextMenuButton(
                             label = stringResource(R.string.ui_copy_4edd1d),
-                            highlighted = false,
                             onClick = {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                copyCapture.onCapturedText = null
+                                // 复制项内部自行写剪贴板并关闭会话，不再额外加震动或重复 close。
                                 with(copyItem) { session.onClick() }
-                                session.close()
                             },
                         )
                     }
                     if (copyItem != null) {
                         ChatTextMenuButton(
                             label = stringResource(R.string.chat_quote_follow_up),
-                            highlighted = true,
                             onClick = {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                // 先触发 Compose 默认复制动作把选区文本写入剪贴板，再读取它作为引用原文。
+                                // 触发复制回调，但在内存里截走文本：不震、不弹系统剪贴板、不读系统剪贴板。
+                                copyCapture.onCapturedText = { captured ->
+                                    session.close()
+                                    if (captured.isNotBlank()) onQuoteSelected(captured.trim())
+                                }
                                 with(copyItem) { session.onClick() }
-                                @Suppress("DEPRECATION")
-                                val copied = runCatching { clipboardManager.getText()?.text }
-                                    .getOrNull()
-                                    ?.trim()
-                                    .orEmpty()
-                                session.close()
-                                if (copied.isNotEmpty()) onQuoteSelected(copied)
+                                scope.launch {
+                                    delay(700)
+                                    if (copyCapture.onCapturedText != null) {
+                                        copyCapture.onCapturedText = null
+                                        session.close()
+                                    }
+                                }
                             },
                         )
                     }
                     if (selectAllItem != null) {
                         ChatTextMenuButton(
                             label = stringResource(R.string.page_select_all_3e44b2),
-                            highlighted = false,
                             onClick = {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                copyCapture.onCapturedText = null
                                 with(selectAllItem) { session.onClick() }
                             },
                         )
@@ -151,7 +199,6 @@ internal class ChatTextContextMenuProvider(
         ) { measurables, constraints ->
             val edgeMarginPx = 12.dp.roundToPx()
             val aboveGapPx = 10.dp.roundToPx()
-            // 翻转到选区下方时给拖动手柄留空间。
             val belowGapPx = 36.dp.roundToPx()
             val maxToolbarWidth = (constraints.maxWidth - edgeMarginPx * 2).coerceAtLeast(0)
             val placeable = measurables.first().measure(
@@ -179,9 +226,12 @@ internal class ChatTextContextMenuProvider(
 
     private class Session(val dataProvider: TextContextMenuDataProvider) : TextContextMenuSession {
         private val closeChannel = Channel<Unit>(Channel.CONFLATED)
+        private val closed = AtomicBoolean(false)
 
         override fun close() {
-            closeChannel.trySend(Unit)
+            if (closed.compareAndSet(false, true)) {
+                closeChannel.trySend(Unit)
+            }
         }
 
         suspend fun awaitClose() {
@@ -196,14 +246,12 @@ private fun TextContextMenuData.firstItem(key: Any): TextContextMenuItem? =
 @Composable
 private fun ChatTextMenuButton(
     label: String,
-    highlighted: Boolean,
     onClick: () -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(10.dp))
-            .background(if (highlighted) colors.primary.copy(alpha = 0.10f) else Color.Transparent)
             .semantics { role = Role.Button }
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
@@ -213,7 +261,7 @@ private fun ChatTextMenuButton(
             text = label,
             style = MiuixTheme.textStyles.footnote1,
             fontWeight = FontWeight.Medium,
-            color = if (highlighted) colors.primary else colors.onSurface,
+            color = colors.onSurface,
             maxLines = 1,
         )
     }
@@ -256,11 +304,19 @@ internal fun calculateChatTextToolbarOffset(
     return IntOffset(x, y)
 }
 
+@Suppress("DEPRECATION")
 @Composable
 internal fun rememberChatTextContextMenuProvider(
     onQuoteSelected: (String) -> Unit,
 ): ChatTextContextMenuProvider {
-    val provider = remember(onQuoteSelected) { ChatTextContextMenuProvider(onQuoteSelected) }
+    val clipboard = LocalClipboard.current
+    val legacyClipboard = LocalClipboardManager.current
+    val copyCapture = remember(clipboard, legacyClipboard) {
+        SelectionCopyCapture(clipboard, legacyClipboard)
+    }
+    val provider = remember(copyCapture, onQuoteSelected) {
+        ChatTextContextMenuProvider(copyCapture, onQuoteSelected)
+    }
     DisposableEffect(provider) {
         onDispose { provider.cancel() }
     }

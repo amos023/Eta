@@ -2020,16 +2020,34 @@ internal class AgentAppState(
         },
     )
 
-    fun setPendingQuote(text: String) {
+    fun addPendingQuote(text: String) {
         if (!homeState.isConversationLoaded) return
-        val cleaned = text.trim()
+        val cleaned = text.trim().take(4_000)
         if (cleaned.isEmpty()) return
-        updateCurrentConversation(homeState.copy(pendingQuote = cleaned.take(4_000)), updateTimestamp = false)
+        val current = homeState.pendingQuotes
+        if (current.contains(cleaned)) {
+            Toast.makeText(appContext, "这段文字已在引用列表中", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (current.size >= 8) {
+            Toast.makeText(appContext, "最多可同时引用 8 段", Toast.LENGTH_SHORT).show()
+            return
+        }
+        updateCurrentConversation(homeState.copy(pendingQuotes = current + cleaned), updateTimestamp = false)
     }
 
     fun clearPendingQuote() {
-        if (!homeState.isConversationLoaded || homeState.pendingQuote.isNullOrBlank()) return
-        updateCurrentConversation(homeState.copy(pendingQuote = null), updateTimestamp = false)
+        if (!homeState.isConversationLoaded || homeState.pendingQuotes.isEmpty()) return
+        updateCurrentConversation(homeState.copy(pendingQuotes = emptyList()), updateTimestamp = false)
+    }
+
+    fun removePendingQuote(index: Int) {
+        if (!homeState.isConversationLoaded) return
+        if (index !in homeState.pendingQuotes.indices) return
+        updateCurrentConversation(
+            homeState.copy(pendingQuotes = homeState.pendingQuotes.filterIndexed { i, _ -> i != index }),
+            updateTimestamp = false,
+        )
     }
 
     fun sendCurrentMessage(submittedText: String? = null) {
@@ -2199,7 +2217,7 @@ internal class AgentAppState(
         if (homeState.isStreaming) {
             val candidateQueued = QueuedMessageUi(
                 id = "queue-${UUID.randomUUID()}",
-                content = buildQuotedRuntimePrompt(prompt, homeState.pendingQuote),
+                content = buildBubblePromptWithQuotes(prompt, homeState.pendingQuotes),
                 pendingImages = pendingImages,
                 pendingFileReferences = mergedPendingFiles,
                 immediateInterrupt = false,
@@ -2211,7 +2229,7 @@ internal class AgentAppState(
             composerController.reset()
             if (immediateInterrupt && !canSteerNow) {
                 updateCurrentConversation(
-                    state = AgentMessageQueueReducer.enqueueAtHead(homeState, queued).copy(pendingQuote = null),
+                    state = AgentMessageQueueReducer.enqueueAtHead(homeState, queued).copy(pendingQuotes = emptyList()),
                     updateTimestamp = false,
                 )
                 Toast.makeText(
@@ -2222,7 +2240,7 @@ internal class AgentAppState(
                 return
             }
             updateCurrentConversation(
-                state = AgentMessageQueueReducer.enqueue(homeState, queued).copy(pendingQuote = null),
+                state = AgentMessageQueueReducer.enqueue(homeState, queued).copy(pendingQuotes = emptyList()),
                 updateTimestamp = false,
             )
             if (immediateInterrupt) {
@@ -2381,12 +2399,15 @@ internal class AgentAppState(
         preserveCurrentDraft: Boolean = false,
     ) {
         val fileReferences = pendingFileReferences.map { it.reference }
-        val runtimePrompt = AgentFileReferencePromptCodec.format(prompt, fileReferences)
-        // 引用原文只拼进发往模型的 prompt 与 history，用户气泡仍只显示实际追问文字。
-        val attachedQuote = if (preserveCurrentDraft) null else state.pendingQuote
-        val modelRuntimePrompt = buildQuotedRuntimePrompt(runtimePrompt, attachedQuote)
+        // 气泡内展示紧凑单行引用预览（可点开看全），模型收到完整带换行的引用原文。
+        val attachedQuotes = if (preserveCurrentDraft) emptyList() else state.pendingQuotes
+        val bubblePrompt = buildBubblePromptWithQuotes(prompt, attachedQuotes)
+        val modelRuntimePrompt = AgentFileReferencePromptCodec.format(
+            buildModelPromptWithQuotes(prompt, attachedQuotes),
+            fileReferences,
+        )
         val persistedUserContent = AgentComposerMessageCodec.format(
-            request = prompt,
+            request = bubblePrompt,
             fileReferences = fileReferences,
             explicitSkills = explicitSkills,
         )
@@ -2472,7 +2493,7 @@ internal class AgentAppState(
                     input = "",
                     pendingImages = emptyList(),
                     pendingFileReferences = emptyList(),
-                    pendingQuote = null,
+                    pendingQuotes = emptyList(),
                     messageEdit = null,
                 )
             },
@@ -3986,14 +4007,31 @@ private fun agentBooleanForUi(key: String): Boolean {
 }
 
 
-/** 把引用片段包装成模型易识别的引用块并附带用户追问正文。 */
-internal fun buildQuotedRuntimePrompt(userPrompt: String, quote: String?): String {
-    val cleanQuote = quote?.trim().orEmpty()
-    if (cleanQuote.isEmpty()) return userPrompt
-    return buildString {
-        append("<quoted_message>\n")
-        append(cleanQuote.take(4_000))
-        append("\n</quoted_message>\n\n用户针对以上引用内容的追问：\n")
-        append(userPrompt)
-    }
+/** 气泡内多段引用预览拼接分隔符（单段内不出现）。 */
+internal const val BUBBLE_QUOTE_SEP = "  ｜  "
+
+/** 模型上下文用的编号引用块列表（保留每段原始换行与全文）。 */
+internal fun buildModelPromptWithQuotes(userPrompt: String, quotes: List<String>): String {
+    val clean = quotes.map { it.trim() }.filter { it.isNotEmpty() }.take(8)
+    if (clean.isEmpty()) return userPrompt
+    val blocks = clean.mapIndexed { idx, q ->
+        "<quoted_message index=\"${idx + 1}\">\n${q.take(4_000)}\n</quoted_message>"
+    }.joinToString("\n")
+    return "$blocks\n\n用户针对以上引用内容的追问：\n$userPrompt"
+}
+
+/** 气泡存储用的多段单行引用预览（按 BUBBLE_QUOTE_SEP 拼接，不含换行）。 */
+internal fun buildBubblePromptWithQuotes(userPrompt: String, quotes: List<String>): String {
+    val previews = quotes
+        .map { q ->
+            q.replace("`", "").replace("**", "").replace("__", "")
+                .replace(BUBBLE_QUOTE_SEP, " / ")
+                .replace(Regex("\\s+"), " ")
+                .trim()
+                .take(4_000)
+        }
+        .filter { it.isNotEmpty() }
+        .take(8)
+    if (previews.isEmpty()) return userPrompt
+    return "引用：" + previews.joinToString(BUBBLE_QUOTE_SEP) + "\n\n" + userPrompt
 }

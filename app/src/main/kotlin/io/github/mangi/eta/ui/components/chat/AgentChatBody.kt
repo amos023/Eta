@@ -173,6 +173,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.neverEqualPolicy
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.runtime.setValue
 
 /**
@@ -218,8 +220,9 @@ internal fun AgentChatBody(
     onCancelMessageEdit: () -> Unit,
     onDeleteMessage: (String) -> Unit,
     onQuoteReply: (String) -> Unit = {},
-    pendingQuote: String? = null,
+    pendingQuotes: List<String> = emptyList(),
     onClearPendingQuote: () -> Unit = {},
+    onRemovePendingQuote: (Int) -> Unit = {},
     onRegenerateMessage: (String) -> Unit,
     onBranchMessage: (String) -> Unit,
     onSelectReplyCandidate: (String, Int) -> Unit,
@@ -369,7 +372,11 @@ internal fun AgentChatBody(
     var chatTextMenuRootCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null, policy = neverEqualPolicy()) }
     SpeechPlaybackHost {
         SpeechAutoReadAloud(messages = messages, isStreaming = isStreaming)
-        CompositionLocalProvider(LocalTextContextMenuToolbarProvider provides chatTextMenuProvider) {
+        CompositionLocalProvider(
+            LocalTextContextMenuToolbarProvider provides chatTextMenuProvider,
+            LocalClipboard provides chatTextMenuProvider.copyCapture,
+            LocalClipboardManager provides chatTextMenuProvider.copyCapture,
+        ) {
             Box(
                 modifier = modifier
                     .fillMaxSize()
@@ -377,8 +384,9 @@ internal fun AgentChatBody(
             ) {
                 Row(modifier = Modifier.fillMaxSize()) {
             AgentChatScaffold(
-                pendingQuote = pendingQuote,
+                pendingQuotes = pendingQuotes,
                 onClearPendingQuote = onClearPendingQuote,
+                onRemovePendingQuote = onRemovePendingQuote,
                 conversationKey = conversationKey,
                 conversationCompositionKey = conversationCompositionKey,
                 startsAtTopForProactive = startsAtTopForProactive,
@@ -553,8 +561,9 @@ private fun AgentChatScaffold(
     onCancelMessageEdit: () -> Unit,
     onDeleteMessage: (String) -> Unit,
     onQuoteReply: (String) -> Unit = {},
-    pendingQuote: String? = null,
+    pendingQuotes: List<String> = emptyList(),
     onClearPendingQuote: () -> Unit = {},
+    onRemovePendingQuote: (Int) -> Unit = {},
     onRegenerateMessage: (String) -> Unit,
     onBranchMessage: (String) -> Unit,
     onSelectReplyCandidate: (String, Int) -> Unit,
@@ -608,8 +617,9 @@ private fun AgentChatScaffold(
                 bottomBar = {
                     val isStreamingReplyText = isStreaming && visibleMessages.lastOrNull() is AgentMessageUi
                     AgentChatBottomBar(
-                        pendingQuote = pendingQuote,
+                        pendingQuotes = pendingQuotes,
                         onClearPendingQuote = onClearPendingQuote,
+                        onRemovePendingQuote = onRemovePendingQuote,
                         taskChecklist = remember(visibleMessages) { activeTaskChecklistFromMessages(visibleMessages) },
                         conversationKey = conversationKey,
                         input = input,
@@ -834,8 +844,9 @@ internal fun AgentConversationMessages(
     onEditMessage: (String) -> Unit = {},
     onDeleteMessage: (String) -> Unit = {},
     onQuoteReply: (String) -> Unit = {},
-    pendingQuote: String? = null,
+    pendingQuotes: List<String> = emptyList(),
     onClearPendingQuote: () -> Unit = {},
+    onRemovePendingQuote: (Int) -> Unit = {},
     onRegenerateMessage: (String) -> Unit = {},
     onBranchMessage: (String) -> Unit = {},
     onSelectReplyCandidate: (String, Int) -> Unit = { _, _ -> },
@@ -1581,8 +1592,9 @@ internal fun AgentChatBottomBar(
     pendingFileReferences: List<PendingFileReferenceUi>,
     queuedMessages: List<QueuedMessageUi>,
     taskChecklist: Pair<String, io.github.mangi.eta.agent.model.catalog.TaskChecklistState>? = null,
-    pendingQuote: String? = null,
+    pendingQuotes: List<String> = emptyList(),
     onClearPendingQuote: () -> Unit = {},
+    onRemovePendingQuote: (Int) -> Unit = {},
     inputSyncVersion: Int,
     focusInputOnSync: Boolean,
     messageEdit: MessageEditUiState?,
@@ -1681,8 +1693,9 @@ internal fun AgentChatBottomBar(
                         .padding(top = 12.dp, start = 14.dp, end = 14.dp, bottom = 10.dp),
                 ) {
                     AgentChatInputBar(
-                        pendingQuote = pendingQuote,
+                        pendingQuotes = pendingQuotes,
                         onClearPendingQuote = onClearPendingQuote,
+                        onRemovePendingQuote = onRemovePendingQuote,
                         taskChecklist = taskChecklist,
                         conversationKey = conversationKey,
                         input = input,

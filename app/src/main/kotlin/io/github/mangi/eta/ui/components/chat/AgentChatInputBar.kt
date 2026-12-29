@@ -161,8 +161,9 @@ internal fun AgentChatInputBar(
     pendingFileReferences: List<PendingFileReferenceUi>,
     queuedMessages: List<QueuedMessageUi> = emptyList(),
     taskChecklist: Pair<String, io.github.mangi.eta.agent.model.catalog.TaskChecklistState>? = null,
-    pendingQuote: String? = null,
+    pendingQuotes: List<String> = emptyList(),
     onClearPendingQuote: () -> Unit = {},
+    onRemovePendingQuote: (Int) -> Unit = {},
     inputSyncVersion: Int = 0,
     focusInputOnSync: Boolean = true,
     isEditingMessage: Boolean,
@@ -393,9 +394,8 @@ internal fun AgentChatInputBar(
             )
         }
 
-        val pendingQuoteText = pendingQuote?.trim().orEmpty()
         AnimatedVisibility(
-            visible = pendingQuoteText.isNotEmpty(),
+            visible = pendingQuotes.isNotEmpty(),
             enter = fadeIn(tween(160)) + expandVertically(
                 animationSpec = spring(
                     dampingRatio = Spring.DampingRatioNoBouncy,
@@ -409,8 +409,9 @@ internal fun AgentChatInputBar(
             ),
         ) {
             AgentQuoteReplyCard(
-                quote = pendingQuoteText,
+                quotes = pendingQuotes,
                 onClear = onClearPendingQuote,
+                onRemoveAt = onRemovePendingQuote,
                 glassBackdrop = glassBackdrop,
                 modifier = Modifier.padding(bottom = 8.dp),
             )

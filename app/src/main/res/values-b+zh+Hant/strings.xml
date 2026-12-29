@@ -1751,8 +1751,11 @@
   <string name="task_checklist_dock_done">%1$d/%2$d · 全部完成</string>
   <string name="task_checklist_dock_doing">%1$d/%2$d · 正在：%3$s</string>
   <string name="trace_arg_task_checklist">任務清單</string>
-  <string name="chat_quote_follow_up">引用追問</string>
+  <string name="chat_quote_follow_up">引用</string>
   <string name="chat_quote_card_title">引用回覆</string>
   <string name="chat_quote_clear_desc">移除引用</string>
   <string name="chat_quote_selected_text">引用選中內容</string>
+  <string name="chat_quote_bubble_label">引用</string>
+  <string name="chat_quote_multi_title">引用 · %1$d 段</string>
+  <string name="chat_quote_clear_all">清空</string>
 </resources>

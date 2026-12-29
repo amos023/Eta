@@ -44,16 +44,18 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 private val QuoteCardCornerRadius = 18.dp
 
 /**
- * 输入框上方的引用回复卡片。
- * 与输入框本体同样使用 Miuix `.glassPanel` 玻璃材质与主题色值，避免灰底与周围割裂。
+ * 输入框上方的多段引用卡片：与输入框本体同样使用 Miuix `.glassPanel`。
+ * 单段保持紧凑单条，多段按序号逐条列出并支持单段删除或一键清空。
  */
 @Composable
 internal fun AgentQuoteReplyCard(
-    quote: String,
+    quotes: List<String>,
     onClear: () -> Unit,
+    onRemoveAt: (Int) -> Unit,
     glassBackdrop: Backdrop? = null,
     modifier: Modifier = Modifier,
 ) {
+    if (quotes.isEmpty()) return
     val colors = MiuixTheme.colorScheme
     val isDark = colors.surface.luminance() < 0.5f
     val cardShape = GlassShape(QuoteCardCornerRadius)
@@ -84,58 +86,134 @@ internal fun AgentQuoteReplyCard(
                     ),
             ),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(IntrinsicSize.Min)
-                .padding(start = 14.dp, top = 10.dp, bottom = 10.dp, end = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
+        if (quotes.size == 1) {
+            Row(
                 modifier = Modifier
-                    .width(3.dp)
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(colors.primary),
-            )
-            Spacer(modifier = Modifier.width(10.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.chat_quote_card_title),
-                    style = MiuixTheme.textStyles.footnote1.copy(
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                    ),
-                    color = colors.primary,
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min)
+                    .padding(start = 14.dp, top = 10.dp, bottom = 10.dp, end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(3.dp)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(colors.primary),
                 )
-                Spacer(modifier = Modifier.height(3.dp))
-                Text(
-                    text = cleanQuotePreview(quote),
-                    style = MiuixTheme.textStyles.footnote1.copy(
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Normal,
-                    ),
-                    color = colors.onSurfaceVariantSummary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+                Spacer(modifier = Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.chat_quote_card_title),
+                        style = MiuixTheme.textStyles.footnote1.copy(
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                        ),
+                        color = colors.primary,
+                    )
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text(
+                        text = cleanQuotePreview(quotes.first()),
+                        style = MiuixTheme.textStyles.footnote1.copy(
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Normal,
+                        ),
+                        color = colors.onSurfaceVariantSummary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Spacer(modifier = Modifier.width(6.dp))
+                QuoteCloseButton(
+                    contentDescription = stringResource(R.string.chat_quote_clear_desc),
+                    onClick = onClear,
                 )
             }
-            Spacer(modifier = Modifier.width(6.dp))
-            Box(
+        } else {
+            Column(
                 modifier = Modifier
-                    .size(28.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .clickable { onClear() },
-                contentAlignment = Alignment.Center,
+                    .fillMaxWidth()
+                    .padding(start = 12.dp, top = 8.dp, end = 8.dp, bottom = 8.dp),
             ) {
-                Icon(
-                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
-                    contentDescription = stringResource(R.string.chat_quote_clear_desc),
-                    modifier = Modifier.size(14.dp),
-                    tint = colors.onSurfaceVariantActions,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.chat_quote_multi_title, quotes.size),
+                        style = MiuixTheme.textStyles.footnote1.copy(
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                        ),
+                        color = colors.primary,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = stringResource(R.string.chat_quote_clear_all),
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = colors.onSurfaceVariantSummary,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(onClick = onClear)
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                    )
+                }
+                Spacer(modifier = Modifier.height(2.dp))
+                quotes.forEachIndexed { index, quote ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "${index + 1}",
+                            style = MiuixTheme.textStyles.footnote1.copy(fontSize = 12.sp),
+                            fontWeight = FontWeight.Medium,
+                            color = colors.primary,
+                            modifier = Modifier.width(18.dp),
+                        )
+                        Text(
+                            text = cleanQuotePreview(quote),
+                            style = MiuixTheme.textStyles.footnote1.copy(
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Normal,
+                            ),
+                            color = colors.onSurfaceVariantSummary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        QuoteCloseButton(
+                            contentDescription = stringResource(R.string.chat_quote_clear_desc),
+                            onClick = { onRemoveAt(index) },
+                        )
+                    }
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun QuoteCloseButton(
+    contentDescription: String,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .size(26.dp)
+            .clip(RoundedCornerShape(13.dp))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
+            contentDescription = contentDescription,
+            modifier = Modifier.size(13.dp),
+            tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+        )
     }
 }
 

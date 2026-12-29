@@ -149,6 +149,12 @@ import top.yukonga.miuix.kmp.icon.symbol.NewMessage
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.draw.rotate
+import io.github.mangi.eta.ui.state.BUBBLE_QUOTE_SEP
 import androidx.compose.runtime.setValue
 
 private val chatImageBitmapCache = object : LruCache<String, ImageBitmap>(48 * 1024 * 1024) {
@@ -425,14 +431,17 @@ private fun UserMessageBubble(
     val isDark = MiuixTheme.colorScheme.background.luminance() < 0.5f
     val overlayBubbleColor = if (isDark) Color(0xFF37393D) else Color(0xFFE5E7EA)
     val imagePreviewer = LocalChatImagePreviewer.current
-    val hasTextBubble = sentSkills.isNotEmpty() || visiblePrompt.request.isNotBlank()
+    val (bubbleQuotes, bubbleQuestion) = remember(visiblePrompt.request) {
+        splitBubbleQuoteRequest(visiblePrompt.request)
+    }
+    val hasTextBubble = sentSkills.isNotEmpty() || bubbleQuestion.isNotBlank() || bubbleQuotes.isNotEmpty()
     val canCopy = message.content.isNotBlank()
-    val canSelectText = visiblePrompt.request.isNotBlank()
+    val canSelectText = bubbleQuestion.isNotBlank()
     val primaryColor = MiuixTheme.colorScheme.primary
-    val formattedRequest = remember(visiblePrompt.request, sentMentions, primaryColor, isDark) {
+    val formattedRequest = remember(bubbleQuestion, sentMentions, primaryColor, isDark, bubbleQuotes.isEmpty()) {
         buildSentMentionAnnotatedText(
-            text = visiblePrompt.request,
-            highlights = sentMentions,
+            text = bubbleQuestion,
+            highlights = if (bubbleQuotes.isNotEmpty()) emptyList() else sentMentions,
             accentColor = primaryColor,
             isDark = isDark,
         )
@@ -442,11 +451,11 @@ private fun UserMessageBubble(
             ChatSkillInvocationPillRow(
                 skills = sentSkills,
                 modifier = Modifier.padding(
-                    bottom = if (visiblePrompt.request.isNotBlank()) 8.dp else 0.dp,
+                    bottom = if (bubbleQuestion.isNotBlank() || bubbleQuotes.isNotEmpty()) 8.dp else 0.dp,
                 ),
             )
         }
-        if (visiblePrompt.request.isNotBlank()) {
+        if (bubbleQuestion.isNotBlank()) {
             // 不在气泡内直接包裹 SelectionContainer，避免长按同时触发 TooltipBox 与系统文本选择工具栏。
             Text(
                 text = formattedRequest,
@@ -461,13 +470,20 @@ private fun UserMessageBubble(
                 },
             )
         }
-        if (message.isEdited) {
-            Text(
-                text = stringResource(R.string.ui_edited_c36776),
-                style = MiuixTheme.textStyles.footnote2,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                modifier = Modifier.padding(top = 4.dp),
-            )
+        if (bubbleQuotes.isNotEmpty()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = if (bubbleQuestion.isNotBlank()) 8.dp else 0.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                bubbleQuotes.forEachIndexed { idx, qPreview ->
+                    BubbleInlineQuoteCard(
+                        preview = qPreview,
+                        indexLabel = if (bubbleQuotes.size > 1) idx else null,
+                    )
+                }
+            }
         }
     }
 
@@ -607,6 +623,81 @@ private fun UserMessageBubble(
             show = showSelectTextSheet,
             text = visiblePrompt.request,
             onDismiss = { showSelectTextSheet = false },
+        )
+    }
+}
+
+/** 解析气泡里存的「引用：多段预览\n\n问题」格式，返回引用预览列表和问题正文。 */
+internal fun splitBubbleQuoteRequest(text: String): Pair<List<String>, String> {
+    if (!text.startsWith("引用：")) return emptyList<String>() to text
+    val sep = text.indexOf("\n\n")
+    if (sep <= "引用：".length) return emptyList<String>() to text
+    val quotes = text.substring("引用：".length, sep)
+        .split(BUBBLE_QUOTE_SEP)
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+    val question = text.substring(sep + 2).trim()
+    if (quotes.isEmpty() || question.isEmpty()) return emptyList<String>() to text
+    return quotes to question
+}
+
+/** 用户气泡内部的紧凑引用小块：默认最多 2 行省略，点一下弹簧展开/收起全文。 */
+@Composable
+private fun BubbleInlineQuoteCard(
+    preview: String,
+    modifier: Modifier = Modifier,
+    indexLabel: Int? = null,
+) {
+    val colors = MiuixTheme.colorScheme
+    var expanded by rememberSaveable(preview.hashCode(), indexLabel) { mutableStateOf(false) }
+    val chevron by animateFloatAsState(
+        targetValue = if (expanded) 90f else -90f,
+        animationSpec = spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMedium),
+        label = "bubble_quote_chevron",
+    )
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(colors.primary.copy(alpha = if (expanded) 0.13f else 0.08f))
+            .clickable { expanded = !expanded }
+            .animateContentSize(
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMediumLow,
+                ),
+            )
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = if (indexLabel != null) "引用 ${indexLabel + 1}" else stringResource(R.string.chat_quote_bubble_label),
+                style = MiuixTheme.textStyles.footnote2.copy(fontSize = 11.sp),
+                fontWeight = FontWeight.Medium,
+                color = colors.primary,
+                modifier = Modifier.weight(1f),
+            )
+            Icon(
+                painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronForward),
+                contentDescription = null,
+                modifier = Modifier.size(11.dp).rotate(chevron),
+                tint = colors.primary.copy(alpha = 0.7f),
+            )
+        }
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = preview,
+            style = MiuixTheme.textStyles.footnote1.copy(
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Normal,
+                lineHeight = 17.sp,
+            ),
+            color = colors.onSurfaceVariantSummary,
+            maxLines = if (expanded) Int.MAX_VALUE else 2,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

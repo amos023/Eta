@@ -1217,8 +1217,9 @@ fun AgentAppRoot(
                             is AgentHomeAction.FilePathAttached -> agentState.attachFilePath(action.path)
                             is AgentHomeAction.RemoveFileReference ->
                                 agentState.removePendingFileReference(action.id)
-                            is AgentHomeAction.QuoteReply -> agentState.setPendingQuote(action.text)
+                            is AgentHomeAction.QuoteReply -> agentState.addPendingQuote(action.text)
                             AgentHomeAction.ClearPendingQuote -> agentState.clearPendingQuote()
+                            is AgentHomeAction.RemovePendingQuote -> agentState.removePendingQuote(action.index)
                             is AgentHomeAction.EditMessage -> agentState.beginMessageEdit(action.id)
                             AgentHomeAction.CancelMessageEdit -> agentState.cancelMessageEdit()
                             is AgentHomeAction.DeleteMessage -> {
