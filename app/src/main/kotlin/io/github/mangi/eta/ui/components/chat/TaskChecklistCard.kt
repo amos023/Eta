@@ -1,12 +1,16 @@
 package io.github.mangi.eta.ui.components.chat
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,13 +31,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -50,8 +56,7 @@ import io.github.mangi.eta.ui.model.UserMessageUi
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Close1
-import top.yukonga.miuix.kmp.icon.symbol.ExpandList
+import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
 import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.squircle.squircleSurface
@@ -94,8 +99,11 @@ internal fun TaskChecklistCard(
     var manualExpanded by rememberSaveable(message.id) { mutableStateOf<Boolean?>(null) }
     val expanded = manualExpanded ?: (message.status == ToolActivityStatusUi.Running)
     val chevronRotation by animateFloatAsState(
-        targetValue = if (expanded) 180f else 0f,
-        animationSpec = tween(durationMillis = 180),
+        targetValue = if (expanded) 90f else -90f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
         label = "task_checklist_chevron",
     )
     val colors = MiuixTheme.colorScheme
@@ -132,16 +140,25 @@ internal fun TaskChecklistCard(
                 Spacer(modifier = Modifier.weight(1f))
             }
             Icon(
-                painter = rememberSymbolPainter(MiuixIcons.Symbol.ExpandList),
+                painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronForward),
                 contentDescription = null,
-                modifier = Modifier.size(15.dp).rotate(chevronRotation),
+                modifier = Modifier
+                    .size(15.dp)
+                    .graphicsLayer { rotationZ = chevronRotation },
                 tint = colors.onSurfaceVariantActions,
             )
         }
         AnimatedVisibility(
             visible = expanded,
-            enter = fadeIn(tween(150)) + expandVertically(tween(180)),
-            exit = fadeOut(tween(110)) + shrinkVertically(tween(150)),
+            enter = fadeIn(tween(160)) + expandVertically(
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMediumLow,
+                ),
+            ),
+            exit = fadeOut(tween(110)) + shrinkVertically(
+                animationSpec = tween(160),
+            ),
         ) {
             Column(
                 modifier = Modifier
@@ -154,28 +171,35 @@ internal fun TaskChecklistCard(
     }
 }
 
-/** 输入框上方的悬浮进度条面板：运行中与回合结束后都展示，直到新用户消息或手动关闭。 */
+/** 输入框上方的悬浮任务进度胶囊：左侧清单图标、单行文字、内联小进度条与折叠箭头。 */
 @Composable
 internal fun AgentTaskChecklistDockCard(
-    sourceId: String,
     checklist: TaskChecklistState,
     isStreaming: Boolean,
     modifier: Modifier = Modifier,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    var dismissedSourceId by remember { mutableStateOf<String?>(null) }
-    if (dismissedSourceId == sourceId) return
-
     val colors = MiuixTheme.colorScheme
     val progress by animateFloatAsState(
         targetValue = checklist.progress,
-        animationSpec = tween(durationMillis = 240),
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
         label = "task_checklist_progress",
     )
     val chevronRotation by animateFloatAsState(
-        targetValue = if (expanded) 180f else 0f,
-        animationSpec = tween(durationMillis = 180),
+        targetValue = if (expanded) 90f else -90f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
         label = "task_checklist_dock_chevron",
+    )
+    val progressFill by animateColorAsState(
+        targetValue = colors.primary.copy(alpha = if (checklist.allCompleted) 0.75f else 1f),
+        animationSpec = tween(220),
+        label = "task_checklist_progress_color",
     )
     val active = checklist.activeItem
     val summaryText = when {
@@ -202,92 +226,99 @@ internal fun AgentTaskChecklistDockCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 4.dp),
+                .clip(RoundedCornerShape(ChecklistCornerRadius))
+                .clickable { expanded = !expanded }
+                .padding(horizontal = 14.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable { expanded = !expanded }
-                    .padding(horizontal = 2.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(6.dp)
-                        .clip(CircleShape)
-                        .background(if (checklist.allCompleted) colors.primary.copy(alpha = 0.55f) else colors.primary),
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = summaryText,
-                    style = MiuixTheme.textStyles.footnote1,
-                    fontWeight = FontWeight.Medium,
-                    color = if (checklist.allCompleted) colors.onSurface else colors.primary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Icon(
-                    painter = rememberSymbolPainter(MiuixIcons.Symbol.ExpandList),
-                    contentDescription = null,
-                    modifier = Modifier.size(14.dp).rotate(chevronRotation),
-                    tint = colors.primary,
-                )
-            }
-            Spacer(modifier = Modifier.width(4.dp))
+            TaskChecklistGlyphIcon(color = colors.primary)
+            Spacer(modifier = Modifier.width(9.dp))
+            Text(
+                text = summaryText,
+                style = MiuixTheme.textStyles.body1,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(modifier = Modifier.width(10.dp))
             Box(
                 modifier = Modifier
-                    .size(28.dp)
+                    .width(64.dp)
+                    .height(7.dp)
                     .clip(CircleShape)
-                    .clickable { dismissedSourceId = sourceId },
-                contentAlignment = Alignment.Center,
+                    .background(colors.onSurface.copy(alpha = 0.12f)),
             ) {
-                Icon(
-                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
-                    contentDescription = null,
-                    modifier = Modifier.size(13.dp),
-                    tint = colors.onSurfaceVariantActions,
-                )
+                if (progress > 0f) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(progress.coerceIn(0f, 1f))
+                            .height(7.dp)
+                            .clip(CircleShape)
+                            .background(progressFill),
+                    )
+                }
             }
-        }
-
-        // 细进度条：当前完成比例平滑过渡。
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp)
-                .height(3.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(colors.primary.copy(alpha = 0.12f)),
-        ) {
-            Box(
+            Spacer(modifier = Modifier.width(10.dp))
+            Icon(
+                painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronForward),
+                contentDescription = null,
                 modifier = Modifier
-                    .fillMaxWidth(progress.coerceIn(0f, 1f))
-                    .height(3.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(colors.primary.copy(alpha = if (checklist.allCompleted) 0.55f else 1f)),
+                    .size(18.dp)
+                    .graphicsLayer { rotationZ = chevronRotation },
+                tint = colors.onSurfaceVariantSummary,
             )
         }
-        Spacer(modifier = Modifier.height(6.dp))
 
         AnimatedVisibility(
             visible = expanded,
-            enter = fadeIn(tween(150)) + expandVertically(tween(180)),
-            exit = fadeOut(tween(110)) + shrinkVertically(tween(150)),
+            enter = fadeIn(tween(160)) + expandVertically(
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMediumLow,
+                ),
+            ),
+            exit = fadeOut(tween(110)) + shrinkVertically(
+                animationSpec = tween(160),
+            ),
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 180.dp)
+                    .heightIn(max = 190.dp)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 12.dp, vertical = 2.dp),
+                    .padding(start = 14.dp, end = 14.dp, bottom = 12.dp),
             ) {
                 TaskChecklistSteps(items = checklist.items)
             }
         }
+    }
+}
+
+/** 左侧蓝色双勾清单图标（与设计图一致，自绘保证与主题色同步）。 */
+@Composable
+private fun TaskChecklistGlyphIcon(color: Color) {
+    Canvas(modifier = Modifier.size(22.dp)) {
+        val stroke = 2.dp.toPx()
+        val w = size.width
+        val h = size.height
+        fun drawRow(cy: Float) {
+            val checkStart = Offset(w * 0.06f, cy)
+            val checkMid = Offset(w * 0.20f, cy + h * 0.13f)
+            val checkEnd = Offset(w * 0.42f, cy - h * 0.16f)
+            drawLine(color, checkStart, checkMid, strokeWidth = stroke, cap = StrokeCap.Round)
+            drawLine(color, checkMid, checkEnd, strokeWidth = stroke, cap = StrokeCap.Round)
+            drawLine(
+                color,
+                Offset(w * 0.56f, cy),
+                Offset(w * 0.94f, cy),
+                strokeWidth = stroke,
+                cap = StrokeCap.Round,
+            )
+        }
+        drawRow(h * 0.30f)
+        drawRow(h * 0.72f)
     }
 }
 
@@ -303,16 +334,21 @@ private fun TaskChecklistSteps(items: List<TaskChecklistItem>) {
         ) {
             TaskStepIndicator(status = item.status)
             Spacer(modifier = Modifier.width(9.dp))
+            val titleColor by animateColorAsState(
+                targetValue = when (item.status) {
+                    TaskItemStatus.IN_PROGRESS -> colors.primary
+                    TaskItemStatus.COMPLETED -> colors.onSurfaceVariantSummary
+                    TaskItemStatus.PENDING -> colors.onSurface
+                },
+                animationSpec = tween(200),
+                label = "task_step_title_color",
+            )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = item.title,
                     style = MiuixTheme.textStyles.footnote1,
                     fontWeight = if (item.status == TaskItemStatus.IN_PROGRESS) FontWeight.Medium else FontWeight.Normal,
-                    color = when (item.status) {
-                        TaskItemStatus.IN_PROGRESS -> colors.primary
-                        TaskItemStatus.COMPLETED -> colors.onSurfaceVariantSummary
-                        TaskItemStatus.PENDING -> colors.onSurface
-                    },
+                    color = titleColor,
                 )
                 if (item.detail.isNotBlank()) {
                     Text(
@@ -329,41 +365,63 @@ private fun TaskChecklistSteps(items: List<TaskChecklistItem>) {
 @Composable
 private fun TaskStepIndicator(status: TaskItemStatus) {
     val colors = MiuixTheme.colorScheme
-    when (status) {
-        TaskItemStatus.COMPLETED -> Box(
-            modifier = Modifier
-                .size(16.dp)
-                .clip(CircleShape)
-                .background(colors.primary.copy(alpha = 0.16f)),
-            contentAlignment = Alignment.Center,
-        ) {
+    val completed = status == TaskItemStatus.COMPLETED
+    val inProgress = status == TaskItemStatus.IN_PROGRESS
+    val background by animateColorAsState(
+        targetValue = when {
+            completed -> colors.primary.copy(alpha = 0.16f)
+            inProgress -> colors.primary.copy(alpha = 0.22f)
+            else -> Color.Transparent
+        },
+        animationSpec = tween(200),
+        label = "task_step_indicator_bg",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (status == TaskItemStatus.PENDING) {
+            colors.onSurface.copy(alpha = 0.25f)
+        } else {
+            Color.Transparent
+        },
+        animationSpec = tween(200),
+        label = "task_step_indicator_border",
+    )
+    val okAlpha by animateFloatAsState(
+        targetValue = if (completed) 1f else 0f,
+        animationSpec = tween(180),
+        label = "task_step_indicator_ok",
+    )
+    val dotAlpha by animateFloatAsState(
+        targetValue = if (inProgress) 1f else 0f,
+        animationSpec = tween(180),
+        label = "task_step_indicator_dot",
+    )
+    Box(
+        modifier = Modifier
+            .padding(top = 1.dp)
+            .size(15.dp)
+            .clip(CircleShape)
+            .background(background)
+            .border(1.dp, borderColor, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (okAlpha > 0f) {
             Icon(
                 painter = rememberSymbolPainter(MiuixIcons.Symbol.Ok),
                 contentDescription = null,
-                modifier = Modifier.size(11.dp),
+                modifier = Modifier
+                    .size(10.dp)
+                    .graphicsLayer { alpha = okAlpha },
                 tint = colors.primary,
             )
         }
-        TaskItemStatus.IN_PROGRESS -> Box(
-            modifier = Modifier
-                .padding(top = 1.dp)
-                .size(14.dp)
-                .clip(CircleShape)
-                .background(colors.primary.copy(alpha = 0.22f)),
-            contentAlignment = Alignment.Center,
-        ) {
+        if (dotAlpha > 0f) {
             Box(
                 modifier = Modifier
                     .size(6.dp)
+                    .graphicsLayer { alpha = dotAlpha }
                     .clip(CircleShape)
                     .background(colors.primary),
             )
         }
-        TaskItemStatus.PENDING -> Box(
-            modifier = Modifier
-                .padding(top = 1.dp)
-                .size(14.dp)
-                .border(1.dp, colors.onSurface.copy(alpha = 0.25f), CircleShape),
-        )
     }
 }

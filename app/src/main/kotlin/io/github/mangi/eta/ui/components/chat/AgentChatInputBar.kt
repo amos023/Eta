@@ -275,14 +275,33 @@ internal fun AgentChatInputBar(
             },
     ) {
         if (recognitionEnabled) SpeechInputFeedback(dictation, holdCancelling = holdCancelling)
-        val checklistPair = taskChecklist
-        if (checklistPair != null) {
-            AgentTaskChecklistDockCard(
-                sourceId = checklistPair.first,
-                checklist = checklistPair.second,
-                isStreaming = isStreaming,
-                modifier = Modifier.padding(bottom = 8.dp),
-            )
+        // 退场动画期间保留最后一份清单内容，避免面板先变空再收起。
+        val retainedChecklist = remember { mutableStateOf<Pair<String, io.github.mangi.eta.agent.model.catalog.TaskChecklistState>?>(null) }
+        if (taskChecklist != null) retainedChecklist.value = taskChecklist
+        AnimatedVisibility(
+            visible = taskChecklist != null,
+            enter = fadeIn(tween(170)) + expandVertically(
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMediumLow,
+                ),
+                expandFrom = Alignment.Bottom,
+            ),
+            exit = fadeOut(tween(110)) + shrinkVertically(
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMediumLow,
+                ),
+                shrinkTowards = Alignment.Bottom,
+            ),
+        ) {
+            (taskChecklist ?: retainedChecklist.value)?.let { pair ->
+                AgentTaskChecklistDockCard(
+                    checklist = pair.second,
+                    isStreaming = isStreaming,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+            }
         }
         AnimatedVisibility(
             visible = queuedMessages.isNotEmpty(),
