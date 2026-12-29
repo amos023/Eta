@@ -547,6 +547,7 @@
   </plurals>
   <string name="reasoning_collapse">收合思考過程</string>
   <string name="reasoning_expand">展開思考過程</string>
+  <string name="reasoning_english_original_hint">原文為英文</string>
   <string name="state_hook_secondary_ability_95afe3">Hook 二級能力</string>
   <string name="state_root_permissions_958906">Root 權限</string>
   <string name="state_runtime_displays_a_status_pop_up_window_when_the_ser_54f285">Runtime 服務運作時顯示狀態浮窗</string>
@@ -1460,6 +1461,8 @@
   <string name="assistant_overlay_settings_follow_primary_hint">跟隨主對話模型</string>
   <string name="assistant_overlay_settings_reasoning_follow_default">跟隨預設</string>
   <string name="assistant_overlay_settings_note">僅用於全域浮窗，不影響主對話。</string>
+  <string name="settings_thinking_chinese_title">思考過程使用中文</string>
+  <string name="settings_thinking_chinese_summary">讓模型用中文書寫思考過程（不改變回覆語言；程式碼、命令與專有名詞保持原文）</string>
   <string name="settings_keep_screen_on">執行期間保持螢幕恆亮</string>
   <string name="assistant_role_status_unset">未設定</string>
   <string name="assistant_role_status_other">其他應用程式</string>

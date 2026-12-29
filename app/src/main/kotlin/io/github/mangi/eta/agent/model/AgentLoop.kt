@@ -7,6 +7,7 @@ import io.github.mangi.eta.agent.runtime.AgentTokenUsage
 import io.github.mangi.eta.agent.roleplay.RoleplayRunContext
 import io.github.mangi.eta.agent.subagent.AgentSubagentToolCatalog
 import io.github.mangi.eta.agent.subagent.SubagentActivitySnapshot
+import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.core.AppStrings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -361,6 +362,8 @@ internal class AgentLoop(
             ) {
                 accumulatedReasoning.append(assistantReasoning)
             }
+            val remindChineseThinkingNextRound = Prefs.isEnabled(Prefs.Keys.AGENT_THINKING_CHINESE_ENABLED) &&
+                ThinkingLanguage.isPredominantlyEnglish(assistantReasoning)
 
             synchronized(toolBatchLock) {
                 lastBalancedMessageEnd = messages.size
@@ -421,6 +424,14 @@ internal class AgentLoop(
                 }
                 publishTranscript()
                 appendToolImages(round, outcomes)
+                if (remindChineseThinkingNextRound) {
+                    appendMessageBeforePendingObservation(
+                        wrapUpReminderMessage(
+                            round = round,
+                            text = "系统提醒：你上一轮的思考过程主要使用了英文。请从下一轮开始改用简体中文书写思考和 reasoning / thinking 内容（代码、命令、路径、专有名词和原文引用保持原样），然后继续完成当前任务。",
+                        ),
+                    )
+                }
                 // present_options 交回按钮参数：本轮带正文就直接收尾；只有思考+工具调用时先记住选项，
                 // 继续跑下一轮让模型补正文，最终 Result 仍带上 optionsJson，避免按钮数据丢失。
                 val roundOptionsJson = optionsPayloadOf(toolCalls)

@@ -563,6 +563,7 @@
   </plurals>
   <string name="reasoning_collapse">Collapse reasoning</string>
   <string name="reasoning_expand">Expand reasoning</string>
+  <string name="reasoning_english_original_hint">English original</string>
   <string name="state_hook_secondary_ability_95afe3">Hook secondary ability</string>
   <string name="state_root_permissions_958906">Root permissions</string>
   <string name="state_runtime_displays_a_status_pop_up_window_when_the_ser_54f285">Runtime displays a status pop-up window when the service is running</string>
@@ -1575,6 +1576,8 @@
   <string name="assistant_overlay_settings_follow_primary_hint">Follows main chat model</string>
   <string name="assistant_overlay_settings_reasoning_follow_default">Follow default</string>
   <string name="assistant_overlay_settings_note">Applies only to the floating assistant, without affecting main chats.</string>
+  <string name="settings_thinking_chinese_title">Use Chinese for thinking</string>
+  <string name="settings_thinking_chinese_summary">Ask the model to write its thinking process in Chinese (reply language unchanged; code, commands, and proper nouns stay as-is)</string>
   <string name="settings_keep_screen_on">Keep screen on while running</string>
   <string name="assistant_role_status_unset">Not set</string>
   <string name="assistant_role_status_other">Other app</string>

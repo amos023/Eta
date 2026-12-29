@@ -41,10 +41,10 @@ internal object AgentTaskChecklistToolCatalog {
         tools.put(
             AgentToolSchema.function(
                 name = NAME,
-                description = "多步骤复杂任务（一般 3 步及以上、需要多轮工具执行）创建并更新任务清单，" +
+                description = "多步执行任务的进度清单：仅当任务含 2 个及以上有先后依赖的执行阶段且预计多轮工具操作（大致 4 次及以上）时，开始前先创建清单。" +
                     "客户端会在工作过程和输入框上方实时展示勾选列表与进度条。" +
-                    "每次调用传入完整最新 items；开始某步设为 in_progress，完成后改为 completed。" +
-                    "简单问答或一两步即可完成的小任务不要调用。",
+                    "每次调用传入完整最新 items；开始某步设为 in_progress，完成后改为 completed，全部完成时所有项均为 completed。" +
+                    "单次查询、连续几次只读检索、纯问答或两三步即可收尾的简单任务不要调用，拿不准时不要调用。",
                 parameters = JSONObject()
                     .put("type", "object")
                     .put(

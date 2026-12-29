@@ -50,6 +50,7 @@ internal object Prefs {
         const val AGENT_SUBAGENT_ENABLED = "agent_subagent_enabled"
         const val AGENT_VIRTUAL_DISPLAY_ENABLED = "agent_virtual_display_enabled"
         const val AGENT_KEEP_SCREEN_ON_ENABLED = "agent_keep_screen_on_enabled"
+        const val AGENT_THINKING_CHINESE_ENABLED = "agent_thinking_chinese_enabled"
         const val AGENT_MIND_ENABLED = "agent_mind_enabled"
         const val AGENT_MIND_MULTI_SOURCE_ENABLED = "agent_mind_multi_source_enabled"
         const val AGENT_MIND_PROACTIVE_NOTIFICATIONS_ENABLED = "agent_mind_proactive_notifications_enabled"
@@ -72,6 +73,7 @@ internal object Prefs {
             AGENT_SUBAGENT_ENABLED to true,
             AGENT_VIRTUAL_DISPLAY_ENABLED to true,
             AGENT_KEEP_SCREEN_ON_ENABLED to true,
+            AGENT_THINKING_CHINESE_ENABLED to true,
             AGENT_MIND_ENABLED to true,
             AGENT_MIND_MULTI_SOURCE_ENABLED to true,
             AGENT_MIND_PROACTIVE_NOTIFICATIONS_ENABLED to true,
@@ -88,6 +90,7 @@ internal object Prefs {
             AGENT_SUBAGENT_ENABLED,
             AGENT_VIRTUAL_DISPLAY_ENABLED,
             AGENT_KEEP_SCREEN_ON_ENABLED,
+            AGENT_THINKING_CHINESE_ENABLED,
             AGENT_MIND_ENABLED,
             AGENT_MIND_MULTI_SOURCE_ENABLED,
             AGENT_MIND_PROACTIVE_NOTIFICATIONS_ENABLED,

@@ -78,6 +78,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.mangi.eta.R
+import io.github.mangi.eta.agent.model.ThinkingLanguage
+import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.agent.imagegen.ImageGenToolCatalog
 import io.github.mangi.eta.agent.model.AgentComposerMessageCodec
 import io.github.mangi.eta.agent.overlay.toolDisplayName
@@ -650,8 +652,9 @@ private fun BubbleInlineQuoteCard(
 ) {
     val colors = MiuixTheme.colorScheme
     var expanded by rememberSaveable(preview.hashCode(), indexLabel) { mutableStateOf(false) }
+    var hasOverflow by remember(preview) { mutableStateOf(false) }
     val chevron by animateFloatAsState(
-        targetValue = if (expanded) 90f else -90f,
+        targetValue = if (expanded) -90f else 90f,
         animationSpec = spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMedium),
         label = "bubble_quote_chevron",
     )
@@ -659,8 +662,8 @@ private fun BubbleInlineQuoteCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(colors.primary.copy(alpha = if (expanded) 0.13f else 0.08f))
-            .clickable { expanded = !expanded }
+            .background(colors.primary.copy(alpha = if (expanded && hasOverflow) 0.13f else 0.08f))
+            .then(if (hasOverflow) Modifier.clickable { expanded = !expanded } else Modifier)
             .animateContentSize(
                 animationSpec = spring(
                     dampingRatio = Spring.DampingRatioNoBouncy,
@@ -669,36 +672,45 @@ private fun BubbleInlineQuoteCard(
             )
             .padding(horizontal = 10.dp, vertical = 7.dp),
     ) {
+        Text(
+            text = if (indexLabel != null) "引用 ${indexLabel + 1}" else stringResource(R.string.chat_quote_bubble_label),
+            style = MiuixTheme.textStyles.footnote2.copy(fontSize = 11.sp),
+            fontWeight = FontWeight.Medium,
+            color = colors.primary,
+        )
+        Spacer(modifier = Modifier.height(2.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = Alignment.Bottom,
         ) {
             Text(
-                text = if (indexLabel != null) "引用 ${indexLabel + 1}" else stringResource(R.string.chat_quote_bubble_label),
-                style = MiuixTheme.textStyles.footnote2.copy(fontSize = 11.sp),
-                fontWeight = FontWeight.Medium,
-                color = colors.primary,
+                text = preview,
+                style = MiuixTheme.textStyles.footnote1.copy(
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Normal,
+                    lineHeight = 17.sp,
+                ),
+                color = colors.onSurfaceVariantSummary,
+                maxLines = if (expanded) Int.MAX_VALUE else 2,
+                overflow = TextOverflow.Ellipsis,
+                onTextLayout = { result ->
+                    val overflow = if (expanded) result.lineCount > 2 else result.hasVisualOverflow
+                    if (overflow != hasOverflow) hasOverflow = overflow
+                },
                 modifier = Modifier.weight(1f),
             )
-            Icon(
-                painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronForward),
-                contentDescription = null,
-                modifier = Modifier.size(11.dp).rotate(chevron),
-                tint = colors.primary.copy(alpha = 0.7f),
-            )
+            if (hasOverflow) {
+                Icon(
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronForward),
+                    contentDescription = null,
+                    modifier = Modifier
+                        .padding(start = 4.dp, bottom = 3.dp)
+                        .size(11.dp)
+                        .rotate(chevron),
+                    tint = colors.primary.copy(alpha = 0.7f),
+                )
+            }
         }
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(
-            text = preview,
-            style = MiuixTheme.textStyles.footnote1.copy(
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.Normal,
-                lineHeight = 17.sp,
-            ),
-            color = colors.onSurfaceVariantSummary,
-            maxLines = if (expanded) Int.MAX_VALUE else 2,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }
 
@@ -1340,6 +1352,11 @@ internal fun ThinkingRow(
     val tailWindow = manualExpanded == null
 
     val pulse = rememberDrawPhasePulse(active = message.isStreaming, minAlpha = 0.58f)
+    val englishOriginal = remember(message.isStreaming, message.content) {
+        !message.isStreaming &&
+            Prefs.isEnabled(Prefs.Keys.AGENT_THINKING_CHINESE_ENABLED) &&
+            ThinkingLanguage.isPredominantlyEnglish(message.content)
+    }
 
     // compact 模式渲染在工作过程时间线内，节点徽章已承担图标，这里只保留文字与展开控制。
     val containerModifier = if (compact) {
@@ -1415,6 +1432,14 @@ internal fun ThinkingRow(
                 },
                 modifier = Modifier.weight(1f, fill = !compact),
             )
+            if (englishOriginal) {
+                Text(
+                    text = stringResource(R.string.reasoning_english_original_hint),
+                    style = MiuixTheme.textStyles.footnote2.copy(fontSize = 11.sp),
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.75f),
+                    modifier = Modifier.padding(start = 6.dp),
+                )
+            }
             ExpandChevron(
                 expanded = expanded,
                 contentDescription = stringResource(

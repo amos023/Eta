@@ -506,6 +506,14 @@ private fun SettingsPageContent(
                     key = Prefs.Keys.AGENT_AUTO_COMPACTION_ENABLED,
                     history = enhancementHistory,
                 )
+                SwitchPref(
+                    context = context,
+                    prefs = agentPrefs,
+                    title = stringResource(R.string.settings_thinking_chinese_title),
+                    summary = stringResource(R.string.settings_thinking_chinese_summary),
+                    key = Prefs.Keys.AGENT_THINKING_CHINESE_ENABLED,
+                    history = enhancementHistory,
+                )
                 ArrowPreference(
                     title = stringResource(R.string.conversation_title_settings_title),
                     onClick = { onNavigate(AppRoute.ConversationTitleSettings) },
