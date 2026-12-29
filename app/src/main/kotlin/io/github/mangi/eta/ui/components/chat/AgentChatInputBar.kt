@@ -411,6 +411,7 @@ internal fun AgentChatInputBar(
             AgentQuoteReplyCard(
                 quote = pendingQuoteText,
                 onClear = onClearPendingQuote,
+                glassBackdrop = glassBackdrop,
                 modifier = Modifier.padding(bottom = 8.dp),
             )
         }

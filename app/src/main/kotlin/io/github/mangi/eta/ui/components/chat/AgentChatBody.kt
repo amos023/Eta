@@ -168,6 +168,11 @@ import io.github.mangi.eta.ui.components.captureGlassBackdrop
 import io.github.mangi.eta.ui.components.color
 import io.github.mangi.eta.ui.components.rememberGlassBackdrop
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.text.contextmenu.provider.LocalTextContextMenuToolbarProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.neverEqualPolicy
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.runtime.setValue
 
 /**
@@ -360,9 +365,17 @@ internal fun AgentChatBody(
         }
     }
 
+    val chatTextMenuProvider = rememberChatTextContextMenuProvider(onQuoteReply)
+    var chatTextMenuRootCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null, policy = neverEqualPolicy()) }
     SpeechPlaybackHost {
         SpeechAutoReadAloud(messages = messages, isStreaming = isStreaming)
-        Row(modifier = modifier.fillMaxSize()) {
+        CompositionLocalProvider(LocalTextContextMenuToolbarProvider provides chatTextMenuProvider) {
+            Box(
+                modifier = modifier
+                    .fillMaxSize()
+                    .onGloballyPositioned { chatTextMenuRootCoordinates = it },
+            ) {
+                Row(modifier = Modifier.fillMaxSize()) {
             AgentChatScaffold(
                 pendingQuote = pendingQuote,
                 onClearPendingQuote = onClearPendingQuote,
@@ -484,6 +497,12 @@ internal fun AgentChatBody(
                     )
                 }
             }
+        }
+            chatTextMenuProvider.Overlay(
+                anchorCoordinates = { chatTextMenuRootCoordinates },
+                modifier = Modifier.matchParentSize(),
+            )
+        }
         }
     }
 }
