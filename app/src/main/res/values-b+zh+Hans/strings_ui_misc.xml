@@ -300,4 +300,7 @@
   <string name="chat_sources_sheet_title">参考来源 (%1$d)</string>
   <string name="chat_sources_open_desc">在浏览器中打开</string>
   <string name="chat_sources_open_failed">无法打开该链接</string>
+  <string name="provider_image_only_title">生图</string>
+  <string name="provider_image_only_summary">开启后拉取模型只保留生图模型，并单独归入下方生图分组</string>
+  <string name="provider_i18n_image_count">生图 (%1$d)</string>
 </resources>

@@ -103,7 +103,12 @@ internal fun ModelProviderDetailScreen(
     }
     val draft = remember(newType) {
         when (newType) {
-            NewProviderType.Custom,
+            NewProviderType.Custom -> CustomProviderSetting(
+                id = "",
+                name = "",
+                baseUrl = "",
+                endpointMode = OpenAiEndpointMode.RESPONSES,
+            )
             NewProviderType.Anthropic -> AnthropicProviderSetting(
                 id = "",
                 name = "",
@@ -356,7 +361,7 @@ private fun ProviderConfigTab(
                         val added = ProviderRepository.addProvider(
                             seeded.withId(ProviderRepository.newId()),
                         )
-                        if (added.isEnabled) {
+                        if (added.isEnabled && !added.imageOnly) {
                             RuntimeConfigRepository.setSelectedProviderId(added.id)
                         }
                         RuntimeConfigRepository.syncToRemotePreferences(
@@ -367,7 +372,7 @@ private fun ProviderConfigTab(
                         onCreated(added.id)
                     } else {
                         ProviderRepository.updateProvider(built)
-                        if (built.isEnabled) {
+                        if (built.isEnabled && !built.imageOnly) {
                             RuntimeConfigRepository.setSelectedProviderId(built.id)
                         }
                         RuntimeConfigRepository.syncToRemotePreferences(
@@ -434,6 +439,13 @@ private fun ProviderConfigTab(
                     },
                     onDisconnect = loginStore::disconnect,
                     onCancel = loginStore::cancel,
+                )
+                SwitchPreference(
+                    title = stringResource(R.string.provider_image_only_title),
+                    summary = stringResource(R.string.provider_image_only_summary),
+                    checked = draft.imageOnly,
+                    enabled = !isWorking && !loginState.isBusy,
+                    onCheckedChange = { onDraftChange(draft.copy(imageOnly = it)) },
                 )
                 BasicComponent(
                     title = stringResource(R.string.ui_test_connection_10b7d8),

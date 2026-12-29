@@ -104,6 +104,7 @@ internal object AgentModelPickerProjector {
         val enabledProviders = providers
             .asSequence()
             .filter(ProviderSetting::isEnabled)
+            .filterNot(ProviderSetting::imageOnly)
             .filter { it.authMode == ProviderAuthModes.API_KEY || ProviderAuthModes.isOAuth(it.authMode) }
             .sortedBy(ProviderSetting::sortOrder)
             .toList()

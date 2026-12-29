@@ -258,8 +258,8 @@ internal object ProviderRepository {
     suspend fun repairSelection(): Settings {
         val providers = allProviders()
         val settings = SettingsDataStore.settings()
-        val selectedProvider = providers.firstOrNull { it.id == settings.selectedProviderId && it.isEnabled }
-            ?: providers.firstOrNull { it.isEnabled }
+        val selectedProvider = providers.firstOrNull { it.id == settings.selectedProviderId && it.isEnabled && !it.imageOnly }
+            ?: providers.firstOrNull { it.isEnabled && !it.imageOnly }
         val activeModel = selectedProvider
             ?.takeIf { it.id == settings.selectedProviderId }
             ?.models

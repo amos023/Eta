@@ -66,6 +66,7 @@ sealed interface ProviderSetting {
     val authMode: String
     val isEnabled: Boolean
     val isBuiltIn: Boolean
+    val imageOnly: Boolean
     val sortOrder: Int
     val systemPrompt: String?
     val models: List<Model>
@@ -86,6 +87,7 @@ data class OpenAiCompatibleProviderSetting(
     override val apiKey: String = "",
     override val isEnabled: Boolean = true,
     override val isBuiltIn: Boolean = false,
+    override val imageOnly: Boolean = false,
     override val sortOrder: Int = 0,
     override val systemPrompt: String? = null,
     override val models: List<Model> = emptyList(),
@@ -107,6 +109,7 @@ data class AnthropicProviderSetting(
     override val apiKey: String = "",
     override val isEnabled: Boolean = true,
     override val isBuiltIn: Boolean = false,
+    override val imageOnly: Boolean = false,
     override val sortOrder: Int = 0,
     override val systemPrompt: String? = null,
     override val models: List<Model> = emptyList(),
@@ -131,6 +134,7 @@ data class GeminiProviderSetting(
     override val apiKey: String = "",
     override val isEnabled: Boolean = true,
     override val isBuiltIn: Boolean = false,
+    override val imageOnly: Boolean = false,
     override val sortOrder: Int = 0,
     override val systemPrompt: String? = null,
     override val models: List<Model> = emptyList(),
@@ -164,6 +168,7 @@ data class CustomProviderSetting(
     override val apiKey: String = "",
     override val isEnabled: Boolean = true,
     override val isBuiltIn: Boolean = false,
+    override val imageOnly: Boolean = false,
     override val sortOrder: Int = 0,
     override val systemPrompt: String? = null,
     override val models: List<Model> = emptyList(),
@@ -239,7 +244,7 @@ internal data class ProviderModel(val provider: ProviderSetting, val model: Mode
 internal fun List<ProviderSetting>.enabledModel(modelId: String?): ProviderModel? {
     modelId ?: return null
     for (provider in this) {
-        if (!provider.isEnabled) continue
+        if (!provider.isEnabled || provider.imageOnly) continue
         provider.models.firstOrNull { it.id == modelId && it.isEnabled }?.let { return ProviderModel(provider, it) }
     }
     return null
@@ -248,3 +253,11 @@ internal fun List<ProviderSetting>.enabledModel(modelId: String?): ProviderModel
 internal fun ProviderSetting.selectedOrFirstModel(modelId: String?): Model? =
     models.firstOrNull { it.id == modelId && it.isEnabled }
         ?: models.filter { it.isEnabled }.minByOrNull { it.sortOrder }
+
+
+internal fun ProviderSetting.withImageOnly(value: Boolean): ProviderSetting = when (this) {
+    is OpenAiCompatibleProviderSetting -> copy(imageOnly = value)
+    is AnthropicProviderSetting -> copy(imageOnly = value)
+    is GeminiProviderSetting -> copy(imageOnly = value)
+    is CustomProviderSetting -> copy(imageOnly = value)
+}

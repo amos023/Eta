@@ -14,6 +14,7 @@ import io.github.mangi.eta.data.model.GeminiProviderSetting
 import io.github.mangi.eta.data.model.OpenAiCompatibleProviderSetting
 import io.github.mangi.eta.data.model.ProviderAuthModes
 import io.github.mangi.eta.data.model.ProviderSetting
+import io.github.mangi.eta.data.model.withImageOnly
 import io.github.mangi.eta.data.model.ProviderSourceTypes
 import io.github.mangi.eta.data.model.configuredProtocol
 import io.github.mangi.eta.data.provider.BuiltinProviders
@@ -41,6 +42,7 @@ internal data class ProviderConfigDraft(
     val authMode: String = ProviderAuthModes.API_KEY,
     val vertexProject: String = "",
     val vertexLocation: String = GeminiProviderSetting.DEFAULT_VERTEX_LOCATION,
+    val imageOnly: Boolean = false,
 ) {
     companion object {
         fun from(provider: ProviderSetting): ProviderConfigDraft {
@@ -62,6 +64,7 @@ internal data class ProviderConfigDraft(
                 vertexLocation = (provider as? GeminiProviderSetting)?.vertexLocation
                     ?.ifBlank { GeminiProviderSetting.DEFAULT_VERTEX_LOCATION }
                     ?: GeminiProviderSetting.DEFAULT_VERTEX_LOCATION,
+                imageOnly = provider.imageOnly,
             )
         }
     }
@@ -83,6 +86,7 @@ internal val ProviderConfigDraftSaver = mapSaver(
             "anthropicVersion" to draft.anthropicVersion,
             "vertexProject" to draft.vertexProject,
             "vertexLocation" to draft.vertexLocation,
+            "imageOnly" to draft.imageOnly,
         )
     },
     restore = { state ->
@@ -97,9 +101,10 @@ internal val ProviderConfigDraftSaver = mapSaver(
             authMode = state["authMode"] as? String ?: ProviderAuthModes.API_KEY,
             systemPrompt = state.getValue("systemPrompt") as String,
             isEnabled = state.getValue("isEnabled") as Boolean,
-            protocol = ApiProtocol.fromWire(state["protocol"] as? String) ?: ApiProtocol.ANTHROPIC_MESSAGES,
+            protocol = ApiProtocol.fromWire(state["protocol"] as? String) ?: ApiProtocol.OPENAI_RESPONSES,
             hostedWebSearchEnabled = state.getValue("hostedWebSearchEnabled") as Boolean,
             anthropicVersion = state.getValue("anthropicVersion") as String,
+            imageOnly = state["imageOnly"] as? Boolean ?: false,
             vertexProject = state["vertexProject"] as? String ?: "",
             vertexLocation = (state["vertexLocation"] as? String)
                 ?.takeIf(String::isNotBlank)
@@ -281,7 +286,7 @@ internal fun ProviderConfigDraft.toProvider(source: ProviderSetting): ProviderSe
         authMode = authMode,
         vertexProject = vertexProject,
         vertexLocation = vertexLocation,
-    )
+    ).withImageOnly(imageOnly)
 }
 
 internal fun ProviderConfigDraft.withProtocol(

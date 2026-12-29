@@ -87,6 +87,7 @@ internal object RemoteModelFetcher {
         provider: ProviderSetting,
         client: OkHttpClient,
         credentials: Credentials,
+        imageOnly: Boolean = provider.imageOnly,
     ): Result<RemoteModelCatalog> = withContext(Dispatchers.IO) {
         suspendCancellableCoroutine { continuation ->
             val controller = AgentRunController()
@@ -104,7 +105,11 @@ internal object RemoteModelFetcher {
                     profile == null && provider is AnthropicProviderSetting -> fetchAnthropic(provider, controller, client, credentials)
                     else -> fetchOpenAiCompatible(provider, controller, client, credentials)
                 }
-                val models = if (profile == ProviderConnectionProfile.OPENAI_CODEX) fetched else fetched.filter(::isChatCapableModel)
+                val models = when {
+                    profile == ProviderConnectionProfile.OPENAI_CODEX -> fetched
+                    imageOnly -> fetched.mapNotNull(::classifyImageModel)
+                    else -> fetched.filter(::isChatCapableModel)
+                }
                 controller.throwIfCancelled()
                 if (binding != null && !credentials.isCurrent(binding)) {
                     throw ProviderAuthException(
@@ -313,6 +318,28 @@ internal object RemoteModelFetcher {
         }
         body.toString(Charsets.UTF_8)
     }
+
+    /** 生图专用供应商：只保留生图模型（输出图像模态或命中生图命名），其余聊天/语音/向量模型一律排除。 */
+    internal fun classifyImageModel(model: Model): Model? {
+        val id = model.modelId.lowercase()
+        val outputs = model.outputModalities
+        val outputsImage = outputs.any { it.equals(Model.IMAGE_MODALITY, ignoreCase = true) }
+        val outputsText = outputs.isEmpty() || outputs.any { it.equals(Model.TEXT_MODALITY, ignoreCase = true) }
+        val byId = IMAGE_GENERATION_MODEL_ID_MARKERS.any { it in id }
+        if (outputsImage && !outputsText || byId) {
+            val mergedOutputs = (outputs.filter { !it.equals(Model.TEXT_MODALITY, ignoreCase = true) } + Model.IMAGE_MODALITY).distinct()
+            return model.copy(outputModalities = mergedOutputs)
+        }
+        return null
+    }
+
+    private val IMAGE_GENERATION_MODEL_ID_MARKERS = listOf(
+        "dall-e", "gpt-image", "flux", "stable-diffusion", "sdxl",
+        "wanx", "cogview", "kolors", "seedream", "hidream",
+        "image-generation", "text-to-image", "txt2img", "imagen",
+        "qwen-image", "doubao-seedream", "midjourney", "nijijourney",
+        "z-image", "nano-banana", "image",
+    )
 
     /**
      * 判断远端目录中的模型是否可用于 Agent 对话。

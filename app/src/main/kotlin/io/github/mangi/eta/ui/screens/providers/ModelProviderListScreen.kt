@@ -74,6 +74,7 @@ import io.github.mangi.eta.EtaApp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.magpie.MagpieGatewayHost
 import io.github.mangi.eta.agent.magpie.MagpieRunState
+import io.github.mangi.eta.data.model.ProviderAuthModes
 import io.github.mangi.eta.data.model.ProviderSetting
 import io.github.mangi.eta.data.provider.BuiltinProviders
 import io.github.mangi.eta.data.provider.effectiveProtocol
@@ -197,8 +198,9 @@ internal fun ModelProviderListScreen(
     var retainedProviderToDelete by remember { mutableStateOf<ProviderSetting?>(null) }
     if (providerToDelete != null) retainedProviderToDelete = providerToDelete
 
-    val enabledProviders = remember(providers) { providers.filter(ProviderSetting::isEnabled) }
-    val disabledProviders = remember(providers) { providers.filterNot(ProviderSetting::isEnabled) }
+    val imageOnlyProviders = remember(providers) { providers.filter(ProviderSetting::imageOnly) }
+    val enabledProviders = remember(providers) { providers.filter { !it.imageOnly && isProviderDisplayEnabled(it) } }
+    val disabledProviders = remember(providers) { providers.filter { !it.imageOnly && !isProviderDisplayEnabled(it) } }
     val isSearching = searchQuery.isNotBlank()
     val disabledExpanded = showDisabled || enabledProviders.isEmpty()
 
@@ -633,6 +635,38 @@ internal fun ModelProviderListScreen(
             }
         }
 
+        if (imageOnlyProviders.isNotEmpty() && !reordering && !isSearching) {
+            item(key = "image_only_title", contentType = "section_title") {
+                SmallTitle(text = stringResource(R.string.provider_i18n_image_count, imageOnlyProviders.size))
+            }
+            itemsIndexed(
+                items = imageOnlyProviders,
+                key = { _, provider -> providerRowKey(provider.id) },
+                contentType = { _, _ -> "provider" },
+            ) { index, provider ->
+                PreferenceGroupItem(
+                    isFirst = index == 0,
+                    isLast = index == imageOnlyProviders.lastIndex,
+                ) {
+                    ProviderRow(
+                        provider = provider,
+                        displayName = displayNames[provider.id] ?: provider.name,
+                        isSelected = false,
+                        reordering = false,
+                        canMoveUp = false,
+                        canMoveDown = false,
+                        canSelect = false,
+                        onOpen = { onNavigate(AppRoute.ModelProviderDetail(provider.id)) },
+                        onDelete = if (!provider.isBuiltIn) ({ providerToDelete = provider }) else null,
+                        onSelect = {},
+                        onMoveUp = {},
+                        onMoveDown = {},
+                        dragHandleModifier = Modifier,
+                    )
+                }
+            }
+        }
+
         if (disabledProviders.isNotEmpty() && !isSearching) {
             item(key = "disabled_title", contentType = "section_title") {
                 AnimatedVisibility(
@@ -769,6 +803,7 @@ private fun ProviderRow(
     reordering: Boolean,
     canMoveUp: Boolean,
     canMoveDown: Boolean,
+    canSelect: Boolean = true,
     onOpen: () -> Unit,
     onDelete: (() -> Unit)?,
     onSelect: () -> Unit,
@@ -776,14 +811,15 @@ private fun ProviderRow(
     onMoveDown: () -> Unit,
     dragHandleModifier: Modifier,
 ) {
-    val opacity = if (provider.isEnabled) 1f else 0.6f
+    val rowEnabled = isProviderDisplayEnabled(provider)
+    val opacity = if (rowEnabled) 1f else 0.6f
     val protocolLabel = provider.effectiveProtocol().listLabel
     val fullSubtitle = listOfNotNull(
         protocolLabel,
         stringResource(R.string.provider_i18n_multi_protocol).takeIf { provider.hasModelProtocolOverrides() },
         pluralStringResource(R.plurals.provider_models_count, provider.models.size, provider.models.size),
         stringResource(R.string.ui_built_in_09ceea).takeIf { provider.isBuiltIn },
-        stringResource(R.string.ui_disabled_0fe5a9).takeIf { !provider.isEnabled },
+        stringResource(R.string.ui_disabled_0fe5a9).takeIf { !rowEnabled },
     ).joinToString(" · ")
     val dragDescription = stringResource(R.string.provider_i18n_drag_handle)
 
@@ -851,8 +887,8 @@ private fun ProviderRow(
                 } else {
                     Checkbox(
                         state = ToggleableState(isSelected),
-                        onClick = if (provider.isEnabled) onSelect else null,
-                        enabled = provider.isEnabled,
+                        onClick = if (rowEnabled && canSelect) onSelect else null,
+                        enabled = rowEnabled && canSelect,
                     )
                 }
             }
@@ -905,3 +941,9 @@ private fun ProviderRow(
         )
     }
 }
+
+/** 设置页显示用的「已启用」判定：内置 API Key 供应商未填 Key 时归入底部未启用折叠区（仅显示层，不改数据库开关）；填入 Key 后自动回到已启用。 */
+private fun isProviderDisplayEnabled(provider: ProviderSetting): Boolean =
+    provider.isEnabled &&
+        (!provider.isBuiltIn || ProviderAuthModes.isOAuth(provider.authMode) || provider.apiKey.isNotBlank())
+

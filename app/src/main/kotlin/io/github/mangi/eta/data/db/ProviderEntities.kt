@@ -53,6 +53,8 @@ internal data class ProviderEntity(
     val vertexProject: String = "",
     @ColumnInfo(name = "vertex_location", defaultValue = "'global'")
     val vertexLocation: String = GeminiProviderSetting.DEFAULT_VERTEX_LOCATION,
+    @ColumnInfo(name = "image_only", defaultValue = "0")
+    val imageOnly: Boolean = false,
 )
 
 @Serializable
@@ -145,6 +147,7 @@ internal fun ProviderSetting.toEntity(): ProviderEntity =
             ?.trim()
             ?.ifBlank { GeminiProviderSetting.DEFAULT_VERTEX_LOCATION }
             ?: GeminiProviderSetting.DEFAULT_VERTEX_LOCATION,
+        imageOnly = imageOnly,
     )
 
 internal fun ProviderSetting.toModelEntities(): List<ProviderModelEntity> =
@@ -168,6 +171,7 @@ internal fun ProviderWithModels.toDomain(): ProviderSetting {
             apiKey = provider.apiKey.takeIf { provider.authMode == ProviderAuthModes.API_KEY }.orEmpty(),
             authMode = provider.authMode,
             isEnabled = provider.isEnabled,
+            imageOnly = provider.imageOnly,
             isBuiltIn = provider.isBuiltIn,
             sortOrder = provider.sortOrder,
             systemPrompt = provider.systemPrompt,
@@ -187,6 +191,7 @@ internal fun ProviderWithModels.toDomain(): ProviderSetting {
             sourceType = sourceType,
             apiKey = provider.apiKey,
             isEnabled = provider.isEnabled,
+            imageOnly = provider.imageOnly,
             isBuiltIn = provider.isBuiltIn,
             sortOrder = provider.sortOrder,
             systemPrompt = provider.systemPrompt,
@@ -208,6 +213,7 @@ internal fun ProviderWithModels.toDomain(): ProviderSetting {
             apiKey = provider.apiKey.takeIf { provider.authMode == ProviderAuthModes.API_KEY }.orEmpty(),
             authMode = provider.authMode,
             isEnabled = provider.isEnabled,
+            imageOnly = provider.imageOnly,
             isBuiltIn = provider.isBuiltIn,
             sortOrder = provider.sortOrder,
             systemPrompt = provider.systemPrompt,
@@ -227,6 +233,7 @@ internal fun ProviderWithModels.toDomain(): ProviderSetting {
             apiKey = provider.apiKey.takeIf { provider.authMode == ProviderAuthModes.API_KEY }.orEmpty(),
             authMode = provider.authMode,
             isEnabled = provider.isEnabled,
+            imageOnly = provider.imageOnly,
             isBuiltIn = provider.isBuiltIn,
             sortOrder = provider.sortOrder,
             systemPrompt = provider.systemPrompt,
