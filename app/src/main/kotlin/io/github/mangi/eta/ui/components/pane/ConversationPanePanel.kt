@@ -53,13 +53,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -1018,7 +1016,6 @@ private fun PaneProjectRow(
 ) {
     val colors = MiuixTheme.colorScheme
     val isDark = colors.surface.luminance() < 0.5f
-    val hapticFeedback = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     var showMenu by remember { mutableStateOf(false) }
@@ -1064,7 +1061,6 @@ private fun PaneProjectRow(
                     enabled = enabled,
                     onClick = onToggleExpand,
                     onLongClick = {
-                        hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
                         showMenu = true
                     },
                 )
@@ -1271,7 +1267,6 @@ private fun ConversationHistoryRow(
 ) {
     var showActionMenu by remember { mutableStateOf(false) }
     var rowBounds by remember { mutableStateOf(Rect.Zero) }
-    val hapticFeedback = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val colors = MiuixTheme.colorScheme
@@ -1340,7 +1335,6 @@ private fun ConversationHistoryRow(
                         null
                     } else {
                         {
-                            hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
                             showActionMenu = true
                         }
                     },
