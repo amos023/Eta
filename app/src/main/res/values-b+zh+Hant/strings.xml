@@ -1725,4 +1725,11 @@
   <string name="magpie_msg_open_web_failed">無法開啟 Magpie 管理頁</string>
   <string name="magpie_msg_install_failed">安裝失敗：%1$s</string>
   <string name="magpie_err_gateway_not_running">本機 Magpie 閘道未執行，請於 Linux 工具環境 → Magpie 中啟動。</string>
+  <string name="speech_tts_system">使用系統語音</string>
+  <string name="speech_system_tts_default_voice">預設（跟隨系統）</string>
+  <string name="speech_system_tts_voice_label">系統音色</string>
+  <string name="speech_system_tts_speed_label">語速</string>
+  <string name="speech_system_tts_note">使用本機系統語音引擎朗讀，無需 API Key，離線即可播報；可選音色取決於手機已安裝的文字轉語音引擎與語音包。</string>
+  <string name="speech_system_tts_unavailable">系統語音引擎不可用，請在系統設定中檢查文字轉語音（TTS）引擎</string>
+  <string name="speech_system_tts_failed">系統語音朗讀失敗</string>
 </resources>

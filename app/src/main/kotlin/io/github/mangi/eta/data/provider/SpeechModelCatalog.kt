@@ -178,6 +178,7 @@ internal object SpeechModelCatalog {
 
     private val ttsPresetsByProvider: Map<TtsProvider, List<TtsModelPreset>> = mapOf(
         TtsProvider.NONE to emptyList(),
+        TtsProvider.SYSTEM to emptyList(),
         TtsProvider.QWEN to listOf(
             TtsModelPreset(
                 id = DEFAULT_QWEN_TTS_MODEL,
@@ -496,6 +497,15 @@ internal object SpeechModelCatalog {
                 voiceGroup = "",
                 capabilities = TtsCapabilities(supportsModelSelection = false, supportsSessionStream = false),
             )
+            TtsProvider.SYSTEM -> ResolvedTtsModel(
+                provider = TtsProvider.SYSTEM,
+                preset = null,
+                modelId = "",
+                streamModelId = null,
+                subModelId = null,
+                voiceGroup = "",
+                capabilities = TtsCapabilities(supportsModelSelection = false, supportsSessionStream = false),
+            )
             TtsProvider.QWEN -> {
                 val id = settings.qwenTts.model.trim().ifEmpty { DEFAULT_QWEN_TTS_MODEL }
                 val preset = presets.firstOrNull { it.id == id }
@@ -666,7 +676,7 @@ internal object SpeechModelCatalog {
         val before = resolveTts(settings)
         val trimmed = modelId.trim()
         val updated = when (settings.tts) {
-            TtsProvider.NONE, TtsProvider.DEEPSEEK -> settings
+            TtsProvider.NONE, TtsProvider.DEEPSEEK, TtsProvider.SYSTEM -> settings
             TtsProvider.QWEN -> settings.copy(
                 qwenTts = settings.qwenTts.copy(
                     model = trimmed,
@@ -706,6 +716,7 @@ internal object SpeechModelCatalog {
 
     fun voiceFor(settings: SpeechSettings, provider: TtsProvider): String = when (provider) {
         TtsProvider.NONE -> ""
+        TtsProvider.SYSTEM -> settings.systemTtsVoice
         TtsProvider.QWEN -> settings.qwenVoice
         TtsProvider.DOUBAO -> {
             val group = resolveTts(settings.copy(tts = TtsProvider.DOUBAO)).voiceGroup
@@ -720,6 +731,7 @@ internal object SpeechModelCatalog {
 
     fun withVoice(settings: SpeechSettings, provider: TtsProvider, voice: String): SpeechSettings = when (provider) {
         TtsProvider.NONE -> settings
+        TtsProvider.SYSTEM -> settings.copy(systemTtsVoice = voice)
         TtsProvider.QWEN -> settings.copy(qwenVoice = voice)
         TtsProvider.DOUBAO -> settings.copy(doubaoVoice = voice)
         TtsProvider.GEMINI -> settings.copy(geminiTts = settings.geminiTts.copy(voice = voice))

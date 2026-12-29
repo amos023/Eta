@@ -23,7 +23,7 @@ internal const val DEFAULT_OPENAI_TTS_MODEL_ID = "gpt-4o-mini-tts"
 enum class AsrProvider { QWEN_REALTIME, QWEN_FLASH, QWEN_FILE, DOUBAO, MIMO, DEEPSEEK, OPENAI_COMPATIBLE }
 
 @Serializable
-enum class TtsProvider { NONE, QWEN, DOUBAO, GEMINI, MINIMAX, MIMO, DEEPSEEK, OPENAI_COMPATIBLE }
+enum class TtsProvider { NONE, SYSTEM, QWEN, DOUBAO, GEMINI, MINIMAX, MIMO, DEEPSEEK, OPENAI_COMPATIBLE }
 
 @Serializable
 enum class SpeechRegion { BEIJING, SINGAPORE }
@@ -224,6 +224,8 @@ data class SpeechSettings(
     val deepseekTts: DeepSeekTtsConfig = DeepSeekTtsConfig(),
     val openaiAsr: OpenAiCompatibleAsrConfig = OpenAiCompatibleAsrConfig(),
     val openaiTts: OpenAiCompatibleTtsConfig = OpenAiCompatibleTtsConfig(),
+    val systemTtsVoice: String = "",
+    val systemTtsSpeed: Float = 1f,
 ) {
     companion object {
         const val DEFAULT_AUTO_SEND_SILENCE_MS = 2_000

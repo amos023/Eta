@@ -6,6 +6,7 @@ import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.core.AppStrings
 import io.github.mangi.eta.data.model.SpeechCredentials
 import io.github.mangi.eta.data.model.SpeechSettings
+import io.github.mangi.eta.data.model.TtsProvider
 import io.github.mangi.eta.data.repository.SpeechSettingsRepository
 import java.io.Closeable
 import kotlinx.coroutines.CancellationException
@@ -48,6 +49,7 @@ internal class SpeechPlaybackController(
     private var job: Job? = null
     private var generation = 0L
     private var output: SpeechAudioOutput? = null
+    private var systemPlayer: SystemTtsPlayer? = null
     private var lease: SpeechAudioLease? = null
     private var playbackActive = false
 
@@ -76,6 +78,14 @@ internal class SpeechPlaybackController(
                     )
                 }
                 lease?.requestPlaybackFocus { beforePlayback(); playbackActive = true }
+                if (config.tts == TtsProvider.SYSTEM) {
+                    val sp = SystemTtsPlayer(context.applicationContext)
+                    systemPlayer = sp
+                    mutableState.value = SpeechPlaybackState(messageId)
+                    sp.speak(config, SpeechText.chunks(readable))
+                    if (session == generation) stop()
+                    return@launch
+                }
                 val player = createOutput()
                 output = player
                 playChunks(config, secrets, SpeechText.chunks(readable), player) {
@@ -172,6 +182,7 @@ internal class SpeechPlaybackController(
 
     fun stop() {
         generation++
+        systemPlayer?.close(); systemPlayer = null
         output?.close(); output = null
         job?.cancel(); job = null
         lease?.close(); lease = null

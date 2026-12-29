@@ -106,9 +106,8 @@ internal object ImageGenSettingsRepository {
             runCatching {
                 ProviderRepository.allProviders()
                     .filter { provider ->
-                        // 自加的供应商只保留「生图」分组的；内置项只显示填了 Key 的，与生图分组分区展示。
+                        // 自加的供应商只保留「生图」分组的；内置项照常显示，排在生图分组后面。
                         if (!provider.isBuiltIn && !provider.imageOnly) return@filter false
-                        if (provider.isBuiltIn && provider.apiKey.isBlank()) return@filter false
                         if (ProviderAuthModes.isOAuth(provider.authMode)) return@filter false
                         when (backend) {
                             ImageGenBackend.GEMINI -> provider is GeminiProviderSetting
@@ -131,6 +130,7 @@ internal object ImageGenSettingsRepository {
                                     provider.baseUrl.contains("siliconflow", ignoreCase = true)
                         }
                     }
+                    .sortedBy { it.isBuiltIn }
                     .map { provider ->
                         val sortedModels = provider.models
                             .filter { it.isEnabled }

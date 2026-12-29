@@ -1852,4 +1852,11 @@
   <string name="magpie_msg_open_web_failed">Could not open Magpie Web UI</string>
   <string name="magpie_msg_install_failed">Installation failed at stage: %1$s</string>
   <string name="magpie_err_gateway_not_running">Local Magpie gateway is not running. Start it in Linux environment → Magpie.</string>
+  <string name="speech_tts_system">System voice (local TTS)</string>
+  <string name="speech_system_tts_default_voice">Default (follow system)</string>
+  <string name="speech_system_tts_voice_label">System voice</string>
+  <string name="speech_system_tts_speed_label">Speech speed</string>
+  <string name="speech_system_tts_note">Uses Android system TTS engine directly. No API key needed and works offline; voices depend on installed TTS engines.</string>
+  <string name="speech_system_tts_unavailable">System TTS engine is unavailable</string>
+  <string name="speech_system_tts_failed">System voice playback failed</string>
 </resources>

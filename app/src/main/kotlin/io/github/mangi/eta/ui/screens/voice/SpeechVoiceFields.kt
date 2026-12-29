@@ -12,6 +12,9 @@ import androidx.compose.ui.res.stringResource
 import io.github.mangi.eta.R
 import io.github.mangi.eta.data.model.TtsProvider
 import io.github.mangi.eta.data.provider.SpeechModelCatalog
+import io.github.mangi.eta.agent.voice.tts.SystemTtsCatalog
+import io.github.mangi.eta.agent.voice.tts.SystemTtsVoiceOption
+import androidx.compose.ui.platform.LocalContext
 import io.github.mangi.eta.data.provider.SpeechVoiceCatalog
 import io.github.mangi.eta.ui.components.GlassSpinnerPreference
 import io.github.mangi.eta.ui.components.SettingsTextField
@@ -22,6 +25,10 @@ import top.yukonga.miuix.kmp.preference.ArrowPreference
 internal fun SpeechVoiceSection(store: SpeechSettingsStore) {
     val settings = store.settings
     if (settings.tts == TtsProvider.NONE) return
+    if (settings.tts == TtsProvider.SYSTEM) {
+        SystemTtsVoiceSection(store)
+        return
+    }
     val resolved = SpeechModelCatalog.resolveTts(settings)
     val voice = SpeechModelCatalog.voiceFor(settings, settings.tts)
     val presets = SpeechVoiceCatalog.presetsForGroup(resolved.voiceGroup)
@@ -83,6 +90,50 @@ internal fun SpeechVoiceSection(store: SpeechSettingsStore) {
 }
 
 @Composable
+private fun SystemTtsVoiceSection(store: SpeechSettingsStore) {
+    val settings = store.settings
+    val context = LocalContext.current
+    var loadedVoices by androidx.compose.runtime.remember { mutableStateOf<List<SystemTtsVoiceOption>>(emptyList()) }
+    LaunchedEffect(Unit) {
+        loadedVoices = SystemTtsCatalog.loadVoices(context)
+    }
+    val defaultVoice = SystemTtsVoiceOption("", stringResource(R.string.speech_system_tts_default_voice))
+    val options = buildList {
+        add(defaultVoice)
+        addAll(loadedVoices.filter { it.name.isNotBlank() })
+        if (settings.systemTtsVoice.isNotBlank() && none { it.name == settings.systemTtsVoice }) {
+            add(SystemTtsVoiceOption(settings.systemTtsVoice, settings.systemTtsVoice))
+        }
+    }
+    val speeds = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
+    Column {
+        SpeechGroupCard(title = stringResource(R.string.speech_group_voice)) {
+            GlassSpinnerPreference(
+                title = stringResource(R.string.speech_system_tts_voice_label),
+                items = options.map { DropdownItem(text = it.label) },
+                selectedIndex = options.indexOfFirst { it.name == settings.systemTtsVoice }.let { if (it >= 0) it else 0 },
+                onSelectedIndexChange = { index ->
+                    options.getOrNull(index)?.let { opt ->
+                        store.edit(settings.copy(systemTtsVoice = opt.name))
+                    }
+                },
+            )
+            GlassSpinnerPreference(
+                title = stringResource(R.string.speech_system_tts_speed_label),
+                items = speeds.map { speed -> DropdownItem(text = "${speed}×") },
+                selectedIndex = speeds.indexOfFirst { kotlin.math.abs(it - settings.systemTtsSpeed) < 0.01f }.let { if (it >= 0) it else 2 },
+                onSelectedIndexChange = { index ->
+                    speeds.getOrNull(index)?.let { speed ->
+                        store.edit(settings.copy(systemTtsSpeed = speed))
+                    }
+                },
+            )
+        }
+        SpeechNote(stringResource(R.string.speech_system_tts_note))
+    }
+}
+
+@Composable
 private fun voiceNoteText(provider: TtsProvider, modelId: String, voiceGroup: String): String = when (provider) {
     TtsProvider.QWEN -> stringResource(
         R.string.speech_qwen_voice_note_dynamic,
@@ -107,5 +158,5 @@ private fun voiceNoteText(provider: TtsProvider, modelId: String, voiceGroup: St
     TtsProvider.MIMO -> stringResource(R.string.speech_mimo_voice_note)
     TtsProvider.DEEPSEEK -> stringResource(R.string.speech_deepseek_voice_note)
     TtsProvider.OPENAI_COMPATIBLE -> stringResource(R.string.speech_openai_voice_note)
-    TtsProvider.NONE -> ""
+    TtsProvider.NONE, TtsProvider.SYSTEM -> ""
 }

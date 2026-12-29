@@ -69,7 +69,6 @@ import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import io.github.mangi.eta.data.repository.LinkedImageProviderOption
 
 @Composable
 internal fun ImageGenSettingsScreen(
@@ -105,44 +104,30 @@ internal fun ImageGenSettingsScreen(
     val currentApiKey = store.currentApiKey(backend)
     val usingLinkedProvider = resolvedLink != null && resolvedLink.hasApiKey && currentApiKey.isBlank()
 
-    val linkHeaderIndices = mutableSetOf<Int>()
-    val linkChoiceIds = ArrayList<String>()
-    val linkChoiceLabels = ArrayList<String>()
-    val addLinkedOption: (LinkedImageProviderOption) -> Unit = { opt ->
-        linkChoiceIds += opt.id
-        linkChoiceLabels += if (opt.hasApiKey) {
-            opt.name
-        } else {
-            context.getString(R.string.imagegen_link_provider_no_key, opt.name)
+    val linkChoiceIds = remember(linkedOptions, backend) {
+        buildList {
+            if (backend != ImageGenBackend.DOUBAO) add("")
+            linkedOptions.forEach { add(it.id) }
+            add(ImageGenSettings.STANDALONE_LINK_ID)
         }
     }
-    if (backend != ImageGenBackend.DOUBAO) {
-        linkChoiceIds += ""
-        linkChoiceLabels += stringResource(R.string.imagegen_link_auto_match)
+    val linkChoiceLabels = buildList {
+        if (backend != ImageGenBackend.DOUBAO) add(stringResource(R.string.imagegen_link_auto_match))
+        linkedOptions.forEach { opt ->
+            add(
+                if (opt.hasApiKey) {
+                    opt.name
+                } else {
+                    stringResource(R.string.imagegen_link_provider_no_key, opt.name)
+                },
+            )
+        }
+        add(stringResource(R.string.imagegen_link_standalone))
     }
-    val builtInLinked = linkedOptions.filter { it.isBuiltIn }
-    val imageGroupLinked = linkedOptions.filter { !it.isBuiltIn }
-    if (imageGroupLinked.isNotEmpty()) {
-        linkHeaderIndices += linkChoiceIds.size
-        linkChoiceIds += "__header_image__"
-        linkChoiceLabels += "───── 生图分组 ─────"
-        imageGroupLinked.forEach(addLinkedOption)
-    }
-    if (builtInLinked.isNotEmpty()) {
-        linkHeaderIndices += linkChoiceIds.size
-        linkChoiceIds += "__header_builtin__"
-        linkChoiceLabels += "───── 内置供应商 ─────"
-        builtInLinked.forEach(addLinkedOption)
-    }
-    linkChoiceIds += ImageGenSettings.STANDALONE_LINK_ID
-    linkChoiceLabels += stringResource(R.string.imagegen_link_standalone)
 
     val selectedLinkIndex = linkChoiceIds.indexOf(currentLinkId).let { if (it >= 0) it else 0 }
 
     val onSelectLink: (Int) -> Unit = { idx ->
-        if (idx in linkHeaderIndices) {
-            // 分组标题只是分隔标记，点它不改变当前选项
-        } else {
         val id = linkChoiceIds.getOrElse(idx) { ImageGenSettings.STANDALONE_LINK_ID }
         // 切换回关联服务商时清掉独立 Key 避免覆盖关联状态；切到独立模式保留已填 Key。
         if (id != ImageGenSettings.STANDALONE_LINK_ID) {
@@ -168,7 +153,6 @@ internal fun ImageGenSettingsScreen(
             ImageGenBackend.SILICONFLOW -> settings.copy(siliconFlow = settings.siliconFlow.copy(linkedProviderId = id))
         }
         store.edit(nextSettings, saveImmediately = true)
-        }
     }
 
     val currentModel = when (backend) {

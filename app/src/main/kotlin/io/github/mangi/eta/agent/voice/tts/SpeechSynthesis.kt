@@ -33,6 +33,10 @@ internal suspend fun synthesizeSpeech(settings: SpeechSettings, credentials: Spe
             SpeechErrorCode.CONFIGURATION,
             AppStrings.get(R.string.voice_i18n_tts_provider_not_selected, "请先选择语音播报服务"),
         )
+        TtsProvider.SYSTEM -> throw SpeechFailure(
+            SpeechErrorCode.CONFIGURATION,
+            AppStrings.get(R.string.speech_system_tts_note, "系统语音由本机引擎直接朗读"),
+        )
         TtsProvider.QWEN, TtsProvider.DOUBAO -> Unit
     }
     val qwen = settings.tts == TtsProvider.QWEN

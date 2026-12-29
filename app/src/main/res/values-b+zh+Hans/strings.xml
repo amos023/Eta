@@ -1828,4 +1828,11 @@
   <string name="magpie_msg_open_web_failed">无法打开 Magpie 管理页</string>
   <string name="magpie_msg_install_failed">安装失败：%1$s</string>
   <string name="magpie_err_gateway_not_running">本机 Magpie 网关未运行，请在 Linux 工具环境 → Magpie 中启动。</string>
+  <string name="speech_tts_system">使用系统语音</string>
+  <string name="speech_system_tts_default_voice">默认（跟随系统）</string>
+  <string name="speech_system_tts_voice_label">系统音色</string>
+  <string name="speech_system_tts_speed_label">语速</string>
+  <string name="speech_system_tts_note">使用本机系统语音引擎朗读，无需 API Key，离线即可播报；可选音色取决于手机已安装的文字转语音引擎与语音包。</string>
+  <string name="speech_system_tts_unavailable">系统语音引擎不可用，请在系统设置中检查文字转语音（TTS）引擎</string>
+  <string name="speech_system_tts_failed">系统语音朗读失败</string>
 </resources>
