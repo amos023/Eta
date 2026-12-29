@@ -69,6 +69,7 @@ import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.github.mangi.eta.data.repository.LinkedImageProviderOption
 
 @Composable
 internal fun ImageGenSettingsScreen(
@@ -82,6 +83,7 @@ internal fun ImageGenSettingsScreen(
 
     LaunchedEffect(Unit) {
         store.refreshGalleryStats()
+        store.refreshLinkedProviders()
     }
     DisposableEffect(store) {
         onDispose {
@@ -103,29 +105,44 @@ internal fun ImageGenSettingsScreen(
     val currentApiKey = store.currentApiKey(backend)
     val usingLinkedProvider = resolvedLink != null && resolvedLink.hasApiKey && currentApiKey.isBlank()
 
-    val linkChoiceIds = remember(linkedOptions, backend) {
-        buildList {
-            if (backend != ImageGenBackend.DOUBAO) add("")
-            linkedOptions.forEach { add(it.id) }
-            add(ImageGenSettings.STANDALONE_LINK_ID)
+    val linkHeaderIndices = mutableSetOf<Int>()
+    val linkChoiceIds = ArrayList<String>()
+    val linkChoiceLabels = ArrayList<String>()
+    val addLinkedOption: (LinkedImageProviderOption) -> Unit = { opt ->
+        linkChoiceIds += opt.id
+        linkChoiceLabels += if (opt.hasApiKey) {
+            opt.name
+        } else {
+            context.getString(R.string.imagegen_link_provider_no_key, opt.name)
         }
     }
-    val linkChoiceLabels = buildList {
-        if (backend != ImageGenBackend.DOUBAO) add(stringResource(R.string.imagegen_link_auto_match))
-        linkedOptions.forEach { opt ->
-            add(
-                if (opt.hasApiKey) {
-                    opt.name
-                } else {
-                    stringResource(R.string.imagegen_link_provider_no_key, opt.name)
-                },
-            )
-        }
-        add(stringResource(R.string.imagegen_link_standalone))
+    if (backend != ImageGenBackend.DOUBAO) {
+        linkChoiceIds += ""
+        linkChoiceLabels += stringResource(R.string.imagegen_link_auto_match)
     }
+    val builtInLinked = linkedOptions.filter { it.isBuiltIn }
+    val imageGroupLinked = linkedOptions.filter { !it.isBuiltIn }
+    if (imageGroupLinked.isNotEmpty()) {
+        linkHeaderIndices += linkChoiceIds.size
+        linkChoiceIds += "__header_image__"
+        linkChoiceLabels += "───── 生图分组 ─────"
+        imageGroupLinked.forEach(addLinkedOption)
+    }
+    if (builtInLinked.isNotEmpty()) {
+        linkHeaderIndices += linkChoiceIds.size
+        linkChoiceIds += "__header_builtin__"
+        linkChoiceLabels += "───── 内置供应商 ─────"
+        builtInLinked.forEach(addLinkedOption)
+    }
+    linkChoiceIds += ImageGenSettings.STANDALONE_LINK_ID
+    linkChoiceLabels += stringResource(R.string.imagegen_link_standalone)
+
     val selectedLinkIndex = linkChoiceIds.indexOf(currentLinkId).let { if (it >= 0) it else 0 }
 
     val onSelectLink: (Int) -> Unit = { idx ->
+        if (idx in linkHeaderIndices) {
+            // 分组标题只是分隔标记，点它不改变当前选项
+        } else {
         val id = linkChoiceIds.getOrElse(idx) { ImageGenSettings.STANDALONE_LINK_ID }
         // 切换回关联服务商时清掉独立 Key 避免覆盖关联状态；切到独立模式保留已填 Key。
         if (id != ImageGenSettings.STANDALONE_LINK_ID) {
@@ -151,6 +168,7 @@ internal fun ImageGenSettingsScreen(
             ImageGenBackend.SILICONFLOW -> settings.copy(siliconFlow = settings.siliconFlow.copy(linkedProviderId = id))
         }
         store.edit(nextSettings, saveImmediately = true)
+        }
     }
 
     val currentModel = when (backend) {
@@ -213,32 +231,61 @@ internal fun ImageGenSettingsScreen(
     val modelField = key(backend) { rememberDraftTextFieldState(currentModel) { onModelChange(it, false) } }
     val apiKeyField = key(backend) { rememberDraftTextFieldState(currentApiKey, onApiKeyChange) }
 
-    val presetLabels = presets.map { preset ->
-        preset.labelRes?.let { stringResource(it) } ?: preset.rawLabel
-    } + stringResource(R.string.imagegen_preset_custom_model)
-    var customModelSelected by remember(backend) {
-        mutableStateOf(presets.none { it.id == currentModel.trim() })
+    val linkedProviderForModels = linkedOptions.firstOrNull { it.id == currentLinkId }
+    val useProviderModels = linkedProviderForModels != null
+    val providerModelList = linkedProviderForModels?.imageModels.orEmpty()
+    val customModelText = stringResource(R.string.imagegen_preset_custom_model)
+    val presetLabels = if (useProviderModels) {
+        providerModelList + customModelText
+    } else {
+        presets.map { preset ->
+            preset.labelRes?.let { stringResource(it) } ?: preset.rawLabel
+        } + customModelText
     }
-    LaunchedEffect(currentModel, presets) {
-        if (presets.any { it.id == currentModel.trim() }) {
-            customModelSelected = false
+    var customModelSelected by remember(backend, currentLinkId) {
+        mutableStateOf(
+            if (useProviderModels) {
+                currentModel.trim() !in providerModelList
+            } else {
+                presets.none { it.id == currentModel.trim() }
+            },
+        )
+    }
+    LaunchedEffect(currentModel, providerModelList, presets, useProviderModels) {
+        val inList = if (useProviderModels) {
+            currentModel.trim() in providerModelList
+        } else {
+            presets.any { it.id == currentModel.trim() }
         }
+        if (inList) customModelSelected = false
     }
     val selectedPresetIndex = if (customModelSelected) {
-        presets.size
+        presetLabels.lastIndex
+    } else if (useProviderModels) {
+        providerModelList.indexOf(currentModel.trim()).let { if (it >= 0) it else presetLabels.lastIndex }
     } else {
-        presets.indexOfFirst { it.id == currentModel.trim() }.let { if (it >= 0) it else presets.size }
+        presets.indexOfFirst { it.id == currentModel.trim() }.let { if (it >= 0) it else presetLabels.lastIndex }
     }
     val onSelectPreset: (Int) -> Unit = { idx ->
-        val preset = presets.getOrNull(idx)
-        if (preset != null) {
-            customModelSelected = false
-            onModelChange(preset.id, true)
+        if (useProviderModels) {
+            val modelId = providerModelList.getOrNull(idx)
+            if (modelId != null) {
+                customModelSelected = false
+                onModelChange(modelId, true)
+            } else {
+                customModelSelected = true
+            }
         } else {
-            customModelSelected = true
+            val preset = presets.getOrNull(idx)
+            if (preset != null) {
+                customModelSelected = false
+                onModelChange(preset.id, true)
+            } else {
+                customModelSelected = true
+            }
         }
     }
-    val showConnectionCard = !usingLinkedProvider || customModelSelected || selectedPresetIndex == presets.size
+    val showConnectionCard = !usingLinkedProvider || customModelSelected || selectedPresetIndex == presetLabels.lastIndex
 
     val gallerySummary = if (store.galleryCount > 0) {
         pluralStringResource(
@@ -337,7 +384,7 @@ internal fun ImageGenSettingsScreen(
                         backdrop = currentGlassOverlayBackdrop(),
                     )
                     GlassDropdownPreference(
-                        title = stringResource(R.string.imagegen_model_presets),
+                        title = stringResource(if (useProviderModels) R.string.imagegen_provider_models_title else R.string.imagegen_model_presets),
                         items = presetLabels,
                         selectedIndex = selectedPresetIndex,
                         onSelectedIndexChange = onSelectPreset,

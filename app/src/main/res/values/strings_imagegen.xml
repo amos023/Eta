@@ -66,7 +66,7 @@
     <string name="imagegen_link_auto_match">Auto-match existing provider</string>
     <string name="imagegen_link_provider_no_key">%1$s (No API key)</string>
     <string name="imagegen_link_standalone">Enter standalone API key</string>
-    <string name="imagegen_model_presets">Model presets</string>
+    <string name="imagegen_model_presets">Model list</string>
     <string name="imagegen_linked_provider_footer">Using API key and URL from “%1$s”.</string>
     <string name="imagegen_section_connection">Connection &amp; model</string>
     <string name="imagegen_field_model_id">Model ID</string>
@@ -227,4 +227,5 @@
     <string name="imagegen_http_error_summary">%1$s request failed (HTTP %2$d): %3$s</string>
     <string name="imagegen_http_error_summary_with_code">%1$s request failed (HTTP %2$d / %3$s): %4$s</string>
     <string name="imagegen_deprecation_gpt_image_1">OpenAI has retired gpt-image-1. Switch to gpt-image-2.6-flare, gpt-image-2.5-flare, or gpt-image-1.5 instead.</string>
+  <string name="imagegen_provider_models_title">Model list</string>
 </resources>

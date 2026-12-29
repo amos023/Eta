@@ -333,7 +333,7 @@ internal object RemoteModelFetcher {
         return null
     }
 
-    private val IMAGE_GENERATION_MODEL_ID_MARKERS = listOf(
+    internal val IMAGE_GENERATION_MODEL_ID_MARKERS = listOf(
         "dall-e", "gpt-image", "flux", "stable-diffusion", "sdxl",
         "wanx", "cogview", "kolors", "seedream", "hidream",
         "image-generation", "text-to-image", "txt2img", "imagen",

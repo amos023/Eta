@@ -66,7 +66,7 @@
     <string name="imagegen_link_auto_match">自動匹配現有提供商</string>
     <string name="imagegen_link_provider_no_key">%1$s（未填 Key）</string>
     <string name="imagegen_link_standalone">獨立填寫 API Key</string>
-    <string name="imagegen_model_presets">常用模型預設</string>
+    <string name="imagegen_model_presets">模型列表</string>
     <string name="imagegen_linked_provider_footer">已複用「%1$s」的金鑰與位址</string>
     <string name="imagegen_section_connection">連線與模型參數</string>
     <string name="imagegen_field_model_id">模型 ID</string>
@@ -223,4 +223,5 @@
     <string name="imagegen_http_error_summary">%1$s請求失敗（HTTP %2$d）：%3$s</string>
     <string name="imagegen_http_error_summary_with_code">%1$s請求失敗（HTTP %2$d / %3$s）：%4$s</string>
     <string name="imagegen_deprecation_gpt_image_1">OpenAI 官方已下線 gpt-image-1，請改用 gpt-image-2.6-flare / gpt-image-2.5-flare 或 gpt-image-1.5</string>
+  <string name="imagegen_provider_models_title">模型列表</string>
 </resources>

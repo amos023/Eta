@@ -15,6 +15,7 @@ import io.github.mangi.eta.data.model.GeminiProviderSetting
 import io.github.mangi.eta.data.model.ImageGenBackend
 import io.github.mangi.eta.data.model.ImageGenCredentials
 import io.github.mangi.eta.data.model.ImageGenSettings
+import io.github.mangi.eta.data.model.Model
 import io.github.mangi.eta.data.model.OpenAiCompatibleProviderSetting
 import io.github.mangi.eta.data.model.OpenAiImageConfig
 import io.github.mangi.eta.data.model.ProviderAuthModes
@@ -37,6 +38,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import io.github.mangi.eta.data.repository.catalog.RemoteModelFetcher
 
 internal class ImageGenCredentialsUnavailable : IllegalStateException(
     AppStrings.get(
@@ -50,6 +52,8 @@ internal data class LinkedImageProviderOption(
     val name: String,
     val hasApiKey: Boolean,
     val baseUrl: String,
+    val isBuiltIn: Boolean = false,
+    val imageModels: List<String> = emptyList(),
 )
 
 internal object ImageGenSettingsRepository {
@@ -102,6 +106,9 @@ internal object ImageGenSettingsRepository {
             runCatching {
                 ProviderRepository.allProviders()
                     .filter { provider ->
+                        // 自加的供应商只保留「生图」分组的；内置项只显示填了 Key 的，与生图分组分区展示。
+                        if (!provider.isBuiltIn && !provider.imageOnly) return@filter false
+                        if (provider.isBuiltIn && provider.apiKey.isBlank()) return@filter false
                         if (ProviderAuthModes.isOAuth(provider.authMode)) return@filter false
                         when (backend) {
                             ImageGenBackend.GEMINI -> provider is GeminiProviderSetting
@@ -125,11 +132,25 @@ internal object ImageGenSettingsRepository {
                         }
                     }
                     .map { provider ->
+                        val sortedModels = provider.models
+                            .filter { it.isEnabled }
+                            .sortedBy { it.sortOrder }
+                        val imageModelIds = if (provider.imageOnly) {
+                            sortedModels.map { it.modelId }
+                        } else {
+                            sortedModels.filter { m ->
+                                val outImg = m.outputModalities.any { it.equals(Model.IMAGE_MODALITY, ignoreCase = true) }
+                                val outText = m.outputModalities.isEmpty() || m.outputModalities.any { it.equals(Model.TEXT_MODALITY, ignoreCase = true) }
+                                (outImg && !outText) || RemoteModelFetcher.IMAGE_GENERATION_MODEL_ID_MARKERS.any { it in m.modelId.lowercase() }
+                            }.map { it.modelId }
+                        }.distinct()
                         LinkedImageProviderOption(
                             id = provider.id,
                             name = provider.name,
                             hasApiKey = provider.apiKey.isNotBlank(),
                             baseUrl = provider.baseUrl.trim(),
+                            isBuiltIn = provider.isBuiltIn,
+                            imageModels = imageModelIds,
                         )
                     }
             }.getOrDefault(emptyList())

@@ -91,6 +91,16 @@ internal class ImageGenSettingsStore(
         }
     }
 
+    fun refreshLinkedProviders() {
+        scope.launch {
+            linkedProviders = withContext(Dispatchers.IO) {
+                ImageGenBackend.entries.associateWith { backend ->
+                    ImageGenSettingsRepository.availableLinkedProviders(backend)
+                }
+            }
+        }
+    }
+
     fun refreshGalleryStats() {
         scope.launch {
             val (count, bytes) = withContext(Dispatchers.IO) {
