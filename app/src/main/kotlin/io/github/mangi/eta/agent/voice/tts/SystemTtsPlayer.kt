@@ -32,7 +32,7 @@ internal object SystemTtsCatalog {
                 .filter { it.name.isNotBlank() }
                 .distinctBy { it.name }
                 .sortedWith(
-                    compareByDescending { it.locale?.language == defaultLang }
+                    compareByDescending<android.speech.tts.Voice> { it.locale?.language == defaultLang }
                         .thenByDescending { !it.isNetworkConnectionRequired }
                         .thenBy { it.name },
                 )
