@@ -30,6 +30,8 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import io.github.mangi.eta.agent.terminal.TerminalExecutionContext
+import io.github.mangi.eta.agent.terminal.androidPathOf
 import java.io.File
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
@@ -43,8 +45,9 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 /**
  * 正文里出现的绝对路径打开器。
  *
- * 已装第三方管理器时直接交给它：同时装 NP 与 MT 时优先 NP 管理器（`com.wn.app.np`），
- * 只装了 MT 管理器（`bin.mt.plus`）就用 MT；两者都没装才弹系统「打开方式」选择器。
+ * 已装第三方管理器时直接交给它：同时装 NP 与 MT 时优先 NP 管理器（`com.wn.app.np`）。
+ * 非 APK 文件在 NP 里按类型显式指定对应的预览/查看页（NP 多个通用入口过滤器重叠，
+ * 只 setPackage 会再弹一次选择或落到非预览页）；没有专用预览页的格式再交给 MT 或系统选择器。
  * APK 一律交给系统安装器。
  */
 internal object FileOpener {
@@ -59,7 +62,7 @@ internal object FileOpener {
 
     fun open(context: Context, rawPath: String) {
         val path = rawPath.trim().trim('`', '"', '\'')
-        val file = File(path)
+        val file = File(resolveWorkspaceHostPath(context, path))
         if (!file.exists()) {
             toast(context, "文件不存在：${file.name}")
             return
@@ -94,13 +97,18 @@ internal object FileOpener {
             ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
             ?: "*/*"
         for (opener in openers) {
-            // 直接交给选中的管理器：系统会在包内按 MIME 匹配对应界面（NP 有各类预览页）。
+            if (opener == NP_PACKAGE) {
+                val component = npPreviewComponent(extension)
+                if (component != null && openNpComponent(context, component, uri, mime)) return
+                // NP 没有专用预览页的格式不投给它的通用入口，继续尝试 MT 或系统选择器。
+                continue
+            }
             if (openWith(context, uri, mime, opener)) return
-            if (opener == NP_PACKAGE && locateInManager(context, file)) return
         }
-        // 两个管理器都没装，或管理器拒收该文件：交给系统选择器。
+        // 管理器没装或对应格式没有专用预览页：交给系统选择器，最后兜底定位文件。
         if (openRequester(context, uri, mime)) return
         if (openWith(context, uri, mime, null)) return
+        if (locateInManager(context, file)) return
         toast(context, "没有可打开该文件的应用")
     }
 
@@ -138,6 +146,53 @@ internal object FileOpener {
         false
     }
 
+    /** 显式打开 NP 的指定预览页：显式组件不走 intent-filter 匹配，直接进对应预览。 */
+    private fun openNpComponent(context: Context, component: ComponentName, uri: Uri, mime: String): Boolean = try {
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            this.component = component
+            setDataAndType(uri, mime)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+        true
+    } catch (_: Throwable) {
+        false
+    }
+
+    /** NP 3.x 已导出且实测存在的预览/查看页（按扩展名分流）；返回 null 表示不强行塞进 NP。 */
+    private fun npPreviewComponent(extension: String): ComponentName? {
+        val activityClass = when (extension) {
+            "pdf", "docx", "xlsx", "pptx",
+            "txt", "text",
+            "epub", "mobi", "azw", "azw3", "fb2", "cbr", "cbz", "cbt", "cb7" ->
+                "player.normal.np.activity.ExternalDocumentPreviewActivity"
+            "md", "markdown", "mdown" -> "player.normal.np.activity.MarkdownPreviewActivity"
+            "html", "htm" -> "player.normal.np.activity.HtmlPreviewActivity"
+            "png", "jpg", "jpeg", "webp", "gif", "bmp", "ico", "svg", "heic", "heif", "avif" ->
+                "player.normal.np.activity.ExternalPhotoViewActivity"
+            "psd" -> "player.normal.np.activity.ExternalPsdPreviewActivity"
+            "tif", "tiff" -> "player.normal.np.activity.ExternalTiffPreviewActivity"
+            "dng", "arw", "cr2", "raw" -> "player.normal.np.activity.ExternalRawPreviewActivity"
+            "dds" -> "player.normal.np.activity.ExternalDdsPreviewActivity"
+            "tga" -> "player.normal.np.activity.ExternalTgaPreviewActivity"
+            "cdr" -> "player.normal.np.activity.ExternalCdrPreviewActivity"
+            "mp3", "wav", "flac", "ogg", "m4a", "aac", "wma", "opus", "ape", "amr", "mka", "aif", "aiff", "mid", "midi" ->
+                "player.normal.np.activity.ExternalMusicPreviewActivity"
+            "mp4", "mkv", "avi", "mov", "webm", "flv", "wmv", "mpg", "mpeg", "m4v", "ts", "m2ts", "3gp", "m3u8" ->
+                "player.normal.np.player.VideoPlayerActivity"
+            "dwg", "dxf" -> "player.normal.np.activity.CadPreviewActivity"
+            "eml" -> "player.normal.np.activity.ExternalEmailPreviewActivity"
+            "xps", "oxps" -> "player.normal.np.activity.ExternalXpsPreviewActivity"
+            "json", "xml", "kt", "kts", "java", "py", "js", "ts", "jsx", "tsx", "css", "scss",
+            "c", "cpp", "cc", "h", "hpp", "cs", "go", "rs", "rb", "php", "swift", "dart", "lua",
+            "sh", "bash", "zsh", "bat", "cmd", "sql", "yml", "yaml", "toml", "ini", "conf", "cfg",
+            "properties", "gradle", "pro", "log", "csv", "smali", "vue", "cmake", "env", "gitignore" ->
+                "player.normal.np.activity.EditActivity"
+            else -> return null
+        }
+        return ComponentName(NP_PACKAGE, activityClass)
+    }
+
     private fun openWith(context: Context, uri: Uri, mime: String, pkg: String?): Boolean = try {
         val intent = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, mime)
@@ -156,14 +211,22 @@ internal object FileOpener {
 }
 
 /**
- * 正文里可点击的绝对路径。
+ * 正文里可点击的绝对路径（含 Linux 终端的 /workspace 路径，打开时映射到宿主目录）。
  *
  * 字符集要放宽到 `+`、`(` 之类，否则 `Eta-v3.6.4+dbf4c85.apk` 会被截成
  * `Eta-v3.6.4`，点开就变成「文件不存在」。
  */
 private val OPENABLE_PATH_PATTERN = Regex(
-    """(?<![\w/])/(?:storage|sdcard|data|mnt|system|vendor)[^\s"'<>|*?（）()\[\]{}，。、；：！？]*""",
+    """(?<![\w/])/(?:storage|sdcard|data|mnt|system|vendor|workspace)(?:/[^\s/<>|*?"\'（）()\[\]{}，。、；：！？]+(?: +[^\s/<>|*?"\'（）()\[\]{}，。、；：！？]+)*?)*?/[^\s/<>|*?"\'（）()\[\]{}，。、；：！？]+(?: +[^\s/<>|*?"\'（）()\[\]{}，。、；：！？]+)*\.(?:[A-Za-z][A-Za-z0-9]{0,9}|[0-9][A-Za-z]{1,8})(?=$|[\s，。、；：！？"\'`<>|*?（）()\[\]【】])""",
 )
+
+/** Linux 终端里的 /workspace 是挂载视图；点击时换算成 Android 宿主真实路径（含共享目录与 PRoot/chroot 映射）。 */
+private fun resolveWorkspaceHostPath(context: Context, path: String): String {
+    if (path != "/workspace" && !path.startsWith("/workspace/")) return path
+    return runCatching {
+        TerminalExecutionContext.capture(context).androidPathOf(path)
+    }.getOrNull() ?: path
+}
 
 /** 最多展示几个路径胶囊，再多就该去会话文件里看了。 */
 private const val MAX_PATH_CHIPS = 3
@@ -171,7 +234,7 @@ private const val MAX_PATH_CHIPS = 3
 internal fun extractOpenablePaths(content: String): List<String> =
     OPENABLE_PATH_PATTERN.findAll(content)
         .map { it.value.trimEnd('.', ',', ';', '；', ')', '）', '。', '`', '"', '\'') }
-        // 末段必须像个文件名，避免把 /data/data/xxx 这种目录当成可点文件。
+        // 正则已保证以文件扩展名收尾，目录与无扩展名文件不会出胶囊。
         .filter { path -> path.substringAfterLast('/').contains('.') }
         .distinct()
         .take(MAX_PATH_CHIPS)
