@@ -60,7 +60,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -886,8 +885,12 @@ private fun ProviderRow(
                     }
                 } else {
                     Checkbox(
-                        state = ToggleableState(isSelected),
-                        onClick = if (rowEnabled && canSelect) onSelect else null,
+                        checked = isSelected,
+                        onCheckedChange = if (rowEnabled && canSelect) {
+                            { onSelect() }
+                        } else {
+                            null
+                        },
                         enabled = rowEnabled && canSelect,
                     )
                 }
