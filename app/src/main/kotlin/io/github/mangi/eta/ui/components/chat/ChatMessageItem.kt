@@ -646,7 +646,6 @@ private fun SelectMessageTextSheet(
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-            }
         }
     }
 }
