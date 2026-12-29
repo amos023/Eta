@@ -1878,4 +1878,8 @@
   <string name="task_checklist_dock_done">%1$d/%2$d · All steps completed</string>
   <string name="task_checklist_dock_doing">%1$d/%2$d · Doing: %3$s</string>
   <string name="trace_arg_task_checklist">Task checklist</string>
+  <string name="chat_quote_follow_up">Quote &amp; ask</string>
+  <string name="chat_quote_card_title">Quoted reply</string>
+  <string name="chat_quote_clear_desc">Remove quote</string>
+  <string name="chat_quote_selected_text">Quote selected text</string>
 </resources>

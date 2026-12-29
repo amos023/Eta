@@ -53,6 +53,8 @@ internal data class AgentChatUiState(
     val proactiveCallbacks: ProactiveHomeCallbacks = ProactiveHomeCallbacks.Empty,
     val composerState: ComposerUiState = ComposerUiState(),
     val composerCallbacks: ComposerCallbacks = ComposerCallbacks.Empty,
+    /** 引用追问待发送的引用原文；发送时只拼入模型上下文，不进用户气泡正文。 */
+    val pendingQuote: String? = null,
 ) {
     val canCompactContext: Boolean get() = !isStreaming && messageEdit == null && history.any {
         !it.contextSummary && (it.role == "assistant" || it.role == "tool")

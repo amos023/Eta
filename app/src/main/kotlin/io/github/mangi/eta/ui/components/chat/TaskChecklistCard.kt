@@ -202,9 +202,14 @@ internal fun AgentTaskChecklistDockCard(
         label = "task_checklist_dock_chevron",
     )
     val progressFill by animateColorAsState(
-        targetValue = colors.primary.copy(alpha = if (checklist.allCompleted) 0.75f else 1f),
-        animationSpec = tween(220),
+        targetValue = if (checklist.allCompleted) StatusSuccess else colors.primary,
+        animationSpec = tween(260),
         label = "task_checklist_progress_color",
+    )
+    val glyphColor by animateColorAsState(
+        targetValue = if (checklist.allCompleted) StatusSuccess else colors.primary,
+        animationSpec = tween(260),
+        label = "task_checklist_glyph_color",
     )
     val active = checklist.activeItem
     val summaryText = when {
@@ -237,7 +242,7 @@ internal fun AgentTaskChecklistDockCard(
                 .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TaskChecklistGlyphIcon(color = colors.primary)
+            TaskChecklistGlyphIcon(color = glyphColor)
             Spacer(modifier = Modifier.width(10.dp))
             Text(
                 text = summaryText,

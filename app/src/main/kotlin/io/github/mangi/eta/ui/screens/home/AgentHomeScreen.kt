@@ -107,6 +107,9 @@ internal fun AgentHomeScreen(
                 onEditMessage = { id -> onAction(AgentHomeAction.EditMessage(id)) },
                 onCancelMessageEdit = { onAction(AgentHomeAction.CancelMessageEdit) },
                 onDeleteMessage = { id -> onAction(AgentHomeAction.DeleteMessage(id)) },
+                onQuoteReply = { text -> onAction(AgentHomeAction.QuoteReply(text)) },
+                pendingQuote = state.pendingQuote,
+                onClearPendingQuote = { onAction(AgentHomeAction.ClearPendingQuote) },
                 onRegenerateMessage = { id -> onAction(AgentHomeAction.RegenerateMessage(id)) },
                 onBranchMessage = { id ->
                     conversationKey?.let { onAction(AgentHomeAction.BranchConversation(it, id)) }

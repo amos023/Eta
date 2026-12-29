@@ -161,6 +161,8 @@ internal fun AgentChatInputBar(
     pendingFileReferences: List<PendingFileReferenceUi>,
     queuedMessages: List<QueuedMessageUi> = emptyList(),
     taskChecklist: Pair<String, io.github.mangi.eta.agent.model.catalog.TaskChecklistState>? = null,
+    pendingQuote: String? = null,
+    onClearPendingQuote: () -> Unit = {},
     inputSyncVersion: Int = 0,
     focusInputOnSync: Boolean = true,
     isEditingMessage: Boolean,
@@ -388,6 +390,28 @@ internal fun AgentChatInputBar(
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 // 与输入框内正文同一起点（容器 10dp + 文本 8dp）。
                 modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 8.dp),
+            )
+        }
+
+        val pendingQuoteText = pendingQuote?.trim().orEmpty()
+        AnimatedVisibility(
+            visible = pendingQuoteText.isNotEmpty(),
+            enter = fadeIn(tween(160)) + expandVertically(
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMediumLow,
+                ),
+                expandFrom = Alignment.Bottom,
+            ),
+            exit = fadeOut(tween(110)) + shrinkVertically(
+                animationSpec = tween(170),
+                shrinkTowards = Alignment.Bottom,
+            ),
+        ) {
+            AgentQuoteReplyCard(
+                quote = pendingQuoteText,
+                onClear = onClearPendingQuote,
+                modifier = Modifier.padding(bottom = 8.dp),
             )
         }
 

@@ -2020,6 +2020,18 @@ internal class AgentAppState(
         },
     )
 
+    fun setPendingQuote(text: String) {
+        if (!homeState.isConversationLoaded) return
+        val cleaned = text.trim()
+        if (cleaned.isEmpty()) return
+        updateCurrentConversation(homeState.copy(pendingQuote = cleaned.take(4_000)), updateTimestamp = false)
+    }
+
+    fun clearPendingQuote() {
+        if (!homeState.isConversationLoaded || homeState.pendingQuote.isNullOrBlank()) return
+        updateCurrentConversation(homeState.copy(pendingQuote = null), updateTimestamp = false)
+    }
+
     fun sendCurrentMessage(submittedText: String? = null) {
         submitOrQueueCurrentMessage(submittedText = submittedText, immediateInterrupt = false)
     }
@@ -2187,7 +2199,7 @@ internal class AgentAppState(
         if (homeState.isStreaming) {
             val candidateQueued = QueuedMessageUi(
                 id = "queue-${UUID.randomUUID()}",
-                content = prompt,
+                content = buildQuotedRuntimePrompt(prompt, homeState.pendingQuote),
                 pendingImages = pendingImages,
                 pendingFileReferences = mergedPendingFiles,
                 immediateInterrupt = false,
@@ -2199,7 +2211,7 @@ internal class AgentAppState(
             composerController.reset()
             if (immediateInterrupt && !canSteerNow) {
                 updateCurrentConversation(
-                    state = AgentMessageQueueReducer.enqueueAtHead(homeState, queued),
+                    state = AgentMessageQueueReducer.enqueueAtHead(homeState, queued).copy(pendingQuote = null),
                     updateTimestamp = false,
                 )
                 Toast.makeText(
@@ -2210,7 +2222,7 @@ internal class AgentAppState(
                 return
             }
             updateCurrentConversation(
-                state = AgentMessageQueueReducer.enqueue(homeState, queued),
+                state = AgentMessageQueueReducer.enqueue(homeState, queued).copy(pendingQuote = null),
                 updateTimestamp = false,
             )
             if (immediateInterrupt) {
@@ -2370,6 +2382,9 @@ internal class AgentAppState(
     ) {
         val fileReferences = pendingFileReferences.map { it.reference }
         val runtimePrompt = AgentFileReferencePromptCodec.format(prompt, fileReferences)
+        // 引用原文只拼进发往模型的 prompt 与 history，用户气泡仍只显示实际追问文字。
+        val attachedQuote = if (preserveCurrentDraft) null else state.pendingQuote
+        val modelRuntimePrompt = buildQuotedRuntimePrompt(runtimePrompt, attachedQuote)
         val persistedUserContent = AgentComposerMessageCodec.format(
             request = prompt,
             fileReferences = fileReferences,
@@ -2389,7 +2404,7 @@ internal class AgentAppState(
             state.messages.take(editBoundary.userMessageIndex) + userMessage
         }
         val userHistoryMessage = AgentModelClient.buildUserHistoryMessage(
-            text = runtimePrompt,
+            text = modelRuntimePrompt,
             images = pendingImages.toHistoryImages(),
         ).copy(messageId = userMessage.id)
 
@@ -2439,7 +2454,7 @@ internal class AgentAppState(
         launchConversationRun(
             conversationId = conversationId,
             runId = runId,
-            prompt = runtimePrompt,
+            prompt = modelRuntimePrompt,
             images = pendingImages,
             history = history,
             userHistoryMessage = userHistoryMessage,
@@ -2457,6 +2472,7 @@ internal class AgentAppState(
                     input = "",
                     pendingImages = emptyList(),
                     pendingFileReferences = emptyList(),
+                    pendingQuote = null,
                     messageEdit = null,
                 )
             },
@@ -3967,4 +3983,17 @@ private fun String.isReadOnlyExternalArchiveConversation(): Boolean =
 
 private fun agentBooleanForUi(key: String): Boolean {
     return Prefs.isEnabled(key)
+}
+
+
+/** 把引用片段包装成模型易识别的引用块并附带用户追问正文。 */
+internal fun buildQuotedRuntimePrompt(userPrompt: String, quote: String?): String {
+    val cleanQuote = quote?.trim().orEmpty()
+    if (cleanQuote.isEmpty()) return userPrompt
+    return buildString {
+        append("<quoted_message>\n")
+        append(cleanQuote.take(4_000))
+        append("\n</quoted_message>\n\n用户针对以上引用内容的追问：\n")
+        append(userPrompt)
+    }
 }

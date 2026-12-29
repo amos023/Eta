@@ -143,6 +143,10 @@ import io.github.mangi.eta.ui.components.rememberSteppedPhase
 import io.github.mangi.eta.ui.components.MessagePathChips
 import io.github.mangi.eta.ui.components.extractOpenablePaths
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.text.input.TextFieldValue
+import top.yukonga.miuix.kmp.icon.symbol.NewMessage
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.runtime.setValue
 
 private val chatImageBitmapCache = object : LruCache<String, ImageBitmap>(48 * 1024 * 1024) {
@@ -260,6 +264,7 @@ internal fun ChatMessageItem(
     isEditing: Boolean = false,
     onEditMessage: (String) -> Unit = {},
     onDeleteMessage: (String) -> Unit = {},
+    onQuoteReply: (String) -> Unit = {},
     onRegenerateMessage: (String) -> Unit = {},
     onBranchMessage: (String) -> Unit = {},
     onSelectReplyCandidate: (String, Int) -> Unit = { _, _ -> },
@@ -284,6 +289,7 @@ internal fun ChatMessageItem(
             showMessageActions = showMessageActions,
             showBranchAction = showBranchAction,
             onBranch = { onBranchMessage(message.id) },
+            onQuoteReply = onQuoteReply,
             messageActionsEnabled = messageActionsEnabled,
             onDelete = { onDeleteMessage(message.id) },
             onRegenerate = { onRegenerateMessage(message.id) },
@@ -608,6 +614,7 @@ private fun SelectMessageTextSheet(
     show: Boolean,
     text: String,
     onDismiss: () -> Unit,
+    onQuoteText: ((String) -> Unit)? = null,
 ) {
     val density = LocalDensity.current
     val maxSheetHeight = with(density) { LocalWindowInfo.current.containerSize.height.toDp() } * 0.72f
@@ -627,16 +634,60 @@ private fun SelectMessageTextSheet(
                 .navigationBarsPadding()
                 .padding(top = 4.dp, bottom = 24.dp),
         ) {
-            SelectionContainer {
-                Text(
-                    text = text,
-                    style = MiuixTheme.textStyles.body1.copy(
+            if (onQuoteText != null) {
+                var fieldValue by remember(text) { mutableStateOf(TextFieldValue(text)) }
+                BasicTextField(
+                    value = fieldValue,
+                    onValueChange = { fieldValue = it },
+                    readOnly = true,
+                    textStyle = MiuixTheme.textStyles.body1.copy(
+                        color = MiuixTheme.colorScheme.onSurface,
                         lineHeight = 25.sp,
                         lineHeightStyle = EditorialLineHeightStyle,
                     ),
-                    color = MiuixTheme.colorScheme.onSurface,
                     modifier = Modifier.fillMaxWidth(),
                 )
+                Spacer(modifier = Modifier.height(14.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(MiuixTheme.colorScheme.primary)
+                            .clickable {
+                                val sel = fieldValue.selection
+                                val a = minOf(sel.start, sel.end).coerceIn(0, fieldValue.text.length)
+                                val b = maxOf(sel.start, sel.end).coerceIn(0, fieldValue.text.length)
+                                val chosen = if (b > a) fieldValue.text.substring(a, b).trim() else fieldValue.text.trim()
+                                if (chosen.isNotEmpty()) {
+                                    onQuoteText(chosen)
+                                    onDismiss()
+                                }
+                            }
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.chat_quote_selected_text),
+                            style = MiuixTheme.textStyles.footnote1,
+                            fontWeight = FontWeight.Medium,
+                            color = Color.White,
+                        )
+                    }
+                }
+            } else {
+                SelectionContainer {
+                    Text(
+                        text = text,
+                        style = MiuixTheme.textStyles.body1.copy(
+                            lineHeight = 25.sp,
+                            lineHeightStyle = EditorialLineHeightStyle,
+                        ),
+                        color = MiuixTheme.colorScheme.onSurface,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
         }
     }
@@ -869,6 +920,7 @@ private fun MessageTooltipAction(
 
 // ── Agent 结果 ───────────────────────────────────────────────────────
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun AgentMessageBlock(
     message: AgentMessageUi,
@@ -886,6 +938,7 @@ private fun AgentMessageBlock(
     onDelete: () -> Unit,
     onRegenerate: () -> Unit,
     onEdit: () -> Unit = {},
+    onQuoteReply: (String) -> Unit = {},
     onSelectCandidate: (Int) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -893,6 +946,17 @@ private fun AgentMessageBlock(
     val clipboardManager = LocalClipboardManager.current
     val haptic = LocalHapticFeedback.current
     var copied by remember(message.id) { mutableStateOf(false) }
+    val replyTooltipState = rememberTooltipState(isPersistent = true)
+    var showReplySelectTextSheet by rememberSaveable(message.id) { mutableStateOf(false) }
+    val replyActionsEnabled = messageActionsEnabled && !message.isStreaming && message.content.isNotBlank()
+    LaunchedEffect(replyActionsEnabled) {
+        if (!replyActionsEnabled) replyTooltipState.dismiss()
+    }
+    LaunchedEffect(replyTooltipState) {
+        snapshotFlow { replyTooltipState.isVisible }.collect { visible ->
+            if (visible) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
+    }
     val keepStreamingMarkdown = remember(message.id) { message.isStreaming }
     DisposableEffect(retainedStreamingState) {
         retainedStreamingState?.attachContent()
@@ -932,24 +996,64 @@ private fun AgentMessageBlock(
                 bottom = 6.dp,
             ),
     ) {
-        when {
-            message.content.isBlank() && message.isStreaming -> {
-                AITypingIndicator(
-                    modifier = Modifier.padding(top = 4.dp)
-                )
-            }
-            streamingState != null && !revealComplete -> {
-                StreamingMarkdown(
-                    state = streamingState,
-                    content = message.content,
-                    isStreaming = message.isStreaming,
-                    tone = MarkdownTone.Answer,
-                    onRevealCompleteChange = { streamingRevealComplete = it },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            message.renderMarkdown -> {
-                SelectionContainer {
+        // 与用户消息气泡同款自建菜单：正文不包 SelectionContainer，避免长按同时触发系统选择工具栏。
+        TooltipBox(
+            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
+                positioning = TooltipAnchorPosition.Below,
+            ),
+            tooltip = {
+                RichTooltip(insideMargin = PaddingValues(horizontal = 8.dp, vertical = 6.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        MessageTooltipAction(
+                            icon = MiuixIcons.Symbol.Copy,
+                            label = stringResource(R.string.ui_copy_4edd1d),
+                            onClick = {
+                                @Suppress("DEPRECATION")
+                                clipboardManager.setText(AnnotatedString(message.content))
+                                haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                                replyTooltipState.dismiss()
+                            },
+                        )
+                        MessageTooltipAction(
+                            icon = MiuixIcons.Symbol.EditSelection,
+                            label = stringResource(R.string.chat_select_text),
+                            onClick = {
+                                replyTooltipState.dismiss()
+                                showReplySelectTextSheet = true
+                            },
+                        )
+                        MessageTooltipAction(
+                            icon = MiuixIcons.Symbol.NewMessage,
+                            label = stringResource(R.string.chat_quote_follow_up),
+                            onClick = {
+                                replyTooltipState.dismiss()
+                                onQuoteReply(message.content)
+                            },
+                        )
+                    }
+                }
+            },
+            state = replyTooltipState,
+            focusable = true,
+            enableUserInput = replyActionsEnabled,
+        ) {
+            when {
+                message.content.isBlank() && message.isStreaming -> {
+                    AITypingIndicator(
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
+                streamingState != null && !revealComplete -> {
+                    StreamingMarkdown(
+                        state = streamingState,
+                        content = message.content,
+                        isStreaming = message.isStreaming,
+                        tone = MarkdownTone.Answer,
+                        onRevealCompleteChange = { streamingRevealComplete = it },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                message.renderMarkdown -> {
                     StaticMarkdown(
                         content = message.content,
                         tone = MarkdownTone.Answer,
@@ -957,11 +1061,7 @@ private fun AgentMessageBlock(
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                // 正文里出现的绝对路径做成可点胶囊，点一下交给系统打开，长按复制。
-                MessagePathChips(paths = remember(message.content) { extractOpenablePaths(message.content) })
-            }
-            message.content.isNotBlank() -> {
-                SelectionContainer {
+                message.content.isNotBlank() -> {
                     Text(
                         text = message.content,
                         style = MiuixTheme.textStyles.body1.copy(
@@ -972,6 +1072,10 @@ private fun AgentMessageBlock(
                     )
                 }
             }
+        }
+        if (message.renderMarkdown) {
+            // 路径胶囊放在菜单锚点外，避免与长按菜单手势冲突；点一下打开文件，长按复制路径。
+            MessagePathChips(paths = remember(message.content) { extractOpenablePaths(message.content) })
         }
 
         if (message.optionsJson.isNotBlank() && !message.isStreaming) {
@@ -1086,6 +1190,15 @@ private fun AgentMessageBlock(
                 }
             }
         }
+    }
+
+    if (message.content.isNotBlank()) {
+        SelectMessageTextSheet(
+            show = showReplySelectTextSheet,
+            text = message.content,
+            onDismiss = { showReplySelectTextSheet = false },
+            onQuoteText = { snippet -> onQuoteReply(snippet) },
+        )
     }
 }
 
