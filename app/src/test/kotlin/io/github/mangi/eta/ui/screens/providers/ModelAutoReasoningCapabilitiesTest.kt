@@ -136,6 +136,29 @@ class ModelAutoReasoningCapabilitiesTest {
         assertEquals(null, Model(id = "d", modelId = "some-unknown-model-x", displayName = "D").effectiveContextWindow)
     }
 
+
+    @Test
+    fun newFamilyVariantsGetThinkingBadgeFlagLevelsAndContext() {
+        val gateway = provider(sourceType = ProviderSourceTypes.CUSTOM)
+        val cases = mapOf(
+            "kimi-k3.1-pro" to listOf(ReasoningEffort.LOW, ReasoningEffort.HIGH, ReasoningEffort.MAX),
+            "kimi-k3.2-flash" to listOf(ReasoningEffort.LOW, ReasoningEffort.HIGH, ReasoningEffort.MAX),
+            "qwen4-max" to listOf(ReasoningEffort.LOW, ReasoningEffort.MEDIUM, ReasoningEffort.HIGH),
+        )
+        for ((id, expectedLevels) in cases) {
+            val m = Model(id = id, modelId = id, displayName = id)
+            assertEquals(true, m.supportsReasoning, "supportsReasoning tag flag for $id")
+            assertEquals(true, m.effectiveContextWindow != null, "context not null for $id")
+            val caps = resolveModelAutoReasoningCapabilities(gateway, m, id)
+            assertEquals(expectedLevels, caps.supportedEfforts, "levels for $id")
+        }
+        val mm = Model(id = "mm", modelId = "minimax-m4", displayName = "minimax-m4")
+        assertEquals(true, mm.supportsReasoning)
+        assertEquals(1_000_000, mm.effectiveContextWindow)
+        val mmCaps = resolveModelAutoReasoningCapabilities(gateway, mm, mm.modelId)
+        assertEquals(listOf(ReasoningEffort.DEFAULT), mmCaps.selectableEfforts)
+    }
+
     private fun provider(sourceType: String) = OpenAiCompatibleProviderSetting(
         id = "p1",
         name = "P1",

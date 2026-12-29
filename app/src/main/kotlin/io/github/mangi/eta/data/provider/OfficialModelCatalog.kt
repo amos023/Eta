@@ -635,8 +635,12 @@ internal object OfficialModelCatalog {
         "gemini-3" to 1_048_576,
         "glm-5" to 1_000_000,
         "mimo-v2." to 1_000_000,
+        "kimi-k3" to 1_000_000,
+        "kimi-k2" to 256_000,
+        "qwen4" to 1_000_000,
         "qwen3.8-" to 1_000_000,
         "qwen3.7-" to 1_000_000,
+        "minimax-" to 1_000_000,
     )
 
     private fun modelsForCatalogId(catalogId: String?): List<Model> =

@@ -45,6 +45,7 @@ import io.github.mangi.eta.data.model.ReasoningEffort
 import io.github.mangi.eta.ui.components.localizedLabel
 import io.github.mangi.eta.data.provider.GeminiModelCapabilities
 import io.github.mangi.eta.data.provider.OfficialModelCatalog
+import io.github.mangi.eta.data.provider.ReasoningCapabilityResolver
 import io.github.mangi.eta.data.provider.effectiveProtocol
 import io.github.mangi.eta.data.provider.supportsModelProtocolOverride
 import io.github.mangi.eta.data.repository.ModelRepository
@@ -274,7 +275,8 @@ private fun ProviderModelEditContent(
                 if (trimmed.isEmpty() || reasoningOverrideActive) return@collect
                 val preset = OfficialModelCatalog.presetModelFor(trimmed)
                 val autoCaps = resolveModelAutoReasoningCapabilities(provider, initialModel, trimmed)
-                val supportsThinking = preset?.reasoning == true || autoCaps.supportedEfforts.isNotEmpty()
+                val supportsThinking = preset?.reasoning == true || autoCaps.supportedEfforts.isNotEmpty() ||
+                    ReasoningCapabilityResolver.crossBrandModelCapabilities(trimmed) != null
                 if (supportsThinking) {
                     // 新增或尚未手动改过思考开关的模型：识别到支持思考就自动打开并填上对应档位。
                     reasoningEnabled = true

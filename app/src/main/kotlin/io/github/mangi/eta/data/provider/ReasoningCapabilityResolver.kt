@@ -28,10 +28,12 @@ internal object ReasoningCapabilityResolver {
         if (model.effectiveReasoning == false) return null
         model.effectiveReasoningCapabilities?.let { return it }
         if (model.effectiveReasoning != true) {
-            return if (inferExactCatalogModel) catalogCapabilities(sourceType, model.modelId) else null
+            return crossBrandModelCapabilities(model.modelId)
+                ?: if (inferExactCatalogModel) catalogCapabilities(sourceType, model.modelId) else null
         }
         return catalogCapabilities(sourceType, model.modelId)
             ?: familyCapabilities(sourceType, model.modelId)
+            ?: crossBrandModelCapabilities(model.modelId)
             ?: ModelReasoningCapabilities(
                 defaultEnabled = true,
                 mandatory = true,
@@ -95,6 +97,15 @@ internal object ReasoningCapabilityResolver {
             }
 
             ProviderSourceTypes.BAILIAN -> when {
+                model.startsWith("qwen4-") -> capabilities(
+                    supported = listOf(
+                        ReasoningEffort.LOW,
+                        ReasoningEffort.MEDIUM,
+                        ReasoningEffort.HIGH,
+                    ),
+                    canDisable = true,
+                    defaultEffort = ReasoningEffort.HIGH,
+                )
                 model.startsWith("qwen3.8-") -> capabilities(
                     supported = listOf(
                         ReasoningEffort.LOW,
@@ -217,6 +228,28 @@ internal object ReasoningCapabilityResolver {
                 else -> mandatoryDefault()
             }
 
+            else -> null
+        }
+    }
+
+    /**
+     * 按模型 ID 自身的品牌命名空间跨来源识别思考能力，与供应商 sourceType 解耦。
+     * 供 custom/聚合网关下手动添加的型号、以及聊天运行时与模型列表统一判断。
+     */
+    fun crossBrandModelCapabilities(modelId: String): ModelReasoningCapabilities? {
+        val id = modelId.trim().lowercase()
+        return when {
+            id.startsWith("gpt-") -> catalogCapabilities(ProviderSourceTypes.OPENAI, id)
+            id.startsWith("claude-") -> catalogCapabilities(ProviderSourceTypes.ANTHROPIC, id)
+            id.startsWith("glm-") -> catalogCapabilities(ProviderSourceTypes.ZHIPU, id)
+            id.startsWith("kimi-") -> catalogCapabilities(ProviderSourceTypes.MOONSHOT, id)
+            id.startsWith("deepseek-") -> catalogCapabilities(ProviderSourceTypes.DEEPSEEK, id)
+                ?: familyCapabilities(ProviderSourceTypes.DEEPSEEK, id)
+            id.startsWith("qwen") -> catalogCapabilities(ProviderSourceTypes.BAILIAN, id)
+            id.startsWith("doubao-") -> catalogCapabilities(ProviderSourceTypes.VOLCENGINE, id)
+            id.startsWith("mimo-") -> catalogCapabilities(ProviderSourceTypes.MIMO, id)
+            id.startsWith("minimax-") -> catalogCapabilities(ProviderSourceTypes.MINIMAX, id)
+            id.startsWith("step-") -> catalogCapabilities(ProviderSourceTypes.STEPFUN, id)
             else -> null
         }
     }

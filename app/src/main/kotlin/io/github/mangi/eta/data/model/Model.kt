@@ -1,6 +1,7 @@
 package io.github.mangi.eta.data.model
 
 import io.github.mangi.eta.data.provider.OfficialModelCatalog
+import io.github.mangi.eta.data.provider.ReasoningCapabilityResolver
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -43,6 +44,10 @@ data class Model(
 
     val effectiveReasoning: Boolean?
         get() = reasoningOverride ?: reasoning
+            ?: run {
+                val knownThinking = ReasoningCapabilityResolver.crossBrandModelCapabilities(modelId) != null
+                if (knownThinking) true else OfficialModelCatalog.presetModelFor(modelId)?.reasoning
+            }
 
     val effectiveReasoningCapabilities: ModelReasoningCapabilities?
         get() = when (reasoningOverride) {
