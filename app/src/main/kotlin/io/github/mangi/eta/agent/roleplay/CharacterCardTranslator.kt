@@ -140,7 +140,7 @@ internal object CharacterCardTranslator {
     private fun String.removeSurroundingFence(): String {
         val trimmed = trim()
         if (trimmed.startsWith("```") && trimmed.endsWith("```") && trimmed.length > 6) {
-            return trimmed.lineSequence().drop(1).dropLast(1).joinToString("\n").trim()
+            return trimmed.lines().drop(1).dropLast(1).joinToString("\n").trim()
         }
         return trimmed
     }

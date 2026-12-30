@@ -163,7 +163,7 @@ internal object GlobalWorldbookRepository {
                     is JsonArray -> root.mapIndexedNotNull { index, element ->
                         (element as? JsonObject)?.let { extractFromObject(it, "导入的世界书 ${index + 1}") }
                     }
-                    is JsonObject -> listOf(extractFromObject(root, "导入的世界书"))
+                    is JsonObject -> listOfNotNull(extractFromObject(root, "导入的世界书"))
                     else -> throw IllegalArgumentException("JSON 格式不正确")
                 }
             }

@@ -198,6 +198,8 @@ internal fun WorldBookDetailScreen(bookId: String, onBack: () -> Unit) {
     var holders by remember { mutableStateOf<List<EntryHolder>>(emptyList()) }
     var expandedKey by remember { mutableStateOf<String?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
+        val semicolonSep = stringResource(R.string.character_list_separator_semicolon)
+        val commaSep = stringResource(R.string.character_list_separator_comma)
 
     LaunchedEffect(bookId) {
         GlobalWorldbookRepository.reload(context)
@@ -256,8 +258,6 @@ internal fun WorldBookDetailScreen(bookId: String, onBack: () -> Unit) {
             }
         }
 
-        val semicolonSep = stringResource(R.string.character_list_separator_semicolon)
-        val commaSep = stringResource(R.string.character_list_separator_comma)
         holders.forEachIndexed { index, holder ->
             item(key = "entry_${holder.key}") {
                 val entry = holder.entry
