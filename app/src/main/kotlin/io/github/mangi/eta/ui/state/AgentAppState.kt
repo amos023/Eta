@@ -1258,7 +1258,13 @@ internal class AgentAppState(
 
     fun updateReasoningEffort(effort: ReasoningEffort) {
         if (!homeState.isConversationLoaded) return
-        val normalized = currentReasoningCapabilities?.normalize(effort) ?: ReasoningEffort.OFF
+        // 以当前会话有效模型现场计算能力，避免供应商/模型刚刷新后缓存的 currentReasoningCapabilities 还是旧值，
+        // 导致用户刚选的档位被归一化成 OFF 或回落到默认档。
+        val capabilities = providers.enabledModel(homeState.effectiveModelId)?.let { (provider, model) ->
+            RuntimeConfigRepository.reasoningCapabilities(provider, model)
+        } ?: currentReasoningCapabilities
+        currentReasoningCapabilities = capabilities
+        val normalized = capabilities?.normalize(effort) ?: effort
         if (isUnboundBlankDraft()) {
             currentDraftReasoningCustomized = true
         }
@@ -1266,6 +1272,7 @@ internal class AgentAppState(
             homeState.copy(
                 thinkingEnabled = normalized.enablesReasoning,
                 reasoningEffort = normalized,
+                availableReasoningEfforts = capabilities?.selectableEfforts.orEmpty(),
             )
         )
         if (selectedConversationId != null) persistConversations()

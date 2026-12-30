@@ -30,10 +30,12 @@ internal object ReasoningCapabilityResolver {
         if (model.effectiveReasoning != true) {
             return crossBrandModelCapabilities(model.modelId)
                 ?: if (inferExactCatalogModel) catalogCapabilities(sourceType, model.modelId) else null
+                ?: presetCapabilities(model.modelId)
         }
         return catalogCapabilities(sourceType, model.modelId)
             ?: familyCapabilities(sourceType, model.modelId)
             ?: crossBrandModelCapabilities(model.modelId)
+            ?: presetCapabilities(model.modelId)
             ?: ModelReasoningCapabilities(
                 defaultEnabled = true,
                 mandatory = true,
@@ -122,12 +124,12 @@ internal object ReasoningCapabilityResolver {
                     maxBudgetTokens = 262_144,
                     defaultEffort = ReasoningEffort.MAX,
                 )
-                model == "deepseek-v4.1-flash" -> capabilities(
+                model == "deepseek-v4.1-flash" || model.startsWith("deepseek-v4.1-flash-") -> capabilities(
                     supported = listOf(ReasoningEffort.LOW, ReasoningEffort.HIGH, ReasoningEffort.MAX),
                     canDisable = true,
                     defaultEffort = ReasoningEffort.HIGH,
                 )
-                model == "kimi-k3" -> capabilities(
+                model == "kimi-k3" || model.startsWith("kimi-k3-") -> capabilities(
                     supported = listOf(ReasoningEffort.LOW, ReasoningEffort.HIGH, ReasoningEffort.MAX),
                     mandatory = true,
                     defaultEffort = ReasoningEffort.MAX,
@@ -152,7 +154,7 @@ internal object ReasoningCapabilityResolver {
             }
 
             ProviderSourceTypes.ZHIPU -> when {
-                model == "glm-5.4" -> capabilities(
+                model == "glm-5.4" || model.startsWith("glm-5.4-") -> capabilities(
                     supported = listOf(ReasoningEffort.LOW, ReasoningEffort.HIGH, ReasoningEffort.MAX),
                     mandatory = true,
                     defaultEffort = ReasoningEffort.HIGH,
@@ -175,19 +177,19 @@ internal object ReasoningCapabilityResolver {
             }
 
             ProviderSourceTypes.DEEPSEEK -> when {
-                model == "deepseek-flash" ->
+                model == "deepseek-flash" || model.startsWith("deepseek-flash-") ->
                     capabilities(
                         listOf(ReasoningEffort.LOW, ReasoningEffort.HIGH, ReasoningEffort.MAX),
                         canDisable = true,
                         defaultEffort = ReasoningEffort.HIGH,
                     )
-                model.startsWith("deepseek-v4-flash") ->
+                model.startsWith("deepseek-v4-flash") || model.startsWith("deepseek-v4.1-flash") ->
                     capabilities(
                         listOf(ReasoningEffort.LOW, ReasoningEffort.HIGH, ReasoningEffort.MAX),
                         canDisable = true,
                         defaultEffort = ReasoningEffort.HIGH,
                     )
-                model.startsWith("deepseek-v4-pro") ->
+                model.startsWith("deepseek-v4-pro") || model.startsWith("deepseek-v4.1-pro") ->
                     capabilities(
                         listOf(ReasoningEffort.HIGH, ReasoningEffort.MAX),
                         canDisable = true,
@@ -236,6 +238,13 @@ internal object ReasoningCapabilityResolver {
      * 按模型 ID 自身的品牌命名空间跨来源识别思考能力，与供应商 sourceType 解耦。
      * 供 custom/聚合网关下手动添加的型号、以及聊天运行时与模型列表统一判断。
      */
+    /** 按官方模型目录兜底（支持带 -1214 等日期快照后缀的型号），与模型编辑页自动识别使用同一份能力表。 */
+    private fun presetCapabilities(modelId: String): ModelReasoningCapabilities? =
+        OfficialModelCatalog.presetModelFor(modelId)
+            ?.takeIf { it.reasoning != false }
+            ?.reasoningCapabilities
+            ?.takeIf { it.supportedEfforts.isNotEmpty() || it.canDisable || it.mandatory }
+
     fun crossBrandModelCapabilities(modelId: String): ModelReasoningCapabilities? {
         val id = modelId.trim().lowercase()
         return when {

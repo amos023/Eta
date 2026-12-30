@@ -273,6 +273,37 @@ class ReasoningCapabilityResolverTest {
         assertNull(disabled)
     }
 
+    @Test
+    fun pulledDeepSeekSnapshotIdsKeepFullEffortSwitchingWithoutManualSave() {
+        val snapshot = Model(id = "pulled", modelId = "deepseek-v4.1-flash-1214", displayName = "flash")
+        val cyber = Model(id = "cyber", modelId = "deepseek-v4.1-flash-1214-cyber", displayName = "cyber")
+        val expected = listOf(
+            ReasoningEffort.OFF,
+            ReasoningEffort.DEFAULT,
+            ReasoningEffort.LOW,
+            ReasoningEffort.HIGH,
+            ReasoningEffort.MAX,
+        )
+        val resolved = listOf(
+            ReasoningCapabilityResolver.resolve(
+                sourceType = ProviderSourceTypes.OPENAI,
+                model = snapshot,
+                inferExactCatalogModel = true,
+            ),
+            ReasoningCapabilityResolver.resolve(
+                sourceType = ProviderSourceTypes.CUSTOM,
+                model = cyber,
+            ),
+        )
+        resolved.forEach { capabilities ->
+            requireNotNull(capabilities)
+            assertEquals(expected, capabilities.selectableEfforts)
+            assertEquals(ReasoningEffort.HIGH, capabilities.defaultEffort)
+            assertEquals(ReasoningEffort.HIGH, capabilities.normalize(ReasoningEffort.HIGH))
+            assertEquals(ReasoningEffort.OFF, capabilities.normalize(ReasoningEffort.OFF))
+        }
+    }
+
     private fun resolve(source: String, modelId: String): ModelReasoningCapabilities =
         requireNotNull(
             ReasoningCapabilityResolver.resolve(

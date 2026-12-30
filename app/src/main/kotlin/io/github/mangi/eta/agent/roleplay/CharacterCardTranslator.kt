@@ -39,45 +39,74 @@ internal object CharacterCardTranslator {
     suspend fun translateToChinese(card: CharacterCard): CharacterCard {
         val baseConfig = RuntimeConfigRepository.currentRuntimeConfig()
             ?: throw IllegalStateException("请先设置可用的主对话模型后再翻译")
-        val config = baseConfig.copy(reasoningEffort = ReasoningEffort.OFF)
+        // 不强塞模型未声明的 OFF（否则底层 validatedEffort 会直接抛错）；能关闭就关闭思考以提速省钱。
+        val baseCaps = baseConfig.reasoningCapabilities
+        val translationEffort = when {
+            baseCaps == null -> baseConfig.effectiveReasoningEffort
+            ReasoningEffort.OFF in baseCaps.selectableEfforts -> ReasoningEffort.OFF
+            else -> baseCaps.normalize(baseConfig.effectiveReasoningEffort)
+        }
+        val config = baseConfig.copy(
+            reasoningEffort = translationEffort,
+            thinkingEnabled = translationEffort.enablesReasoning,
+        )
         val semaphore = kotlinx.coroutines.sync.Semaphore(3)
+        val firstFailure = java.util.concurrent.atomic.AtomicReference<Throwable?>(null)
+        val failures = java.util.concurrent.atomic.AtomicInteger(0)
+        val attempts = java.util.concurrent.atomic.AtomicInteger(0)
+
+        suspend fun translateOnce(text: String, keys: Boolean): String = withTimeout(TIMEOUT_MS) {
+            coroutineScope {
+                semaphore.acquire()
+                val controller = AgentRunController()
+                try {
+                    val provider = ProviderClientFactory.getClient(config)
+                    val response = provider.complete(
+                        ProviderRequest(
+                            config = config,
+                            messages = listOf(
+                                AgentMessage.system(if (keys) KEYS_SYSTEM_PROMPT else TEXT_SYSTEM_PROMPT),
+                                AgentMessage.userText(text),
+                            ),
+                            purpose = ProviderRequestPurpose.TITLE_GENERATION,
+                        ),
+                        controller,
+                    ) { event ->
+                        if (event is ProviderEvent.HostedToolStarted ||
+                            event is ProviderEvent.BlockStart && event.kind == AssistantBlockKind.TOOL_CALL
+                        ) {
+                            throw IllegalStateException("翻译模型尝试调用工具，已中止")
+                        }
+                    }
+                    val result = response.assistantMessage.textContent.trim().removeSurroundingFence()
+                    if (result.isBlank()) throw IllegalStateException("模型返回了空的翻译结果")
+                    result
+                } catch (cancelled: CancellationException) {
+                    controller.cancel()
+                    throw cancelled
+                } finally {
+                    semaphore.release()
+                }
+            }
+        }
 
         suspend fun translateText(text: String, keys: Boolean = false): String {
             if (text.isBlank()) return text
-            return withTimeout(TIMEOUT_MS) {
-                coroutineScope {
-                    semaphore.acquire()
-                    val controller = AgentRunController()
-                    try {
-                        val provider = ProviderClientFactory.getClient(config)
-                        val response = provider.complete(
-                            ProviderRequest(
-                                config = config,
-                                messages = listOf(
-                                    AgentMessage.system(if (keys) KEYS_SYSTEM_PROMPT else TEXT_SYSTEM_PROMPT),
-                                    AgentMessage.userText(text),
-                                ),
-                                purpose = ProviderRequestPurpose.TITLE_GENERATION,
-                            ),
-                            controller,
-                        ) { event ->
-                            if (event is ProviderEvent.HostedToolStarted ||
-                                event is ProviderEvent.BlockStart && event.kind == AssistantBlockKind.TOOL_CALL
-                            ) {
-                                throw IllegalStateException("翻译模型尝试调用工具，已中止")
-                            }
-                        }
-                        val result = response.assistantMessage.textContent.trim().removeSurroundingFence()
-                        if (result.isBlank()) throw IllegalStateException("模型返回了空的翻译结果")
-                        result
-                    } catch (cancelled: CancellationException) {
-                        controller.cancel()
-                        throw cancelled
-                    } finally {
-                        semaphore.release()
-                    }
+            attempts.incrementAndGet()
+            var last: Throwable? = null
+            repeat(2) { round ->
+                try {
+                    return translateOnce(text, keys)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Throwable) {
+                    last = failure
+                    if (round == 0) kotlinx.coroutines.delay(600)
                 }
             }
+            failures.incrementAndGet()
+            firstFailure.compareAndSet(null, last)
+            return text
         }
 
         // 并行翻译固定字段（描述、性格、场景、开场白等），避免单次超长 JSON 输出截断。
@@ -115,6 +144,9 @@ internal object CharacterCardTranslator {
             baseUpdated
         }
 
+        if (attempts.get() > 0 && failures.get() == attempts.get()) {
+            throw firstFailure.get() ?: IllegalStateException("翻译未完成")
+        }
         // 内嵌世界书：同步翻译条目标题、正文与触发关键词。
         val draft = fieldTasks.worldbookDraft()
         if (draft.entries.isNotEmpty()) {
