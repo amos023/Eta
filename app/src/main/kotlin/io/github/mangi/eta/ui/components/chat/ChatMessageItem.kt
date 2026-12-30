@@ -1,6 +1,8 @@
 package io.github.mangi.eta.ui.components.chat
 
 import android.graphics.BitmapFactory
+import android.os.SystemClock
+import androidx.compose.runtime.mutableLongStateOf
 import android.util.Base64
 import android.util.LruCache
 import androidx.compose.animation.AnimatedVisibility
@@ -246,7 +248,10 @@ private fun decodeLocalFileBitmap(source: String, maxDimensionPx: Int): ImageBit
  * 等待首个文本片段时的轻量反馈。
  */
 @Composable
-fun AITypingIndicator(modifier: Modifier = Modifier) {
+fun AITypingIndicator(
+    modifier: Modifier = Modifier,
+    startedAtElapsedMs: Long? = null,
+) {
     val transition = rememberInfiniteTransition(label = "chat_waiting_response")
     val breath by transition.animateFloat(
         initialValue = 0.55f,
@@ -257,6 +262,14 @@ fun AITypingIndicator(modifier: Modifier = Modifier) {
         ),
         label = "chat_waiting_response_alpha",
     )
+    var elapsedMs by remember(startedAtElapsedMs) { mutableLongStateOf(0L) }
+    LaunchedEffect(startedAtElapsedMs) {
+        val start = startedAtElapsedMs ?: return@LaunchedEffect
+        while (true) {
+            elapsedMs = (SystemClock.elapsedRealtime() - start).coerceAtLeast(0L)
+            delay(200)
+        }
+    }
     Row(
         modifier = modifier.graphicsLayer { alpha = breath },
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -264,14 +277,31 @@ fun AITypingIndicator(modifier: Modifier = Modifier) {
     ) {
         InfiniteProgressIndicator(size = 16.dp)
         Text(
-            text = stringResource(R.string.chat_waiting_response),
+            text = buildString {
+                append(stringResource(R.string.chat_waiting_response))
+                if (startedAtElapsedMs != null) {
+                    append(" · ")
+                    append(formatWaitingElapsed(elapsedMs))
+                }
+            },
             style = MiuixTheme.textStyles.footnote1.copy(
                 fontSize = 13.sp,
                 lineHeight = 18.sp,
+                fontFeatureSettings = "tnum",
             ),
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            maxLines = 1,
         )
     }
+}
+
+/** 等待响应过程中的实时计时：按整秒显示，超过一分钟显示为「N分M秒」。 */
+private fun formatWaitingElapsed(elapsedMs: Long): String {
+    val totalSeconds = (elapsedMs / 1_000L).coerceAtLeast(0L)
+    if (totalSeconds < 60L) return "${totalSeconds}秒"
+    val minutes = totalSeconds / 60L
+    val seconds = totalSeconds % 60L
+    return "${minutes}分${seconds}秒"
 }
 
 @Composable

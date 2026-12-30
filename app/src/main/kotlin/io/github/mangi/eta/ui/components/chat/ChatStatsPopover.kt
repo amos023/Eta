@@ -29,11 +29,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalWindowInfo
-import top.yukonga.miuix.kmp.glass.GlassPopup
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -117,15 +112,14 @@ internal fun TurnStatsPill(
     }
 
     val interactionSource = remember { MutableInteractionSource() }
-    var pillBounds by remember { mutableStateOf(Rect.Zero) }
-    val windowHeightPx = LocalWindowInfo.current.containerSize.height
-    val gapPx = with(LocalDensity.current) { 8.dp.toPx() }
     val restingTint = MiuixTheme.colorScheme.onSurfaceVariantActions
     val activeBg = if (open) {
         MiuixTheme.colorScheme.onSurface.copy(alpha = 0.06f)
     } else {
         Color.Transparent
     }
+    val popupAnchor = rememberGlassPopupAnchor()
+    val overlayBackdrop = currentGlassOverlayBackdrop()
     val pillContent: @Composable () -> Unit = {
         Row(
             modifier = Modifier
@@ -193,7 +187,7 @@ internal fun TurnStatsPill(
     Box(modifier = modifier) {
         Box(
             modifier = Modifier
-                .onGloballyPositioned { pillBounds = it.boundsInWindow() }
+                .glassPopupAnchor(anchor = popupAnchor, cornerRadius = 8.dp)
                 .clip(RoundedCornerShape(8.dp))
                 .background(activeBg, RoundedCornerShape(8.dp))
                 .clickable(
@@ -201,32 +195,23 @@ internal fun TurnStatsPill(
                     indication = null,
                     role = Role.Button,
                     onClick = { open = !open },
-                ),
+                )
+                .glassPopupAnchorContent(popupAnchor),
         ) {
             pillContent()
         }
 
-        val overlayBackdrop = currentGlassOverlayBackdrop()
-        val anchorBounds = if (pillBounds.isEmpty) {
-            Rect.Zero
-        } else {
-            Rect(
-                left = pillBounds.left,
-                right = pillBounds.right,
-                top = windowHeightPx.toFloat() + 1f,
-                bottom = pillBounds.top - gapPx,
-            )
-        }
-        if (overlayBackdrop != null && anchorBounds != Rect.Zero) {
+        if (overlayBackdrop != null) {
             TopLayer {
-                GlassPopup(
+                GlassTransformPopup(
                     show = open,
                     onDismissRequest = { open = false },
-                    anchorBounds = anchorBounds,
+                    anchor = popupAnchor,
                     backdrop = overlayBackdrop,
                     sizing = GlassPopupSizing(minWidth = 256.dp, maxWidth = 328.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                    anchorContent = { pillContent() },
                     content = statsBody,
                 )
             }

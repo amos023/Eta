@@ -50,6 +50,15 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Text
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Copy
+import top.yukonga.miuix.kmp.icon.symbol.Reply
+import top.yukonga.miuix.kmp.icon.symbol.SelectAll
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -158,6 +167,7 @@ internal class ChatTextContextMenuProvider(
                 ) {
                     if (copyItem != null) {
                         ChatTextMenuButton(
+                            icon = MiuixIcons.Symbol.Copy,
                             label = stringResource(R.string.ui_copy_4edd1d),
                             onClick = {
                                 copyCapture.onCapturedText = null
@@ -168,6 +178,7 @@ internal class ChatTextContextMenuProvider(
                     }
                     if (copyItem != null) {
                         ChatTextMenuButton(
+                            icon = MiuixIcons.Symbol.Reply,
                             label = stringResource(R.string.chat_quote_follow_up),
                             onClick = {
                                 // 触发复制回调，但在内存里截走文本：不震、不弹系统剪贴板、不读系统剪贴板。
@@ -188,6 +199,7 @@ internal class ChatTextContextMenuProvider(
                     }
                     if (selectAllItem != null) {
                         ChatTextMenuButton(
+                            icon = MiuixIcons.Symbol.SelectAll,
                             label = stringResource(R.string.page_select_all_3e44b2),
                             onClick = {
                                 copyCapture.onCapturedText = null
@@ -246,23 +258,30 @@ private fun TextContextMenuData.firstItem(key: Any): TextContextMenuItem? =
 
 @Composable
 private fun ChatTextMenuButton(
+    icon: VariableSymbol,
     label: String,
     onClick: () -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
-    Box(
+    Column(
         modifier = Modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(12.dp))
             .semantics { role = Role.Button }
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center,
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
+        Icon(
+            painter = rememberSymbolPainter(icon),
+            contentDescription = null,
+            modifier = Modifier.size(16.dp),
+            tint = colors.onSurfaceContainer,
+        )
         Text(
             text = label,
-            style = MiuixTheme.textStyles.footnote1,
-            fontWeight = FontWeight.Medium,
-            color = colors.onSurface,
+            style = MiuixTheme.textStyles.body2,
+            color = colors.onSurfaceContainer,
             maxLines = 1,
         )
     }

@@ -1,5 +1,6 @@
 package io.github.mangi.eta.ui.components.chat
 
+import android.os.SystemClock
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
@@ -1175,6 +1176,14 @@ internal fun AgentConversationMessages(
             } else {
                 ((maxWidth - MaxChatContentWidth) / 2).coerceAtLeast(0.dp)
             }
+            val waitingTailUserMessage = visibleMessages.lastOrNull() as? UserMessageUi
+            val showWaitingIndicator = isStreaming &&
+                waitingTailUserMessage != null &&
+                editTargetMessageId == null
+            var waitingStartedAtMs by remember { mutableStateOf<Long?>(null) }
+            LaunchedEffect(showWaitingIndicator, waitingTailUserMessage?.id) {
+                waitingStartedAtMs = if (showWaitingIndicator) SystemClock.elapsedRealtime() else null
+            }
             LazyColumn(
                 state = scrollState,
                 verticalArrangement = Arrangement.Top,
@@ -1287,9 +1296,6 @@ internal fun AgentConversationMessages(
                         }
                     }
                 }
-                val showWaitingIndicator = isStreaming &&
-                    visibleMessages.lastOrNull().let { it is UserMessageUi } &&
-                    editTargetMessageId == null
                 if (showWaitingIndicator) {
                     item(key = "chat_waiting_response_indicator") {
                         Box(
@@ -1298,7 +1304,7 @@ internal fun AgentConversationMessages(
                                 .padding(horizontal = 20.dp)
                                 .padding(top = 4.dp, bottom = 6.dp),
                         ) {
-                            AITypingIndicator()
+                            AITypingIndicator(startedAtElapsedMs = waitingStartedAtMs)
                         }
                     }
                 }
