@@ -93,6 +93,7 @@ internal fun ModelProviderDetailScreen(
     newType: NewProviderType? = null,
     onNavigate: (AppRoute) -> Unit = {},
     onBack: () -> Unit,
+    initialPage: Int = 0,
 ) {
     val scope = rememberCoroutineScope()
     val providers by ProviderRepository.providersFlow().collectAsStateWithLifecycle(initialValue = emptyList())
@@ -157,7 +158,7 @@ internal fun ModelProviderDetailScreen(
     val initial = provider ?: draft!!
     val isNew = provider == null
     val providerDisplayName = BuiltinProviders.defaultNameRes(initial.id, initial.name)?.let { stringResource(it) } ?: initial.name
-    var currentTab by remember { mutableIntStateOf(0) }
+    var currentTab by remember { mutableIntStateOf(initialPage.coerceIn(0, 1)) }
     var configDraft by rememberSaveable(
         initial.id,
         stateSaver = ProviderConfigDraftSaver,

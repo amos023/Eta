@@ -139,7 +139,7 @@ sealed interface AppRoute : NavKey {
     data object McpServerCalls : AppRoute
 
     @Serializable
-    data class ModelProviderDetail(val providerId: String) : AppRoute
+    data class ModelProviderDetail(val providerId: String, val initialPage: Int = 0) : AppRoute
 
     @Serializable
     data class ModelProviderNew(val providerType: NewProviderType = NewProviderType.Custom) : AppRoute
