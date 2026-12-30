@@ -14,6 +14,8 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -30,6 +32,7 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -56,6 +59,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -108,7 +112,7 @@ import androidx.compose.ui.res.painterResource
 
 internal object ConversationPanelMetrics {
     val PaneHorizontalPadding = 16.dp
-    val TopBarHeight = 56.dp
+    val TopBarHeight = 64.dp
     val BottomDockHeight = 44.dp
     val BottomDockVerticalPadding = 10.dp
     val BottomDockGap = 8.dp
@@ -248,31 +252,61 @@ internal fun ConversationPaneTopBar(
                         },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    PaneBrandHeader()
-                    Spacer(modifier = Modifier.weight(1f))
-                    PaneQuickAction(
-                        icon = ConversationPaneIcons.Model,
-                        contentDescription = stringResource(R.string.route_model_providers),
+                    PaneQuickActionItem(
+                        label = stringResource(R.string.route_model_providers),
                         onClick = onOpenModelProviders,
-                    )
-                    PaneQuickAction(
-                        icon = ConversationPaneIcons.Character,
-                        contentDescription = "角色",
+                    ) {
+                        Icon(
+                            imageVector = ConversationPaneIcons.Model,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                            tint = MiuixTheme.colorScheme.onSurface,
+                        )
+                    }
+                    PaneQuickActionItem(
+                        label = stringResource(R.string.conversation_dock_characters),
                         onClick = onOpenCharacters,
-                    )
-                    PaneQuickAction(
-                        icon = ConversationPaneIcons.Tools,
-                        contentDescription = stringResource(R.string.route_tools),
+                    ) {
+                        Icon(
+                            imageVector = ConversationPaneIcons.Character,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                            tint = MiuixTheme.colorScheme.onSurface,
+                        )
+                    }
+                    PaneQuickActionItem(
+                        label = stringResource(R.string.route_tools),
                         onClick = onOpenTools,
-                    )
-                    PaneQuickAction(
-                        icon = ConversationPaneIcons.Skills,
-                        contentDescription = stringResource(R.string.route_skills),
+                    ) {
+                        Icon(
+                            imageVector = ConversationPaneIcons.Tools,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                            tint = MiuixTheme.colorScheme.onSurface,
+                        )
+                    }
+                    PaneQuickActionItem(
+                        label = stringResource(R.string.route_skills),
                         onClick = onOpenSkills,
-                    )
-                    PaneNewChatButton(
+                    ) {
+                        Icon(
+                            imageVector = ConversationPaneIcons.Skills,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                            tint = MiuixTheme.colorScheme.onSurface,
+                        )
+                    }
+                    PaneQuickActionItem(
+                        label = stringResource(R.string.action_new_conversation),
                         onClick = { if (!selectionMode) onNewConversation() },
-                    )
+                    ) {
+                        Icon(
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.NewMessage),
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                            tint = MiuixTheme.colorScheme.onSurface,
+                        )
+                    }
                 }
             }
             if (selectionMode || keepBothBarsMounted) {
@@ -348,24 +382,31 @@ private fun PaneBrandHeader(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun PaneQuickAction(
-    icon: ImageVector,
-    contentDescription: String,
+private fun androidx.compose.foundation.layout.RowScope.PaneQuickActionItem(
+    label: String,
     onClick: () -> Unit,
+    icon: @Composable () -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
-    Box(
+    Column(
         modifier = Modifier
-            .size(ConversationPanelMetrics.QuickActionSize)
-            .clip(CircleShape)
+            .weight(1f)
+            .fillMaxHeight()
+            .clip(RoundedCornerShape(12.dp))
             .clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            modifier = Modifier.size(20.dp),
-            tint = colors.onSurface,
+        icon()
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = label,
+            fontSize = 10.sp,
+            lineHeight = 12.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            color = colors.onSurfaceVariantSummary,
         )
     }
 }

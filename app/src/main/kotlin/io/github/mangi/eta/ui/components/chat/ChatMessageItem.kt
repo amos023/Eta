@@ -608,7 +608,7 @@ private fun UserMessageBubble(
                                 },
                             )
                             .then(
-                                if (visiblePrompt.fileReferences.isNotEmpty()) {
+                                if (visiblePrompt.fileReferences.isNotEmpty() || bubbleQuotes.isNotEmpty()) {
                                     Modifier.padding(all = 12.dp)
                                 } else {
                                     Modifier.padding(
@@ -767,7 +767,7 @@ private fun BubbleInlineQuoteCard(
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = Alignment.Bottom,
         ) {
             Text(
                 text = quoteText,
@@ -790,7 +790,7 @@ private fun BubbleInlineQuoteCard(
                     painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronForward),
                     contentDescription = null,
                     modifier = Modifier
-                        .padding(start = 4.dp)
+                        .padding(start = 4.dp, bottom = 3.dp)
                         .size(11.dp)
                         .rotate(chevron),
                     tint = colors.primary.copy(alpha = 0.7f),

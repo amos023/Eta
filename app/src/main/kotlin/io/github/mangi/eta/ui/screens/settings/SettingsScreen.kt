@@ -8,6 +8,46 @@ import android.net.Uri
 import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.rounded.AccessibilityNew
+import androidx.compose.material.icons.rounded.AccountTree
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material.icons.rounded.ChatBubble
+import androidx.compose.material.icons.rounded.Cloud
+import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.Dashboard
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Hub
+import androidx.compose.material.icons.rounded.ImportContacts
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Inventory2
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material.icons.rounded.Psychology
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Smartphone
+import androidx.compose.material.icons.rounded.SportsBar
+import androidx.compose.material.icons.rounded.SupportAgent
+import androidx.compose.material.icons.rounded.SwipeUp
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material.icons.rounded.TravelExplore
+import androidx.compose.material.icons.rounded.VerifiedUser
+import io.github.mangi.eta.ui.components.StatusSuccess
+import io.github.mangi.eta.ui.components.StatusWarning
+import top.yukonga.miuix.kmp.basic.Icon
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -462,6 +502,7 @@ private fun SettingsPageContent(
         item(key = "section_agent") {
             SettingsGroupCard {
                 ArrowPreference(
+                    startAction = { SettingsEntryIcon(Icons.Rounded.Cloud, SettingsIconColors.Blue) },
                     title = stringResource(R.string.ui_model_provider_e8c7f5),
                     summary = providerSummary,
                     onClick = { onNavigate(AppRoute.ModelProviders) },
@@ -469,6 +510,7 @@ private fun SettingsPageContent(
                 )
                 if (effortOptions.size > 1) {
                     GlassDropdownPreference(
+                        startAction = { SettingsEntryIcon(Icons.Rounded.Psychology, SettingsIconColors.Blue) },
                         title = defaultEffortTitle,
                         items = effortLabels,
                         selectedIndex = selectedEffortIndex,
@@ -478,6 +520,7 @@ private fun SettingsPageContent(
                     )
                 } else {
                     BasicComponent(
+                        startAction = { SettingsEntryIcon(Icons.Rounded.Psychology, SettingsIconColors.Blue) },
                         title = defaultEffortTitle,
                         summary = defaultEffortUnsupported,
                         enabled = false,
@@ -492,6 +535,7 @@ private fun SettingsPageContent(
         item(key = "section_conversation_memory") {
             SettingsGroupCard {
                 GlassDropdownPreference(
+                    startAction = { SettingsEntryIcon(Icons.Rounded.ChatBubble, SettingsIconColors.Blue) },
                     title = stringResource(R.string.settings_startup_conversation),
                     items = startupConversationItems,
                     selectedIndex = startupConversationModes.indexOf(startupConversationMode).coerceAtLeast(0),
@@ -499,6 +543,8 @@ private fun SettingsPageContent(
                     onSelectedIndexChange = onStartupConversationModeSelect,
                 )
                 SwitchPref(
+                    icon = Icons.Rounded.Layers,
+                    iconTint = SettingsIconColors.Blue,
                     context = context,
                     prefs = agentPrefs,
                     title = stringResource(R.string.settings_auto_compaction),
@@ -507,6 +553,8 @@ private fun SettingsPageContent(
                     history = enhancementHistory,
                 )
                 SwitchPref(
+                    icon = Icons.Rounded.Description,
+                    iconTint = SettingsIconColors.Blue,
                     context = context,
                     prefs = agentPrefs,
                     title = stringResource(R.string.settings_thinking_chinese_title),
@@ -515,11 +563,13 @@ private fun SettingsPageContent(
                     history = enhancementHistory,
                 )
                 ArrowPreference(
+                    startAction = { SettingsEntryIcon(Icons.Rounded.AutoAwesome, SettingsIconColors.Blue) },
                     title = stringResource(R.string.conversation_title_settings_title),
                     onClick = { onNavigate(AppRoute.ConversationTitleSettings) },
                     holdDownState = selectedRoute.matchesSettingsEntry(AppRoute.ConversationTitleSettings),
                 )
                 ArrowPreference(
+                    startAction = { SettingsEntryIcon(Icons.AutoMirrored.Rounded.MenuBook, SettingsIconColors.Orange) },
                     title = stringResource(R.string.mind_studio_title),
                     summary = stringResource(R.string.mind_settings_entry_summary),
                     endActions = {
@@ -543,30 +593,35 @@ private fun SettingsPageContent(
         item(key = "section_extensions") {
             SettingsGroupCard {
                 ArrowPreference(
+                    startAction = { SettingsEntryIcon(Icons.Rounded.ImportContacts, SettingsIconColors.Green) },
                     title = stringResource(R.string.route_skills),
                     summary = stringResource(R.string.settings_skills_summary),
                     onClick = { onNavigate(AppRoute.Skills) },
                     holdDownState = selectedRoute.matchesSettingsEntry(AppRoute.Skills),
                 )
                 ArrowPreference(
+                    startAction = { SettingsEntryIcon(Icons.Rounded.AccountTree, SettingsIconColors.Blue) },
                     title = stringResource(R.string.route_mcp_servers),
                     summary = stringResource(R.string.settings_mcp_servers_summary),
                     onClick = { onNavigate(AppRoute.McpServers) },
                     holdDownState = selectedRoute.matchesSettingsEntry(AppRoute.McpServers),
                 )
                 ArrowPreference(
+                    startAction = { SettingsEntryIcon(Icons.Rounded.Hub, SettingsIconColors.Blue) },
                     title = stringResource(R.string.ui_misc_route_subagents),
                     summary = stringResource(R.string.settings_subagents_summary),
                     onClick = { onNavigate(AppRoute.Subagents) },
                     holdDownState = selectedRoute.matchesSettingsEntry(AppRoute.Subagents),
                 )
                 ArrowPreference(
+                    startAction = { SettingsEntryIcon(Icons.Rounded.SportsBar, SettingsIconColors.Orange) },
                     title = stringResource(R.string.conversation_dock_characters),
                     summary = stringResource(R.string.settings_characters_summary),
                     onClick = { onNavigate(AppRoute.Characters) },
                     holdDownState = selectedRoute.matchesSettingsEntry(AppRoute.Characters),
                 )
                 ArrowPreference(
+                    startAction = { SettingsEntryIcon(Icons.Rounded.Schedule, SettingsIconColors.Blue) },
                     title = stringResource(R.string.route_scheduled_tasks),
                     onClick = { onNavigate(AppRoute.ScheduledTasks) },
                     holdDownState = selectedRoute.matchesSettingsEntry(AppRoute.ScheduledTasks),
@@ -580,21 +635,26 @@ private fun SettingsPageContent(
         item(key = "section_tools") {
             SettingsGroupCard {
                 ArrowPreference(
+                    startAction = { SettingsEntryIcon(Icons.Rounded.Dashboard, SettingsIconColors.Green) },
                     title = stringResource(R.string.settings_tools_list),
                     onClick = { onNavigate(AppRoute.Tools) },
                     holdDownState = selectedRoute.matchesSettingsEntry(AppRoute.Tools),
                 )
                 ArrowPreference(
+                    startAction = { SettingsEntryIcon(Icons.Rounded.TravelExplore, SettingsIconColors.Blue) },
                     title = stringResource(R.string.web_tools_settings_title),
                     onClick = { onNavigate(AppRoute.WebToolsSettings) },
                     holdDownState = selectedRoute.matchesSettingsEntry(AppRoute.WebToolsSettings),
                 )
                 ArrowPreference(
+                    startAction = { SettingsEntryIcon(Icons.Rounded.Palette, SettingsIconColors.Purple) },
                     title = stringResource(R.string.image_gen_settings_title),
                     onClick = { onNavigate(AppRoute.ImageGenSettings) },
                     holdDownState = selectedRoute.matchesSettingsEntry(AppRoute.ImageGenSettings),
                 )
                 SwitchPref(
+                    icon = Icons.Rounded.Layers,
+                    iconTint = SettingsIconColors.Blue,
                     context = context,
                     prefs = agentPrefs,
                     title = stringResource(R.string.settings_virtual_display_title),
@@ -603,6 +663,7 @@ private fun SettingsPageContent(
                     history = enhancementHistory,
                 )
                 ArrowPreference(
+                    startAction = { SettingsEntryIcon(Icons.Rounded.Inventory2, SettingsIconColors.Orange) },
                     title = stringResource(R.string.ui_linux_tool_environment_314d22),
                     onClick = { onNavigate(AppRoute.LinuxEnvironment) },
                     holdDownState = selectedRoute.matchesSettingsEntry(AppRoute.LinuxEnvironment),
@@ -616,18 +677,24 @@ private fun SettingsPageContent(
         item(key = "section_general") {
             SettingsGroupCard {
                 ArrowPreference(
+                    startAction = { SettingsEntryIcon(Icons.Rounded.Palette, SettingsIconColors.Orange) },
                     title = stringResource(R.string.appearance_title),
                     summary = stringResource(R.string.appearance_summary),
                     onClick = { onNavigate(AppRoute.AppearanceSettings) },
                     holdDownState = selectedRoute.matchesSettingsEntry(AppRoute.AppearanceSettings),
                 )
                 ArrowPreference(
+                    startAction = { SettingsEntryIcon(Icons.Rounded.Mic, SettingsIconColors.Blue) },
                     title = stringResource(R.string.speech_settings_title),
                     onClick = { onNavigate(AppRoute.SpeechSettings) },
                     holdDownState = selectedRoute.matchesSettingsEntry(AppRoute.SpeechSettings),
                 )
-                LanguagePreference()
+                LanguagePreference(
+                    startAction = { SettingsEntryIcon(Icons.Rounded.Language, SettingsIconColors.Blue) },
+                )
                 SwitchPref(
+                    icon = Icons.Rounded.Smartphone,
+                    iconTint = SettingsIconColors.Blue,
                     context = context,
                     prefs = agentPrefs,
                     title = stringResource(R.string.settings_keep_screen_on),
@@ -635,6 +702,7 @@ private fun SettingsPageContent(
                     history = enhancementHistory,
                 )
                 ArrowPreference(
+                    startAction = { SettingsEntryIcon(Icons.Rounded.Description, SettingsIconColors.Blue) },
                     title = stringResource(R.string.data_backup_title),
                     onClick = { onNavigate(AppRoute.DataBackup) },
                     holdDownState = selectedRoute.matchesSettingsEntry(AppRoute.DataBackup),
@@ -648,16 +716,19 @@ private fun SettingsPageContent(
         item(key = "section_assistant_takeover") {
             SettingsGroupCard {
                 ArrowPreference(
+                    startAction = { SettingsEntryIcon(Icons.Rounded.SupportAgent, SettingsIconColors.Green) },
                     title = stringResource(R.string.ui_eta_system_assistant_003e9b),
                     onClick = openAssistantSettings,
                 )
                 ArrowPreference(
+                    startAction = { SettingsEntryIcon(Icons.Rounded.ChatBubble, SettingsIconColors.Blue) },
                     title = stringResource(R.string.assistant_overlay_settings_title),
                     onClick = { onNavigate(AppRoute.AssistantOverlaySettings) },
                     holdDownState = selectedRoute.matchesSettingsEntry(AppRoute.AssistantOverlaySettings),
                 )
                 if (prefs != null || hasConnectedFramework) {
                     GlassDropdownPreference(
+                        startAction = { SettingsEntryIcon(Icons.Rounded.PowerSettingsNew, SettingsIconColors.Yellow) },
                         title = stringResource(R.string.ui_long_press_the_power_button_1958d0),
                         items = powerAssistantItems,
                         selectedIndex = powerAssistantTargets.indexOf(powerAssistantTarget),
@@ -666,6 +737,8 @@ private fun SettingsPageContent(
                         enabled = prefs != null,
                     )
                     SwitchPref(
+                        icon = Icons.Rounded.Settings,
+                        iconTint = SettingsIconColors.Green,
                         context = context,
                         prefs = prefs,
                         title = stringResource(R.string.ui_automatically_set_default_assistant_f86963),
@@ -691,12 +764,16 @@ private fun SettingsPageContent(
             item(key = "section_circle_to_search") {
                 SettingsGroupCard {
                     SwitchPref(
+                        icon = Icons.Rounded.SwipeUp,
+                        iconTint = SettingsIconColors.Blue,
                         context = context,
                         prefs = prefs,
                         title = stringResource(R.string.ui_long_press_on_the_gesture_bar_triggers_a_circle_to_s_b80117),
                         key = Prefs.Keys.GESTURE_BAR_CIRCLE_TO_SEARCH,
                     )
                     SwitchPref(
+                        icon = Icons.Rounded.TouchApp,
+                        iconTint = SettingsIconColors.Blue,
                         context = context,
                         prefs = prefs,
                         title = stringResource(R.string.ui_long_press_with_two_fingers_to_trigger_a_circle_sear_ab597a),
@@ -712,11 +789,13 @@ private fun SettingsPageContent(
         item(key = "section_permissions") {
             SettingsGroupCard {
                 ArrowPreference(
+                    startAction = { SettingsEntryIcon(Icons.Rounded.Security, SettingsIconColors.Blue) },
                     title = stringResource(R.string.ui_permission_health_3048bb),
                     onClick = { onNavigate(AppRoute.Permissions) },
                     holdDownState = selectedRoute.matchesSettingsEntry(AppRoute.Permissions),
                 )
                 ArrowPreference(
+                    startAction = { SettingsEntryIcon(Icons.Rounded.AccessibilityNew, SettingsIconColors.Blue) },
                     title = stringResource(R.string.ui_accessibility_enhancement_tools_8fd257),
                     endActions = {
                         val enabled = accessibilityGranted || AgentAccessibilityService.isAvailable()
@@ -742,6 +821,7 @@ private fun SettingsPageContent(
                 )
                 if (prefs != null || hasConnectedFramework) {
                     SwitchPreference(
+                        startAction = { SettingsEntryIcon(Icons.Rounded.VerifiedUser, SettingsIconColors.Blue) },
                         title = stringResource(R.string.ui_enforce_accessibility_55e838),
                         summary = stringResource(R.string.settings_enforce_accessibility_summary),
                         checked = accessibilityProtectionEnabled,
@@ -750,6 +830,7 @@ private fun SettingsPageContent(
                     )
                 }
                 ArrowPreference(
+                    startAction = { SettingsEntryIcon(Icons.Rounded.Security, SettingsIconColors.Blue) },
                     title = stringResource(R.string.capability_enhancements),
                     onClick = { onNavigate(AppRoute.SystemEnhance) },
                     holdDownState = selectedRoute.matchesSettingsEntry(AppRoute.SystemEnhance),
@@ -763,10 +844,12 @@ private fun SettingsPageContent(
         item(key = "section_about") {
             SettingsGroupCard {
                 BasicComponent(
+                    startAction = { SettingsEntryIcon(Icons.Rounded.Info, SettingsIconColors.Blue) },
                     title = stringResource(R.string.ui_about_version_title),
                     summary = appVersionSummary,
                 )
                 ArrowPreference(
+                    startAction = { SettingsEntryIcon(Icons.Rounded.SystemUpdate, SettingsIconColors.Green) },
                     title = stringResource(R.string.ui_about_update_title),
                     summary = if (checkingUpdate) {
                         stringResource(R.string.ui_about_update_checking)
@@ -777,10 +860,12 @@ private fun SettingsPageContent(
                     onClick = checkForUpdate,
                 )
                 ArrowPreference(
+                    startAction = { SettingsEntryIcon(Icons.Rounded.BugReport, SettingsIconColors.Orange) },
                     title = stringResource(R.string.ui_about_feedback_title),
                     onClick = { openUrl("https://github.com/Mangi-11/Eta/issues") },
                 )
                 ArrowPreference(
+                    startAction = { SettingsEntryIcon(Icons.Rounded.Code, SettingsIconColors.Blue) },
                     title = stringResource(R.string.ui_about_github_star_title),
                     summary = stringResource(R.string.ui_about_github_star_hint),
                     onClick = { openUrl("https://github.com/Mangi-11/Eta") },
@@ -791,11 +876,41 @@ private fun SettingsPageContent(
 }
 
 @Composable
+private object SettingsIconColors {
+    val Blue = Color(0xFF4285F4)
+    val Green = StatusSuccess
+    val Orange = Color(0xFFFA7B17)
+    val Yellow = StatusWarning
+    val Purple = Color(0xFF9B51E0)
+}
+
+@Composable
+private fun SettingsEntryIcon(
+    icon: ImageVector,
+    tint: Color,
+) {
+    Box(
+        modifier = Modifier
+            .padding(end = 12.dp)
+            .size(24.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.size(24.dp),
+            tint = tint,
+        )
+    }
+}
+
 private fun SwitchPref(
     context: Context,
     prefs: SharedPreferences?,
     title: String,
     summary: String? = null,
+    icon: ImageVector? = null,
+    iconTint: Color = Color.Unspecified,
     key: String,
     history: EnhancementSettingsHistory = remember(context.applicationContext) {
         EnhancementSettingsHistory(context)
@@ -840,6 +955,11 @@ private fun SwitchPref(
     SwitchPreference(
         title = title,
         summary = summary,
+        startAction = if (icon != null) {
+            @Composable { SettingsEntryIcon(icon, iconTint) }
+        } else {
+            null
+        },
         checked = checked,
         onCheckedChange = onToggle,
         enabled = enabled,

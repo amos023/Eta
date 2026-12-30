@@ -53,6 +53,8 @@ import io.github.mangi.eta.ui.components.chat.rememberChatImageBitmap
 import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
 import io.github.mangi.eta.ui.components.rememberDraftTextFieldState
 import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.DropdownEntry
+import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
@@ -153,6 +155,28 @@ internal fun ImageGenSettingsScreen(
             ImageGenBackend.SILICONFLOW -> settings.copy(siliconFlow = settings.siliconFlow.copy(linkedProviderId = id))
         }
         store.edit(nextSettings, saveImmediately = true)
+    }
+
+    val linkEntryOffset = if (backend != ImageGenBackend.DOUBAO) 1 else 0
+    fun linkDropdownItem(i: Int): DropdownItem = DropdownItem(
+        text = linkChoiceLabels[i],
+        selected = selectedLinkIndex == i,
+        onClick = { onSelectLink(i) },
+    )
+    val linkEntries = buildList {
+        val indices = linkedOptions.indices.toList()
+        val customGroupIndices = indices.filter { !linkedOptions[it].isBuiltIn }
+        val builtInGroupIndices = indices.filter { linkedOptions[it].isBuiltIn }
+        if (backend != ImageGenBackend.DOUBAO) {
+            add(DropdownEntry(listOf(linkDropdownItem(0))))
+        }
+        if (customGroupIndices.isNotEmpty()) {
+            add(DropdownEntry(customGroupIndices.map { linkDropdownItem(linkEntryOffset + it) }))
+        }
+        if (builtInGroupIndices.isNotEmpty()) {
+            add(DropdownEntry(builtInGroupIndices.map { linkDropdownItem(linkEntryOffset + it) }))
+        }
+        add(DropdownEntry(listOf(linkDropdownItem(linkChoiceLabels.lastIndex))))
     }
 
     val currentModel = when (backend) {
@@ -361,11 +385,10 @@ internal fun ImageGenSettingsScreen(
                         backdrop = currentGlassOverlayBackdrop(),
                     )
                     GlassDropdownPreference(
+                        entries = linkEntries,
                         title = stringResource(R.string.imagegen_credential_source),
-                        items = linkChoiceLabels,
-                        selectedIndex = selectedLinkIndex,
-                        onSelectedIndexChange = onSelectLink,
                         backdrop = currentGlassOverlayBackdrop(),
+                        collapseOnSelection = true,
                     )
                     GlassDropdownPreference(
                         title = stringResource(if (useProviderModels) R.string.imagegen_provider_models_title else R.string.imagegen_model_presets),

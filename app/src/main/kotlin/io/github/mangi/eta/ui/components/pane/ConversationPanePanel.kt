@@ -1035,7 +1035,7 @@ private fun PaneProjectRow(
         Color.Transparent
     }
     val chevronRotation by animateFloatAsState(
-        targetValue = if (expanded) 0f else -90f,
+        targetValue = if (expanded) 90f else 0f,
         animationSpec = spring(dampingRatio = 0.9f, stiffness = 460f),
         label = "ProjectChevronRotation",
     )
@@ -1084,12 +1084,12 @@ private fun PaneProjectRow(
                 maxLines = 1,
             )
             Icon(
-                painter = rememberSymbolPainter(MiuixIcons.Symbol.ExpandList),
+                painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronForward),
                 contentDescription = if (expanded) "收起" else "展开",
                 modifier = Modifier
                     .size(18.dp)
                     .graphicsLayer { rotationZ = chevronRotation },
-                tint = summaryColor,
+                tint = colors.onSurface.copy(alpha = 0.6f),
             )
             Box(
                 modifier = Modifier
@@ -1107,7 +1107,7 @@ private fun PaneProjectRow(
                     painter = rememberSymbolPainter(MiuixIcons.Symbol.Add),
                     contentDescription = newChatLabel,
                     modifier = Modifier.size(18.dp),
-                    tint = actionTint,
+                    tint = colors.onSurface.copy(alpha = 0.6f),
                 )
             }
         }
