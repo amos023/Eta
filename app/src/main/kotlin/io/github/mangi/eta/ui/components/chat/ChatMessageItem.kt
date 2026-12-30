@@ -78,6 +78,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.mangi.eta.agent.model.AgentFileReference
 import io.github.mangi.eta.agent.model.AgentFileReferenceKind
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.model.ThinkingLanguage
@@ -575,53 +576,10 @@ private fun UserMessageBubble(
                     )
                 }
                 if (!hasTextBubble && visiblePrompt.fileReferences.size == 1) {
-                    val reference = visiblePrompt.fileReferences.first()
-                    val isDir = reference.kind == AgentFileReferenceKind.Directory
-                    val chipShape = RoundedCornerShape(12.dp)
-                    Row(
-                        modifier = Modifier
-                            .widthIn(max = maxBubbleWidth)
-                            .clip(chipShape)
-                            .background(
-                                color = MiuixTheme.colorScheme.primary.copy(
-                                    alpha = if (assistantOverlay) 0.12f else 0.08f,
-                                ),
-                                shape = chipShape,
-                            )
-                            .then(
-                                if (isEditing) {
-                                    Modifier.border(
-                                        width = 1.dp,
-                                        color = MiuixTheme.colorScheme.primary,
-                                        shape = chipShape,
-                                    )
-                                } else {
-                                    Modifier
-                                },
-                            )
-                            .padding(horizontal = 10.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Icon(
-                            painter = rememberSymbolPainter(
-                                if (isDir) MiuixIcons.Symbol.Folder else MiuixIcons.Symbol.File,
-                            ),
-                            contentDescription = null,
-                            modifier = Modifier.size(15.dp),
-                            tint = MiuixTheme.colorScheme.primary,
-                        )
-                        Text(
-                            text = reference.displayName + if (isDir) "/" else "",
-                            style = MiuixTheme.textStyles.footnote1.copy(
-                                fontSize = 12.5.sp,
-                                lineHeight = 17.sp,
-                            ),
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+                    UserFileBlueChip(
+                        reference = visiblePrompt.fileReferences.first(),
+                        isEditing = isEditing,
+                    )
                 }
                 val hasBubbleContent = hasTextBubble || visiblePrompt.fileReferences.size > 1
                 if (hasBubbleContent) {
@@ -649,9 +607,15 @@ private fun UserMessageBubble(
                                     Modifier
                                 },
                             )
-                            .padding(
-                                horizontal = if (assistantOverlay) 14.dp else 16.dp,
-                                vertical = if (assistantOverlay) 9.dp else 10.5.dp,
+                            .then(
+                                if (visiblePrompt.fileReferences.isNotEmpty()) {
+                                    Modifier.padding(all = 12.dp)
+                                } else {
+                                    Modifier.padding(
+                                        horizontal = if (assistantOverlay) 14.dp else 16.dp,
+                                        vertical = if (assistantOverlay) 9.dp else 10.5.dp,
+                                    )
+                                },
                             ),
                     ) {
                         if (visiblePrompt.fileReferences.isNotEmpty()) {
@@ -661,35 +625,10 @@ private fun UserMessageBubble(
                                 verticalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 visiblePrompt.fileReferences.forEach { reference ->
-                                    val isDir = reference.kind == AgentFileReferenceKind.Directory
-                                    Row(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(fileBg)
-                                            .padding(horizontal = 10.dp, vertical = 7.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    ) {
-                                        Icon(
-                                            painter = rememberSymbolPainter(
-                                                if (isDir) MiuixIcons.Symbol.Folder else MiuixIcons.Symbol.File,
-                                            ),
-                                            contentDescription = null,
-                                            modifier = Modifier.size(15.dp),
-                                            tint = MiuixTheme.colorScheme.primary,
-                                        )
-                                        Text(
-                                            text = reference.displayName + if (isDir) "/" else "",
-                                            style = MiuixTheme.textStyles.footnote1.copy(
-                                                fontSize = 12.5.sp,
-                                                lineHeight = 17.sp,
-                                            ),
-                                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f, fill = false),
-                                        )
-                                    }
+                                    UserFileBlueChip(
+                                        reference = reference,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
                                 }
                             }
                         }
@@ -711,6 +650,57 @@ private fun UserMessageBubble(
             show = showSelectTextSheet,
             text = visiblePrompt.request,
             onDismiss = { showSelectTextSheet = false },
+        )
+    }
+}
+
+@Composable
+private fun UserFileBlueChip(
+    reference: AgentFileReference,
+    isEditing: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
+    val isDir = reference.kind == AgentFileReferenceKind.Directory
+    val chipShape = RoundedCornerShape(12.dp)
+    val bg = MiuixTheme.colorScheme.primary.copy(alpha = 0.08f)
+    Row(
+        modifier = modifier
+            .height(32.dp)
+            .clip(chipShape)
+            .background(color = bg, shape = chipShape)
+            .then(
+                if (isEditing) {
+                    Modifier.border(
+                        width = 1.dp,
+                        color = MiuixTheme.colorScheme.primary,
+                        shape = chipShape,
+                    )
+                } else {
+                    Modifier
+                },
+            )
+            .padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(
+            painter = rememberSymbolPainter(
+                if (isDir) MiuixIcons.Symbol.Folder else MiuixIcons.Symbol.File,
+            ),
+            contentDescription = null,
+            modifier = Modifier.size(15.dp),
+            tint = MiuixTheme.colorScheme.primary,
+        )
+        Text(
+            text = reference.displayName + if (isDir) "/" else "",
+            style = MiuixTheme.textStyles.footnote1.copy(
+                fontSize = 12.5.sp,
+                lineHeight = 17.sp,
+            ),
+            color = MiuixTheme.colorScheme.onSurfaceContainer,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
         )
     }
 }
@@ -786,7 +776,7 @@ private fun BubbleInlineQuoteCard(
                     fontWeight = FontWeight.Normal,
                     lineHeight = 17.sp,
                 ),
-                color = colors.onSurfaceVariantSummary,
+                color = colors.onSurfaceContainer,
                 maxLines = if (expanded) Int.MAX_VALUE else 2,
                 overflow = TextOverflow.Ellipsis,
                 onTextLayout = { result ->
