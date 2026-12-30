@@ -40,6 +40,7 @@ internal object CharacterWorldbook {
         val data: JsonObject,
         val content: String,
         val constant: Boolean,
+        val selective: Boolean,
         val order: Int,
         val priority: Int,
         /** 0 = before_char，1 = after_char，4 = 按 depth 插入到最近对话中。 */
@@ -271,6 +272,7 @@ internal object CharacterWorldbook {
             data = data,
             content = cleanContent,
             constant = (data.bool("constant") ?: false) || hasActivateDecorator,
+            selective = data.bool("selective") ?: false,
             order = data.number("insertion_order") ?: extensions.number("insertion_order") ?: index,
             priority = extensions.number("priority") ?: data.number("priority") ?: 0,
             positionMode = positionMode,

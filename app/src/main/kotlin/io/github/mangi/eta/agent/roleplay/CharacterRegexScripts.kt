@@ -55,7 +55,7 @@ internal object CharacterRegexScripts {
             val replacement = toKotlinReplacement(replacementText)
             val replaced = runCatching { compiled.replace(current, replacement) }.getOrNull() ?: return@forEach
             // 防止极端正则替换把文本放大到失控（例如把单字替换成长段后反复匹配）。
-            val maxAllowed = (current.length * 8L + 32_768L).coerceAtMost(CharacterMacros.MAX_EXPANDED_CHARS)
+            val maxAllowed = (current.length * 8L + 32_768L).coerceAtMost(CharacterMacros.MAX_EXPANDED_CHARS.toLong())
             if (replaced.length.toLong() <= maxAllowed) current = replaced
         }
         return current

@@ -219,13 +219,14 @@ internal object CharacterCardTranslator {
             }
         }
         val sameProvider = providers.firstOrNull { it.id == primaryProviderId }
-        sameProvider?.enabledTextModels().orEmpty()
-            .forEach { model ->
+        sameProvider?.let { sp ->
+            sp.enabledTextModels().forEach { model ->
                 if (result.size < MAX_MODELS) {
-                    runCatching { RuntimeConfigRepository.buildRuntimeConfig(sameProvider, model) }
+                    runCatching { RuntimeConfigRepository.buildRuntimeConfig(sp, model) }
                         .getOrNull()?.let(::add)
                 }
             }
+        }
         return result.take(MAX_MODELS)
     }
 
