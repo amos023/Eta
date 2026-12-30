@@ -438,7 +438,7 @@ internal class CharacterLibraryStore(
                 AndroidAgentLogger.warn("CharacterLibrary operation_failed type=${error.javaClass.simpleName}")
                 val failureMessage = AppStrings.get(failureRes, failureFallback)
                 notice = if (diagnoseCardImport) {
-                    characterCardImportMessage((error as? CharacterCardException)?.code) ?: failureMessage
+                    characterCardImportMessage((error as? CharacterCardException)?.code, detail = (error as? CharacterCardException)?.cause?.message) ?: failureMessage
                 } else failureMessage
             } finally {
                 if (lockUi) busy = false

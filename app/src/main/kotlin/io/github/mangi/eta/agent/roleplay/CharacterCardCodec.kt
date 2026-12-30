@@ -2,9 +2,12 @@ package io.github.mangi.eta.agent.roleplay
 
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import java.nio.ByteBuffer
@@ -43,24 +46,49 @@ internal object CharacterCardCodec {
         if (spec.isNotEmpty() && spec !in setOf("chara_card_v2", "chara_card_v3")) {
             throw CharacterCardException("CARD_UNSUPPORTED_SPEC", "不支持的角色卡规范")
         }
-        val originalData = if (spec.isEmpty()) root else root["data"] as? JsonObject
-            ?: throw IllegalArgumentException("角色卡缺少 data 对象")
+        val originalData = if (spec.isEmpty()) {
+            root
+        } else {
+            root["data"] as? JsonObject
+                ?: throw IllegalArgumentException("角色卡缺少 data 对象")
+        }
+        val workingData = originalData.toMutableMap()
         require(originalData.text("name").isNotBlank()) { "角色卡缺少名称" }
         textFields.forEach { field ->
             val value = originalData[field]
-            require(value == null || value is JsonPrimitive && value.isString) { "角色卡字段 $field 必须是文本" }
+            if (isAbsent(value)) return@forEach
+            if (value is JsonPrimitive && value.isString) return@forEach
+            if (value is JsonPrimitive && field == "character_version" && value.contentOrNull != null) {
+                workingData[field] = JsonPrimitive(value.contentOrNull.orEmpty())
+                return@forEach
+            }
+            throw IllegalArgumentException("角色卡字段 $field 必须是文本，当前为 ${jsonTypeName(value)}")
         }
         listOf("tags", "alternate_greetings", "group_only_greetings").forEach { field ->
             val value = originalData[field]
-            require(value == null || value is JsonArray && value.all { it is JsonPrimitive && it.isString }) {
-                "角色卡字段 $field 必须是文本数组"
+            if (isAbsent(value)) return@forEach
+            if (value is JsonArray && value.all { it is JsonPrimitive && (it.isString || it is JsonNull) }) return@forEach
+            if (field == "tags" && value is JsonPrimitive && value.isString) {
+                workingData[field] = JsonArray(listOf(value))
+                return@forEach
             }
+            throw IllegalArgumentException("角色卡字段 $field 必须是文本数组，当前为 ${jsonTypeName(value)}")
         }
-        require(originalData["extensions"] == null || originalData["extensions"] is JsonObject) { "角色扩展格式无效" }
-        require(originalData["character_book"] == null || originalData["character_book"] is JsonObject) { "角色世界书格式无效" }
-        (originalData["character_book"] as? JsonObject)?.let(::validateBook)
-        if (spec.isNotEmpty()) return CharacterCard(root)
-        val data = originalData.toMutableMap().apply {
+        require(isAbsent(originalData["extensions"]) || originalData["extensions"] is JsonObject) { "角色扩展格式无效：当前为 ${jsonTypeName(originalData["extensions"])}" }
+        require(isAbsent(originalData["character_book"]) || originalData["character_book"] is JsonObject) { "角色世界书格式无效：当前为 ${jsonTypeName(originalData["character_book"])}" }
+        (originalData["character_book"] as? JsonObject)?.let { book ->
+            val normalizedBook = normalizeBookForRuntime(book)
+            validateBook(normalizedBook)
+            if (normalizedBook != book) workingData["character_book"] = normalizedBook
+        }
+        if (spec.isNotEmpty()) {
+            if (workingData == originalData) return CharacterCard(root)
+            return CharacterCard(JsonObject(root.toMutableMap().apply { put("data", JsonObject(workingData)) }))
+        }
+        val data = workingData.toMutableMap().apply {
+            // 旧版扁平卡的显式 null 字段去掉，避免下游把 JsonNull 当原值保留。
+            val nullKeys = keys.filter { isAbsent(this[it]) }
+            nullKeys.forEach { remove(it) }
             textFields.forEach { putIfAbsent(it, JsonPrimitive("")) }
             if (spec.isEmpty() && originalData["creator_notes"] == null) {
                 put("creator_notes", JsonPrimitive(originalData.text("creatorcomment")))
@@ -96,33 +124,105 @@ internal object CharacterCardCodec {
         return json.encodeToString(JsonObject.serializer(), JsonObject(root))
     }
 
-    private fun validateBook(book: JsonObject) {
-        listOf("scan_depth", "token_budget").forEach { field ->
-            book[field]?.let { value ->
-                require(value is JsonPrimitive && !value.isString && value.intOrNull?.let { it >= 0 } == true) { "世界书 $field 必须为非负整数" }
+    private fun isAbsent(value: JsonElement?): Boolean = value == null || value is JsonNull
+
+    private fun jsonTypeName(value: JsonElement?): String = when (value) {
+        null, JsonNull -> "null"
+        is JsonObject -> "对象"
+        is JsonArray -> "数组"
+        is JsonPrimitive -> if (value.isString) "字符串" else "数字或布尔"
+    }
+
+    private fun isIntValue(value: JsonElement?): Boolean {
+        val p = value as? JsonPrimitive ?: return false
+        return p.intOrNull?.let { it >= 0 } == true
+    }
+
+    private fun isBoolValue(value: JsonElement?): Boolean {
+        val p = value as? JsonPrimitive ?: return false
+        if (p.booleanOrNull != null) return true
+        return p.contentOrNull?.trim()?.let { it == "0" || it == "1" } == true
+    }
+
+    private fun normalizeBookForRuntime(book: JsonObject): JsonObject {
+        val rawEntries = when (val entries = book["entries"]) {
+            is JsonArray -> entries.mapIndexed { index, value ->
+                value as? JsonObject ?: throw IllegalArgumentException("世界书第 ${index + 1} 项不是对象")
             }
+            is JsonObject -> entries.entries.sortedBy { it.key.toIntOrNull() ?: Int.MAX_VALUE }
+                .mapIndexed { index, entry ->
+                    entry.value as? JsonObject ?: throw IllegalArgumentException("世界书第 ${index + 1} 项不是对象")
+                }
+            else -> return book
         }
-        book["recursive_scanning"]?.let { value ->
-            require(value is JsonPrimitive && !value.isString && value.booleanOrNull != null) { "世界书递归设置无效" }
-        }
-        require(book["extensions"] == null || book["extensions"] is JsonObject) { "世界书扩展格式无效" }
-        val entries = book["entries"] ?: return
-        require(entries is JsonArray) { "世界书条目必须为数组" }
-        entries.forEachIndexed { index, value ->
-            require(value is JsonObject) { "世界书第 ${index + 1} 项不是对象" }
+        val normalizedEntries = rawEntries.map { entry ->
+            val mutable = entry.toMutableMap()
             listOf("keys", "secondary_keys").forEach { field ->
-                value[field]?.let { keys ->
-                    require(keys is JsonArray && keys.all { it is JsonPrimitive && it.isString }) { "世界书第 ${index + 1} 项关键字格式无效" }
+                val value = mutable[field]
+                if (value is JsonPrimitive && value.isString) {
+                    mutable[field] = JsonArray(value.contentOrNull.orEmpty().split(Regex("[,\n，]")).map { it.trim() }.filter { it.isNotEmpty() }.map(::JsonPrimitive))
                 }
             }
-            value["content"]?.let { require(it is JsonPrimitive && it.isString) { "世界书正文必须为文本" } }
+            val disable = (entry["disable"] as? JsonPrimitive)?.booleanOrNull
+            if (disable == true && entry["enabled"] == null) mutable["enabled"] = JsonPrimitive(false)
             listOf("enabled", "constant", "selective", "case_sensitive", "use_regex").forEach { field ->
-                value[field]?.let { flag -> require(flag is JsonPrimitive && !flag.isString && flag.booleanOrNull != null) { "世界书第 ${index + 1} 项开关格式无效" } }
+                val value = entry[field] as? JsonPrimitive ?: return@forEach
+                if (value.isString) {
+                    val b = value.booleanOrNull
+                    if (b != null) mutable[field] = JsonPrimitive(b)
+                } else if (value.booleanOrNull == null && (value.contentOrNull == "0" || value.contentOrNull == "1")) {
+                    mutable[field] = JsonPrimitive(value.contentOrNull == "1")
+                }
+            }
+            JsonObject(mutable)
+        }
+        if (rawEntries.zip(normalizedEntries).all { (a, b) -> a == b } && book["entries"] is JsonArray) return book
+        return JsonObject(book.toMutableMap().apply { put("entries", JsonArray(normalizedEntries)) })
+    }
+
+    private fun validateBook(book: JsonObject) {
+        listOf("scan_depth", "token_budget").forEach { field ->
+            val value = book[field]
+            if (!isAbsent(value)) {
+                require(isIntValue(value)) { "世界书 $field 必须为非负整数" }
+            }
+        }
+        val recursive = book["recursive_scanning"]
+        if (!isAbsent(recursive)) {
+            require(isBoolValue(recursive)) { "世界书递归设置无效" }
+        }
+        require(isAbsent(book["extensions"]) || book["extensions"] is JsonObject) { "世界书扩展格式无效" }
+        val entries = book["entries"]
+        if (isAbsent(entries)) return
+        val entryObjects: List<JsonObject> = when (entries) {
+            is JsonArray -> entries.mapIndexed { index, value ->
+                value as? JsonObject ?: throw IllegalArgumentException("世界书第 ${index + 1} 项不是对象")
+            }
+            is JsonObject -> entries.entries.sortedBy { it.key.toIntOrNull() ?: Int.MAX_VALUE }
+                .mapIndexed { index, entry ->
+                    entry.value as? JsonObject ?: throw IllegalArgumentException("世界书第 ${index + 1} 项不是对象")
+                }
+            else -> throw IllegalArgumentException("世界书条目必须为数组或键值对象")
+        }
+        entryObjects.forEachIndexed { index, value ->
+            listOf("keys", "secondary_keys").forEach { field ->
+                val keys = value[field]
+                if (!isAbsent(keys)) {
+                    val ok = keys is JsonArray && keys.all { it is JsonPrimitive && it.isString }
+                    require(ok) { "世界书第 ${index + 1} 项关键字格式无效" }
+                }
+            }
+            val content = value["content"]
+            if (!isAbsent(content)) require(content is JsonPrimitive && content.isString) { "世界书正文必须为文本" }
+            listOf("enabled", "constant", "selective", "case_sensitive", "use_regex").forEach { field ->
+                val flag = value[field]
+                if (!isAbsent(flag)) require(isBoolValue(flag)) { "世界书第 ${index + 1} 项开关格式无效" }
             }
             listOf("insertion_order", "priority").forEach { field ->
-                value[field]?.let { number -> require(number is JsonPrimitive && !number.isString && number.doubleOrNull?.isFinite() == true) { "世界书第 ${index + 1} 项顺序或优先级无效" } }
+                val number = value[field]
+                if (!isAbsent(number)) require(number is JsonPrimitive && number.doubleOrNull?.isFinite() == true) { "世界书第 ${index + 1} 项顺序或优先级无效" }
             }
-            require(value["extensions"] == null || value["extensions"] is JsonObject) { "世界书条目扩展格式无效" }
+            require(isAbsent(value["extensions"]) || value["extensions"] is JsonObject) { "世界书条目扩展格式无效" }
         }
     }
 }

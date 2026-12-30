@@ -47,6 +47,15 @@ internal object CharacterWorldbook {
         estimateTokens: (String) -> Int,
     ): WorldbookProjection {
         val book = card.characterBook ?: return WorldbookProjection()
+        return resolve(book, messages, inputTokenBudget, estimateTokens)
+    }
+
+    fun resolve(
+        book: JsonObject,
+        messages: List<String>,
+        inputTokenBudget: Int,
+        estimateTokens: (String) -> Int,
+    ): WorldbookProjection {
         val available = inputTokenBudget.coerceAtLeast(0)
         val budget = (book.number("token_budget") ?: (available / 4)).coerceIn(0, available)
         if (budget == 0) return WorldbookProjection()

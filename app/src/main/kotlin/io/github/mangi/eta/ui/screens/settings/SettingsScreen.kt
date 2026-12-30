@@ -909,6 +909,8 @@ private fun AppRoute.settingsMasterEntry(): AppRoute? = when (this) {
     is AppRoute.CharacterEditor,
     AppRoute.CharacterPersona,
     is AppRoute.CharacterMemory,
+    AppRoute.WorldBooks,
+    is AppRoute.WorldBookDetail,
     -> AppRoute.Characters
 
     AppRoute.ScheduledTasks,

@@ -17,6 +17,7 @@ internal data class RoleplayRunContext(
     val userDescription: String,
     val contextWindow: Int?,
     val memory: AgentMemoryContext = AgentMemoryContext.DISABLED,
+    val globalWorldbooks: List<GlobalWorldbook> = emptyList(),
 ) {
     val characterName: String get() = card.name
 
@@ -32,10 +33,22 @@ internal data class RoleplayRunContext(
             inputTokenBudget = contextWindow ?: AgentMemoryContextBuilder.DEFAULT_CONTEXT_WINDOW,
             estimateTokens = { CharacterWorldbook.estimateEntryTokens(expand(it)) },
         )
+        val globalWb = globalWorldbooks.filter { it.enabled }.map { global ->
+            CharacterWorldbook.resolve(
+                book = global.book,
+                messages = conversationText,
+                inputTokenBudget = contextWindow ?: AgentMemoryContextBuilder.DEFAULT_CONTEXT_WINDOW,
+                estimateTokens = { CharacterWorldbook.estimateEntryTokens(expand(it)) },
+            )
+        }
+        val beforeCombined = (listOf(worldbook.beforeCharacter) + globalWb.map { it.beforeCharacter })
+            .filter { it.isNotBlank() }.joinToString("\n\n")
+        val afterCombined = (listOf(worldbook.afterCharacter) + globalWb.map { it.afterCharacter })
+            .filter { it.isNotBlank() }.joinToString("\n\n")
         val projected = source.map { message ->
             if (message is AgentMessage.System && message.isCharacterPersona) {
                 message.copy(
-                    content = personaPrompt(worldbook.beforeCharacter, worldbook.afterCharacter),
+                    content = personaPrompt(beforeCombined, afterCombined),
                     isCharacterPersona = false,
                 )
             } else {
@@ -142,6 +155,7 @@ internal data class RoleplayRunContext(
                 } else {
                     AgentMemoryContext.DISABLED
                 },
+                globalWorldbooks = GlobalWorldbookRepository.loadEnabled(context),
             )
         }
     }

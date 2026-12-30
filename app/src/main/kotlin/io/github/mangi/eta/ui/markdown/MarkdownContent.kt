@@ -40,6 +40,15 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clipToBounds
+
+import androidx.compose.ui.draw.rotate
+
+import androidx.compose.ui.graphics.Brush
+
+import androidx.compose.ui.platform.LocalConfiguration
+
+import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -95,8 +104,9 @@ internal fun MarkdownContent(
     style: MarkdownStyle,
     modifier: Modifier = Modifier,
     reveal: SmoothTextRevealCoordinator? = null,
+    streaming: Boolean = false,
 ) {
-    val scope = remember(style, reveal) { MarkdownRenderScope(style, reveal) }
+    val scope = remember(style, reveal, streaming) { MarkdownRenderScope(style, reveal, streaming = streaming) }
     MarkdownBlockColumn(blocks = document.blocks, scope = scope, compact = false, modifier = modifier)
 }
 
@@ -164,8 +174,10 @@ private class MarkdownRenderScope(
     val style: MarkdownStyle,
     val reveal: SmoothTextRevealCoordinator?,
     val inQuote: Boolean = false,
+    /** 正在流式输出：代码块先不折叠，保证能持续看到新增内容。 */
+    val streaming: Boolean = false,
 ) {
-    fun quoted() = MarkdownRenderScope(style.quoted(), reveal, inQuote = true)
+    fun quoted() = MarkdownRenderScope(style.quoted(), reveal, inQuote = true, streaming = streaming)
 }
 
 /** 嵌套列表的层级只影响 marker 字形，用 CompositionLocal 传递，块组件不必逐层转发。 */
@@ -339,9 +351,26 @@ private fun MarkdownText(
 
 // ── 代码块 ──────────────────────────────────────────────────────────────
 
+private val CodeBlockCollapsedHeight = 180.dp
+
 @Composable
 private fun MarkdownCodeBlock(block: MarkdownCode, scope: MarkdownRenderScope) {
     val style = scope.style
+    // 回复正文里的长代码块默认折叠；超过一屏才折叠，流式输出期间和思考过程都不折叠。
+    val plainText = block.text.text
+    val totalLines = remember(plainText) { plainText.count { it == '\n' } + 1 }
+    val density = LocalDensity.current
+    val screenHeightDp = LocalConfiguration.current.screenHeightDp
+    val codeLineHeight = style.code.lineHeight
+    val codeLineHeightDp = if (codeLineHeight.isSp) {
+        with(density) { codeLineHeight.toDp() }
+    } else {
+        18.dp
+    }
+    val collapsible = scope.style.tone == MarkdownTone.Answer &&
+        !scope.streaming &&
+        totalLines * codeLineHeightDp.value > screenHeightDp
+    var expanded by remember(plainText) { mutableStateOf(false) }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -369,6 +398,24 @@ private fun MarkdownCodeBlock(block: MarkdownCode, scope: MarkdownRenderScope) {
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
+            if (collapsible) {
+                IconButton(
+                    onClick = { expanded = !expanded },
+                    minWidth = 32.dp,
+                    minHeight = 32.dp,
+                ) {
+                    Icon(
+                        painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronForward),
+                        contentDescription = stringResource(
+                            if (expanded) R.string.markdown_collapse_code else R.string.markdown_expand_code,
+                        ),
+                        modifier = Modifier
+                            .size(14.dp)
+                            .rotate(if (expanded) -90f else 90f),
+                        tint = style.secondaryColor,
+                    )
+                }
+            }
             CopyButton(text = block.text.text, tint = style.secondaryColor)
         }
         Box(
@@ -377,14 +424,43 @@ private fun MarkdownCodeBlock(block: MarkdownCode, scope: MarkdownRenderScope) {
                 .height(0.5.dp)
                 .background(style.subtleBorderColor),
         )
-        // 代码不折行，长行横向滚动，保留缩进与对齐。
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 14.dp, vertical = 11.dp),
+                .then(
+                    if (collapsible && !expanded) {
+                        // 折叠态只从顶部裁掉超出的部分，不做纵向滚动。
+                        Modifier
+                            .heightIn(max = CodeBlockCollapsedHeight)
+                            .clipToBounds()
+                    } else {
+                        Modifier
+                    },
+                ),
         ) {
-            MarkdownText(block, style.code, scope, softWrap = false)
+            // 代码不折行，长行横向滚动，保留缩进与对齐。
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 14.dp, vertical = 11.dp),
+            ) {
+                MarkdownText(block, style.code, scope, softWrap = false)
+            }
+            // 折叠时底部渐隐，提示还有内容没露出来。
+            if (collapsible && !expanded) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(56.dp)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color.Transparent, style.codeBackground),
+                            ),
+                        ),
+                )
+            }
         }
     }
 }

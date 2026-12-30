@@ -64,7 +64,7 @@ private class WorldbookEntryKeyPool {
 }
 
 @Composable
-private fun CharacterWorldbookEntryEditor(
+internal fun CharacterWorldbookEntryEditor(
     entry: CharacterBookEntryDraft,
     enabled: Boolean,
     unsupported: List<String>,

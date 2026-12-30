@@ -40,6 +40,34 @@ class CharacterCardCodecTest {
         assertEquals("简称", roundTrip.nickname)
     }
 
+    @Test
+    fun chubCardWithNullCharacterBookAndScenarioIsAccepted() {
+        val card = CharacterCardCodec.decodeJson(
+            """{
+              "spec":"chara_card_v2","spec_version":"2.0",
+              "data":{"name":"Chub角色","description":"设定","scenario":null,"personality":"性格",
+                "first_mes":"你好","mes_example":"","character_book":null,"extensions":{"chub":{}},"tags":["a"]}
+            }""",
+        )
+        assertEquals("Chub角色", card.name)
+        assertEquals(null, card.characterBook)
+        assertEquals("", card.scenario)
+    }
+
+    @Test
+    fun embeddedBookWithMapEntriesAndStringKeysIsNormalized() {
+        val card = CharacterCardCodec.decodeJson(
+            """{"name":"角色","character_version":1,"character_book":{"entries":{
+              "1":{"keys":"山,海","content":"山与海","enabled":1,"disable":false},
+              "0":{"keys":["月"],"content":"月","disable":true}
+            }}}""",
+        )
+        assertEquals("1", card.version)
+        assertEquals(2, card.worldbookDraft().entries.size)
+        assertEquals(listOf("山", "海"), card.worldbookDraft().entries[1].keys)
+        assertFalse(card.worldbookDraft().entries[0].enabled)
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun ordinaryPngIsNotSilentlyImportedAsCharacter() { CharacterCardPng.read(avatar()) }
 

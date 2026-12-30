@@ -64,6 +64,12 @@ sealed interface AppRoute : NavKey {
     data object CharacterPersona : AppRoute
 
     @Serializable
+    data object WorldBooks : AppRoute
+
+    @Serializable
+    data class WorldBookDetail(val bookId: String) : AppRoute
+
+    @Serializable
     data class CharacterMemory(val characterId: String) : AppRoute
 
     @Serializable

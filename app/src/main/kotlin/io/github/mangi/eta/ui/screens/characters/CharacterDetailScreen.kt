@@ -43,6 +43,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import android.widget.Toast
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import io.github.mangi.eta.agent.roleplay.CharacterCardTranslator
+import io.github.mangi.eta.data.repository.CharacterRepository
+import java.io.File
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.roleplay.CharacterCardFormat
 import io.github.mangi.eta.agent.roleplay.CharacterMacros
@@ -107,6 +115,9 @@ internal fun CharacterDetailScreen(
 ) {
     var showCompatibility by rememberSaveable(id) { mutableStateOf(false) }
     var showDeleteConfirm by rememberSaveable(id) { mutableStateOf(false) }
+    var translatingZh by remember(id) { mutableStateOf(false) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var preview by remember(id) { mutableStateOf<CharacterTextPreview?>(null) }
     var retainedPreview by remember(id) { mutableStateOf<CharacterTextPreview?>(null) }
     if (preview != null) retainedPreview = preview
@@ -271,6 +282,42 @@ internal fun CharacterDetailScreen(
                 ArrowPreference(title = duplicateTitle, enabled = !store.busy, onClick = {
                     store.duplicate(id) { onNavigate(AppRoute.CharacterDetail(it)) }
                 })
+                ArrowPreference(
+                    title = stringResource(R.string.character_translate_zh_title),
+                    summary = stringResource(
+                        if (translatingZh) R.string.character_translate_zh_running else R.string.character_translate_zh_summary,
+                    ),
+                    enabled = !store.busy && !translatingZh,
+                    onClick = {
+                        if (translatingZh) return@ArrowPreference
+                        translatingZh = true
+                        scope.launch {
+                            try {
+                                val translatedCard = CharacterCardTranslator.translateToChinese(profile.card)
+                                val avatarBytes = profile.avatarPath?.let { path ->
+                                    runCatching { File(path).takeIf { it.exists() }?.readBytes() }.getOrNull()
+                                }
+                                val newProfile = CharacterRepository.create(translatedCard, avatarBytes)
+                                store.loadLibrary()
+                                Toast.makeText(context, R.string.character_translate_zh_done, Toast.LENGTH_SHORT).show()
+                                onNavigate(AppRoute.CharacterDetail(newProfile.id))
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (failure: Exception) {
+                                Toast.makeText(
+                                    context,
+                                    context.getString(
+                                        R.string.character_translate_zh_failed,
+                                        failure.message.orEmpty().ifBlank { "翻译未完成" },
+                                    ),
+                                    Toast.LENGTH_LONG,
+                                ).show()
+                            } finally {
+                                translatingZh = false
+                            }
+                        }
+                    },
+                )
                 ArrowPreference(
                     title = exportPngTitle,
                     enabled = !store.busy,

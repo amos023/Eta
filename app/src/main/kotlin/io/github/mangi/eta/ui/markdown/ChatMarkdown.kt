@@ -16,6 +16,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import io.github.mangi.eta.ui.components.LocalRoleplayChat
 import top.yukonga.miuix.kmp.basic.Text
 
 /**
@@ -31,7 +32,7 @@ internal fun StaticMarkdown(
     modifier: Modifier = Modifier,
     parsed: MarkdownDocument? = null,
 ) {
-    val style = rememberMarkdownStyle(tone)
+    val style = rememberMarkdownStyle(tone, uprightEmphasis = LocalRoleplayChat.current != null)
     val reusable = parsed?.takeIf { it.inlineStyle == style.inline }
     val document = reusable ?: produceState(
         initialValue = staticMarkdownDocumentCache.get(content, style.inline),
@@ -63,7 +64,7 @@ internal fun LazyStaticMarkdown(
     contentPadding: PaddingValues = PaddingValues(),
     overscrollEffect: OverscrollEffect? = null,
 ) {
-    val style = rememberMarkdownStyle(tone)
+    val style = rememberMarkdownStyle(tone, uprightEmphasis = LocalRoleplayChat.current != null)
     val document = produceState(
         initialValue = staticMarkdownDocumentCache.get(content, style.inline),
         content,
@@ -97,7 +98,7 @@ internal fun StreamingMarkdown(
     modifier: Modifier = Modifier,
     onRevealCompleteChange: (Boolean) -> Unit = {},
 ) {
-    val style = rememberMarkdownStyle(tone)
+    val style = rememberMarkdownStyle(tone, uprightEmphasis = LocalRoleplayChat.current != null)
     // 思考紧跟已收到的增量，避免高速思考先排版占位、再受正文逐字速度限制而积压。
     val reveal = state.revealCoordinator.takeIf { tone == MarkdownTone.Answer }
     val snapshot = state.snapshot
@@ -152,6 +153,7 @@ internal fun StreamingMarkdown(
         document = parsed.document,
         style = style,
         reveal = reveal,
+        streaming = isStreaming,
         modifier = modifier.onGloballyPositioned {
             // 恢复基线对应的文档真正排版后才开放增量动画，解析耗时不受帧数限制。
             if (state.restoreState.completeLayout(

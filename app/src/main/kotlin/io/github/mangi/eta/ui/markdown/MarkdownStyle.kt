@@ -74,7 +74,7 @@ internal class MarkdownStyle(
 }
 
 @Composable
-internal fun rememberMarkdownStyle(tone: MarkdownTone): MarkdownStyle {
+internal fun rememberMarkdownStyle(tone: MarkdownTone, uprightEmphasis: Boolean = false): MarkdownStyle {
     val colors = MiuixTheme.colorScheme
     val textStyles = MiuixTheme.textStyles
     // Miuix 的 LocalColors / LocalTextStyles 持有原地更新的可变对象，引用跨浅深色切换保持不变；
@@ -85,7 +85,7 @@ internal fun rememberMarkdownStyle(tone: MarkdownTone): MarkdownStyle {
     val primary = colors.primary
     val body1 = textStyles.body1
     val body2 = textStyles.body2
-    return remember(tone, surface, onSurface, surfaceContainer, primary, body1, body2) {
+    return remember(tone, uprightEmphasis, surface, onSurface, surfaceContainer, primary, body1, body2) {
         val answer = tone == MarkdownTone.Answer
         val isDark = surface.luminance() < 0.5f
         // 统一将 onSurface 归一为纯墨色基色后再按层级分配浓度，确保细线、引用与正文视觉重量稳定。
@@ -200,6 +200,7 @@ internal fun rememberMarkdownStyle(tone: MarkdownTone): MarkdownStyle {
                 codeBackground = ink.copy(alpha = if (isDark) 0.12f else 0.06f),
                 strongColor = strongColor,
                 codeColor = inlineCodeColor,
+                emphasisItalic = !uprightEmphasis,
             ),
         )
     }

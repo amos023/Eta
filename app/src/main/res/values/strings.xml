@@ -545,6 +545,8 @@
   <string name="work_retry_meta_attempt">Attempt %1$d/%2$d</string>
   <string name="work_retry_meta_backoff">Backoff %1$ds</string>
   <string name="markdown_code_block">Code</string>
+  <string name="markdown_expand_code">Expand code</string>
+  <string name="markdown_collapse_code">Collapse code</string>
   <string name="markdown_alert_note">Note</string>
   <string name="markdown_alert_tip">Tip</string>
   <string name="markdown_alert_important">Important</string>

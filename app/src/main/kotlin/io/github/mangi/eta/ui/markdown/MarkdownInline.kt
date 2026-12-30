@@ -32,6 +32,8 @@ internal data class MarkdownInlineStyle(
     val codeBackground: Color,
     val strongColor: Color = Color.Unspecified,
     val codeColor: Color = Color.Unspecified,
+    /** 角色扮演里用 *动作* 标记描写；关掉斜体改用正体，避免中文被系统合成假斜体。 */
+    val emphasisItalic: Boolean = true,
 ) {
     companion object {
         val Default = MarkdownInlineStyle(
@@ -106,7 +108,9 @@ internal class MarkdownInlineBuilder(
             ) {
                 appendChildren(node, state)
             }
-            MarkdownElementTypes.EMPH -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) {
+            MarkdownElementTypes.EMPH -> withStyle(
+                SpanStyle(fontStyle = if (style.emphasisItalic) FontStyle.Italic else FontStyle.Normal),
+            ) {
                 appendChildren(node, state)
             }
             GFMElementTypes.STRIKETHROUGH -> withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough)) {
@@ -235,7 +239,9 @@ internal class MarkdownInlineBuilder(
                         fontWeight = FontWeight.Bold,
                         color = this@MarkdownInlineBuilder.style.strongColor,
                     )
-                    else -> SpanStyle(fontStyle = FontStyle.Italic)
+                    else -> SpanStyle(
+                        fontStyle = if (style.emphasisItalic) FontStyle.Italic else FontStyle.Normal,
+                    )
                 }
                 pairs[opener.start] = PairedInline(
                     contentStart = opener.start + opener.length,

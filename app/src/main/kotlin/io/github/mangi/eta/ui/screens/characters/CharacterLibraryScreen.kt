@@ -238,6 +238,11 @@ internal fun CharacterLibraryScreen(
                         summary = personaSummary,
                         onClick = { onNavigate(AppRoute.CharacterPersona) },
                     )
+                    ArrowPreference(
+                        title = stringResource(R.string.worldbook_title),
+                        summary = stringResource(R.string.worldbook_entry_summary),
+                        onClick = { onNavigate(AppRoute.WorldBooks) },
+                    )
                 }
             }
         }

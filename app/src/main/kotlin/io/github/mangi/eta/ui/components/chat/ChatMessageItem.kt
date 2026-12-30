@@ -457,6 +457,21 @@ private fun UserMessageBubble(
                 ),
             )
         }
+        if (bubbleQuotes.isNotEmpty()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = if (bubbleQuestion.isNotBlank()) 8.dp else 0.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                bubbleQuotes.forEachIndexed { idx, qPreview ->
+                    BubbleInlineQuoteCard(
+                        preview = qPreview,
+                        indexLabel = if (bubbleQuotes.size > 1) idx else null,
+                    )
+                }
+            }
+        }
         if (bubbleQuestion.isNotBlank()) {
             // 不在气泡内直接包裹 SelectionContainer，避免长按同时触发 TooltipBox 与系统文本选择工具栏。
             Text(
@@ -471,21 +486,6 @@ private fun UserMessageBubble(
                     MiuixTheme.colorScheme.onSurfaceContainer
                 },
             )
-        }
-        if (bubbleQuotes.isNotEmpty()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = if (bubbleQuestion.isNotBlank()) 8.dp else 0.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                bubbleQuotes.forEachIndexed { idx, qPreview ->
-                    BubbleInlineQuoteCard(
-                        preview = qPreview,
-                        indexLabel = if (bubbleQuotes.size > 1) idx else null,
-                    )
-                }
-            }
         }
     }
 
