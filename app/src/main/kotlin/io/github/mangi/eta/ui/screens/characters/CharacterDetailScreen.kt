@@ -61,6 +61,7 @@ import io.github.mangi.eta.ui.components.CharacterAvatar
 import io.github.mangi.eta.ui.components.DialogActions
 import io.github.mangi.eta.ui.components.ItemDescriptionDialog
 import io.github.mangi.eta.ui.components.ScaffoldPage
+import io.github.mangi.eta.ui.components.TopBarActionButton
 import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
 import io.github.mangi.eta.ui.components.monogramGradient
 import io.github.mangi.eta.ui.components.rememberCharacterImage
@@ -79,6 +80,7 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Favorites
 import top.yukonga.miuix.kmp.icon.symbol.FavoritesFill
 import top.yukonga.miuix.kmp.icon.symbol.TakePhoto
+import top.yukonga.miuix.kmp.icon.symbol.Translate
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.squircle.squircleBorder
@@ -164,10 +166,49 @@ internal fun CharacterDetailScreen(
     val activePreview = preview ?: retainedPreview
     val activePreviewTitle = activePreview?.title?.resolve().orEmpty()
 
+    val startTranslateZh: () -> Unit = translate@{
+        val cardProfile = profile ?: return@translate
+        if (translatingZh || store.busy) return@translate
+        translatingZh = true
+        scope.launch {
+            try {
+                val translatedCard = CharacterCardTranslator.translateToChinese(cardProfile.card)
+                val avatarBytes = cardProfile.avatarPath?.let { path ->
+                    runCatching { File(path).takeIf { it.exists() }?.readBytes() }.getOrNull()
+                }
+                val newProfile = CharacterRepository.create(translatedCard, avatarBytes)
+                store.loadLibrary()
+                Toast.makeText(context, R.string.character_translate_zh_done, Toast.LENGTH_SHORT).show()
+                onNavigate(AppRoute.CharacterDetail(newProfile.id))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                Toast.makeText(
+                    context,
+                    context.getString(
+                        R.string.character_translate_zh_failed,
+                        failure.message.orEmpty().ifBlank { "翻译未完成" },
+                    ),
+                    Toast.LENGTH_LONG,
+                ).show()
+            } finally {
+                translatingZh = false
+            }
+        }
+    }
+
     ScaffoldPage(
         title = "",
         onBack = onBack,
         compactTitle = true,
+        actions = {
+            TopBarActionButton(
+                icon = MiuixIcons.Symbol.Translate,
+                contentDescription = stringResource(R.string.character_translate_zh_title),
+                enabled = !store.busy && !translatingZh,
+                onClick = startTranslateZh,
+            )
+        },
         overlay = {
             GlassDialog(
                 show = showDeleteConfirm && profile != null,
@@ -282,42 +323,6 @@ internal fun CharacterDetailScreen(
                 ArrowPreference(title = duplicateTitle, enabled = !store.busy, onClick = {
                     store.duplicate(id) { onNavigate(AppRoute.CharacterDetail(it)) }
                 })
-                ArrowPreference(
-                    title = stringResource(R.string.character_translate_zh_title),
-                    summary = stringResource(
-                        if (translatingZh) R.string.character_translate_zh_running else R.string.character_translate_zh_summary,
-                    ),
-                    enabled = !store.busy && !translatingZh,
-                    onClick = {
-                        if (translatingZh) return@ArrowPreference
-                        translatingZh = true
-                        scope.launch {
-                            try {
-                                val translatedCard = CharacterCardTranslator.translateToChinese(profile.card)
-                                val avatarBytes = profile.avatarPath?.let { path ->
-                                    runCatching { File(path).takeIf { it.exists() }?.readBytes() }.getOrNull()
-                                }
-                                val newProfile = CharacterRepository.create(translatedCard, avatarBytes)
-                                store.loadLibrary()
-                                Toast.makeText(context, R.string.character_translate_zh_done, Toast.LENGTH_SHORT).show()
-                                onNavigate(AppRoute.CharacterDetail(newProfile.id))
-                            } catch (cancelled: CancellationException) {
-                                throw cancelled
-                            } catch (failure: Exception) {
-                                Toast.makeText(
-                                    context,
-                                    context.getString(
-                                        R.string.character_translate_zh_failed,
-                                        failure.message.orEmpty().ifBlank { "翻译未完成" },
-                                    ),
-                                    Toast.LENGTH_LONG,
-                                ).show()
-                            } finally {
-                                translatingZh = false
-                            }
-                        }
-                    },
-                )
                 ArrowPreference(
                     title = exportPngTitle,
                     enabled = !store.busy,

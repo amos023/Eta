@@ -7,7 +7,6 @@ import io.github.mangi.eta.agent.model.provider.ProviderEvent
 import io.github.mangi.eta.agent.model.provider.AssistantBlockKind
 import io.github.mangi.eta.agent.model.provider.ProviderRequest
 import io.github.mangi.eta.agent.model.provider.ProviderRequestPurpose
-import io.github.mangi.eta.data.model.ReasoningEffort
 import io.github.mangi.eta.data.repository.RuntimeConfigRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -39,17 +38,8 @@ internal object CharacterCardTranslator {
     suspend fun translateToChinese(card: CharacterCard): CharacterCard {
         val baseConfig = RuntimeConfigRepository.currentRuntimeConfig()
             ?: throw IllegalStateException("请先设置可用的主对话模型后再翻译")
-        // 不强塞模型未声明的 OFF（否则底层 validatedEffort 会直接抛错）；能关闭就关闭思考以提速省钱。
-        val baseCaps = baseConfig.reasoningCapabilities
-        val translationEffort = when {
-            baseCaps == null -> baseConfig.effectiveReasoningEffort
-            ReasoningEffort.OFF in baseCaps.selectableEfforts -> ReasoningEffort.OFF
-            else -> baseCaps.normalize(baseConfig.effectiveReasoningEffort)
-        }
-        val config = baseConfig.copy(
-            reasoningEffort = translationEffort,
-            thinkingEnabled = translationEffort.enablesReasoning,
-        )
+        // 翻译的思考档位完全跟随主模型自身配置：不受角色扮演「关闭思考」开关影响，也不强行改成 OFF。
+        val config = baseConfig
         val semaphore = kotlinx.coroutines.sync.Semaphore(3)
         val firstFailure = java.util.concurrent.atomic.AtomicReference<Throwable?>(null)
         val failures = java.util.concurrent.atomic.AtomicInteger(0)

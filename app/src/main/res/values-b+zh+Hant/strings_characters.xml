@@ -131,8 +131,6 @@
   <string name="worldbook_import_success">已匯入 %1$d 本世界書</string>
   <string name="worldbook_import_failed">匯入失敗：%1$s</string>
   <string name="character_translate_zh_title">翻譯成中文</string>
-  <string name="character_translate_zh_summary">用目前主模型產生一份全中文副本，原角色卡保留不變</string>
-  <string name="character_translate_zh_running">正在翻譯角色卡與世界書，請稍候…</string>
   <string name="character_translate_zh_done">已產生中文角色卡</string>
   <string name="character_translate_zh_failed">翻譯失敗：%1$s</string>
   <string name="roleplay_settings_model_title">角色對話模型</string>
