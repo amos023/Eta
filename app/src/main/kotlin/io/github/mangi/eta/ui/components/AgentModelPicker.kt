@@ -81,7 +81,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.ui.draw.dropShadow
-import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
