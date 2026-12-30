@@ -875,7 +875,6 @@ private fun SettingsPageContent(
     }
 }
 
-@Composable
 private object SettingsIconColors {
     val Blue = Color(0xFF4285F4)
     val Green = StatusSuccess
@@ -904,6 +903,7 @@ private fun SettingsEntryIcon(
     }
 }
 
+@Composable
 private fun SwitchPref(
     context: Context,
     prefs: SharedPreferences?,
