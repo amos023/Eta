@@ -1087,7 +1087,7 @@ private fun PaneProjectRow(
                 painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronForward),
                 contentDescription = if (expanded) "收起" else "展开",
                 modifier = Modifier
-                    .size(18.dp)
+                    .size(14.dp)
                     .graphicsLayer { rotationZ = chevronRotation },
                 tint = colors.onSurface.copy(alpha = 0.6f),
             )

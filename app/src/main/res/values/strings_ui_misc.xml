@@ -314,4 +314,5 @@
   <string name="provider_image_only_title">Image generation</string>
   <string name="provider_image_only_summary">Only fetch image models when enabled</string>
   <string name="provider_i18n_image_count">Image (%1$d)</string>
+  <string name="chat_waiting_response">Waiting for response…</string>
 </resources>

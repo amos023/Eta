@@ -303,4 +303,5 @@
   <string name="provider_image_only_title">生图</string>
   <string name="provider_image_only_summary">开启后拉取模型只保留生图模型，并单独归入下方生图分组</string>
   <string name="provider_i18n_image_count">生图 (%1$d)</string>
+  <string name="chat_waiting_response">正在等待响应</string>
 </resources>

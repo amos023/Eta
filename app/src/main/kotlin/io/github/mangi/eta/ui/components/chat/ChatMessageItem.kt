@@ -144,9 +144,7 @@ import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
 import io.github.mangi.eta.ui.components.color
 import io.github.mangi.eta.ui.components.iconForTool
 import io.github.mangi.eta.ui.components.label
-import io.github.mangi.eta.ui.components.pulseAlpha
 import io.github.mangi.eta.ui.components.rememberDrawPhasePulse
-import io.github.mangi.eta.ui.components.rememberSteppedPhase
 import io.github.mangi.eta.ui.components.MessagePathChips
 import io.github.mangi.eta.ui.components.extractOpenablePaths
 import androidx.compose.runtime.getValue
@@ -162,6 +160,11 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import androidx.compose.animation.core.spring
 import androidx.compose.ui.draw.rotate
 import io.github.mangi.eta.ui.state.BUBBLE_QUOTE_SEP
@@ -244,25 +247,32 @@ private fun decodeLocalFileBitmap(source: String, maxDimensionPx: Int): ImageBit
  */
 @Composable
 fun AITypingIndicator(modifier: Modifier = Modifier) {
-    val phase = rememberSteppedPhase(TypingDotsPeriodMs)
+    val transition = rememberInfiniteTransition(label = "chat_waiting_response")
+    val breath by transition.animateFloat(
+        initialValue = 0.55f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 760),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "chat_waiting_response_alpha",
+    )
     Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically
+        modifier = modifier.graphicsLayer { alpha = breath },
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        repeat(3) { index ->
-            val offset = index * 150f / TypingDotsPeriodMs
-            Box(
-                modifier = Modifier
-                    .size(6.dp)
-                    .graphicsLayer { alpha = phase.value?.let { pulseAlpha((it - offset + 1f) % 1f, minAlpha = 0.3f) } ?: 1f }
-                    .background(MiuixTheme.colorScheme.onSurfaceVariantSummary, CircleShape)
-            )
-        }
+        InfiniteProgressIndicator(size = 16.dp)
+        Text(
+            text = stringResource(R.string.chat_waiting_response),
+            style = MiuixTheme.textStyles.footnote1.copy(
+                fontSize = 13.sp,
+                lineHeight = 18.sp,
+            ),
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        )
     }
 }
-
-private const val TypingDotsPeriodMs = 1_200
 
 @Composable
 internal fun ChatMessageItem(
