@@ -1287,6 +1287,21 @@ internal fun AgentConversationMessages(
                         }
                     }
                 }
+                val showWaitingIndicator = isStreaming &&
+                    visibleMessages.lastOrNull().let { it is UserMessageUi } &&
+                    editTargetMessageId == null
+                if (showWaitingIndicator) {
+                    item(key = "chat_waiting_response_indicator") {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp)
+                                .padding(top = 4.dp, bottom = 6.dp),
+                        ) {
+                            AITypingIndicator()
+                        }
+                    }
+                }
                 item(key = ChatBottomSentinelKey) {
                     Spacer(
                         modifier = Modifier
