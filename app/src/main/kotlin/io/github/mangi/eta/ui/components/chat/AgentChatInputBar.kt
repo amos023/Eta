@@ -193,7 +193,6 @@ internal fun AgentChatInputBar(
     modifier: Modifier = Modifier,
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
-    val hapticFeedback = LocalHapticFeedback.current
     val focusRequester = remember { FocusRequester() }
     val textFieldState = rememberTextFieldState(initialText = input)
     val speechSettings by remember { SpeechSettingsRepository.settingsFlow() }.collectAsStateWithLifecycle(initialValue = null)
@@ -715,7 +714,6 @@ internal fun AgentChatInputBar(
                                     },
                                     onLongClick = if (showStreamingSend) {
                                         {
-                                            hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
                                             submitCurrentDraft(true)
                                         }
                                     } else {

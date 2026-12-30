@@ -172,7 +172,12 @@ internal fun CharacterDetailScreen(
         translatingZh = true
         scope.launch {
             try {
-                val translatedCard = CharacterCardTranslator.translateToChinese(cardProfile.card)
+                val translatedCard = CharacterCardTranslator.translateToChinese(cardProfile.card) {
+                    // 主模型失败切到备用模型：回主线程弹一次提示，不逐条任务刷屏。
+                    scope.launch {
+                        Toast.makeText(context, R.string.character_translate_switch_model_toast, Toast.LENGTH_SHORT).show()
+                    }
+                }
                 val avatarBytes = cardProfile.avatarPath?.let { path ->
                     runCatching { File(path).takeIf { it.exists() }?.readBytes() }.getOrNull()
                 }

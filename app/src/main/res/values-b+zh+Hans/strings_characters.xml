@@ -130,6 +130,7 @@
   <string name="worldbook_delete_confirm">再点一次确认删除</string>
   <string name="worldbook_import_success">已导入 %1$d 本世界书</string>
   <string name="worldbook_import_failed">导入失败：%1$s</string>
+  <string name="character_translate_switch_model_toast">翻译失败，切换翻译模型</string>
   <string name="character_translate_zh_title">翻译成中文</string>
   <string name="character_translate_zh_done">已生成中文角色卡</string>
   <string name="character_translate_zh_failed">翻译失败：%1$s</string>

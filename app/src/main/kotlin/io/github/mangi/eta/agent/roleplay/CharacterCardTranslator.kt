@@ -1,25 +1,35 @@
 package io.github.mangi.eta.agent.roleplay
 
 import io.github.mangi.eta.agent.model.AgentMessage
-import io.github.mangi.eta.agent.runtime.AgentRunController
+import io.github.mangi.eta.agent.model.provider.AgentModelClient
+import io.github.mangi.eta.agent.model.provider.AssistantBlockKind
 import io.github.mangi.eta.agent.model.provider.ProviderClientFactory
 import io.github.mangi.eta.agent.model.provider.ProviderEvent
-import io.github.mangi.eta.agent.model.provider.AssistantBlockKind
 import io.github.mangi.eta.agent.model.provider.ProviderRequest
 import io.github.mangi.eta.agent.model.provider.ProviderRequestPurpose
+import io.github.mangi.eta.agent.runtime.AgentRunController
+import io.github.mangi.eta.data.model.Model
+import io.github.mangi.eta.data.repository.ProviderRepository
 import io.github.mangi.eta.data.repository.RuntimeConfigRepository
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.withTimeout
 
 /**
- * 用当前主模型把角色卡各段文本与世界书条目翻译成中文。
+ * 用当前主模型把角色卡各段文本与世界书条目翻译成中文；
+ * 某个模型/供应商报错（没额度、限流、超时、拒答等）时自动换其他可用模型继续。
  * 只翻译正文文本，保留 {{char}} / {{user}} 等宏和 Markdown 图片链接原样。
  */
 internal object CharacterCardTranslator {
     private const val TIMEOUT_MS = 120_000L
+    // 主模型 + 2 个备用模型，共 3 个候选。
+    private const val MAX_MODELS = 3
 
     private const val TEXT_SYSTEM_PROMPT = """
 你是角色卡翻译器。请把用户给出的角色设定文本翻译成自然、流畅的简体中文。
@@ -35,63 +45,92 @@ internal object CharacterCardTranslator {
 要求：每行一个中文关键词，不要序号、不要引号、不要解释；如果一行里有多个英文词组成的固定专名，保留其自然中文译名。
 """.trim()
 
-    suspend fun translateToChinese(card: CharacterCard): CharacterCard {
-        val baseConfig = RuntimeConfigRepository.currentRuntimeConfig()
-            ?: throw IllegalStateException("请先设置可用的主对话模型后再翻译")
-        // 翻译的思考档位完全跟随主模型自身配置：不受角色扮演「关闭思考」开关影响，也不强行改成 OFF。
-        val config = baseConfig
-        val semaphore = kotlinx.coroutines.sync.Semaphore(3)
-        val firstFailure = java.util.concurrent.atomic.AtomicReference<Throwable?>(null)
-        val failures = java.util.concurrent.atomic.AtomicInteger(0)
-        val attempts = java.util.concurrent.atomic.AtomicInteger(0)
+    suspend fun translateToChinese(
+        card: CharacterCard,
+        onSwitchModel: (() -> Unit)? = null,
+    ): CharacterCard {
+        val configs = translationModelConfigs()
+        if (configs.isEmpty()) throw IllegalStateException("请先设置可用的主对话模型后再翻译")
+        val semaphore = Semaphore(3)
+        val activeIndex = AtomicInteger(0)
+        val switchLock = Any()
+        val notifiedSwitch = java.util.concurrent.atomic.AtomicBoolean(false)
+        val firstFailure = AtomicReference<Throwable?>(null)
+        val failures = AtomicInteger(0)
+        val attempts = AtomicInteger(0)
 
-        suspend fun translateOnce(text: String, keys: Boolean): String = withTimeout(TIMEOUT_MS) {
-            coroutineScope {
-                semaphore.acquire()
-                val controller = AgentRunController()
-                try {
-                    val provider = ProviderClientFactory.getClient(config)
-                    val response = provider.complete(
-                        ProviderRequest(
-                            config = config,
-                            messages = listOf(
-                                AgentMessage.system(if (keys) KEYS_SYSTEM_PROMPT else TEXT_SYSTEM_PROMPT),
-                                AgentMessage.userText(text),
+        suspend fun translateOnce(config: AgentModelClient.ModelConfig, text: String, keys: Boolean): String =
+            withTimeout(TIMEOUT_MS) {
+                coroutineScope {
+                    semaphore.acquire()
+                    val controller = AgentRunController()
+                    try {
+                        val provider = ProviderClientFactory.getClient(config)
+                        val response = provider.complete(
+                            ProviderRequest(
+                                config = config,
+                                messages = listOf(
+                                    AgentMessage.system(if (keys) KEYS_SYSTEM_PROMPT else TEXT_SYSTEM_PROMPT),
+                                    AgentMessage.userText(text),
+                                ),
+                                purpose = ProviderRequestPurpose.TITLE_GENERATION,
                             ),
-                            purpose = ProviderRequestPurpose.TITLE_GENERATION,
-                        ),
-                        controller,
-                    ) { event ->
-                        if (event is ProviderEvent.HostedToolStarted ||
-                            event is ProviderEvent.BlockStart && event.kind == AssistantBlockKind.TOOL_CALL
-                        ) {
-                            throw IllegalStateException("翻译模型尝试调用工具，已中止")
+                            controller,
+                        ) { event ->
+                            if (event is ProviderEvent.HostedToolStarted ||
+                                event is ProviderEvent.BlockStart && event.kind == AssistantBlockKind.TOOL_CALL
+                            ) {
+                                throw IllegalStateException("翻译模型尝试调用工具，已中止")
+                            }
                         }
+                        val result = response.assistantMessage.textContent.trim().removeSurroundingFence()
+                        if (result.isBlank()) throw IllegalStateException("模型返回了空的翻译结果")
+                        result
+                    } catch (cancelled: CancellationException) {
+                        controller.cancel()
+                        throw cancelled
+                    } finally {
+                        semaphore.release()
                     }
-                    val result = response.assistantMessage.textContent.trim().removeSurroundingFence()
-                    if (result.isBlank()) throw IllegalStateException("模型返回了空的翻译结果")
-                    result
-                } catch (cancelled: CancellationException) {
-                    controller.cancel()
-                    throw cancelled
-                } finally {
-                    semaphore.release()
                 }
             }
-        }
 
         suspend fun translateText(text: String, keys: Boolean = false): String {
             if (text.isBlank()) return text
             attempts.incrementAndGet()
             var last: Throwable? = null
-            repeat(2) { round ->
+            var retriedLastModel = false
+            while (true) {
+                val idx = activeIndex.get()
+                val config = configs.getOrNull(idx) ?: break
                 try {
-                    return translateOnce(text, keys)
+                    return translateOnce(config, text, keys)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (failure: Throwable) {
                     last = failure
-                    if (round == 0) kotlinx.coroutines.delay(600)
+                    // 先切到下一个候选模型（优先其它供应商）；只有所有模型都试过才在最后一个模型上短暂重试一次。
+                    val advanced = synchronized(switchLock) {
+                        if (activeIndex.get() == idx && idx + 1 < configs.size) {
+                            activeIndex.set(idx + 1)
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                    if (advanced) {
+                        if (notifiedSwitch.compareAndSet(false, true)) {
+                            runCatching { onSwitchModel?.invoke() }
+                        }
+                        continue
+                    }
+                    if (activeIndex.get() != idx) continue
+                    if (idx + 1 >= configs.size && !retriedLastModel) {
+                        retriedLastModel = true
+                        delay(700)
+                        continue
+                    }
+                    break
                 }
             }
             failures.incrementAndGet()
@@ -157,6 +196,51 @@ internal object CharacterCardTranslator {
             return fieldTasks.withWorldbook(draft.copy(entries = translatedEntries))
         }
         return fieldTasks
+    }
+
+    /** 当前主模型优先，其次其它供应商的可用对话模型（供应商没额度时更容易绕过），最后同供应商其它模型。 */
+    private suspend fun translationModelConfigs(): List<AgentModelClient.ModelConfig> {
+        val primary = RuntimeConfigRepository.currentRuntimeConfig() ?: return emptyList()
+        val result = mutableListOf(primary)
+        val seen = mutableSetOf("${primary.providerId}::${primary.model}")
+        fun add(config: AgentModelClient.ModelConfig) {
+            if (config.model.isNotBlank() && seen.add("${config.providerId}::${config.model}")) {
+                result += config
+            }
+        }
+        ProviderRepository.ensureBuiltInsMerged()
+        val providers = ProviderRepository.allProviders().filter { it.isEnabled && !it.imageOnly }
+        val primaryProviderId = primary.providerId
+        val otherModels = providers.filter { it.id != primaryProviderId }
+            .flatMap { provider -> provider.enabledTextModels().map { provider to it } }
+        otherModels.forEach { (provider, model) ->
+            if (result.size < MAX_MODELS) {
+                runCatching { RuntimeConfigRepository.buildRuntimeConfig(provider, model) }.getOrNull()?.let(::add)
+            }
+        }
+        val sameProvider = providers.firstOrNull { it.id == primaryProviderId }
+        sameProvider?.enabledTextModels().orEmpty()
+            .forEach { model ->
+                if (result.size < MAX_MODELS) {
+                    runCatching { RuntimeConfigRepository.buildRuntimeConfig(sameProvider, model) }
+                        .getOrNull()?.let(::add)
+                }
+            }
+        return result.take(MAX_MODELS)
+    }
+
+    private fun io.github.mangi.eta.data.model.ProviderSetting.enabledTextModels(): List<Model> =
+        models.filter { model ->
+            model.isEnabled &&
+                model.outputModalities.any { it.equals("text", ignoreCase = true) } &&
+                model.inputModalities.any { it.equals("text", ignoreCase = true) } &&
+                !model.modelId.looksLikeNonChatModel()
+        }
+
+    private fun String.looksLikeNonChatModel(): Boolean {
+        val id = trim().lowercase()
+        return listOf("image", "imagine", "embedding", "embed", "tts", "asr", "whisper", "rerank", "moderation")
+            .any { it in id }
     }
 
     private fun String.removeSurroundingFence(): String {

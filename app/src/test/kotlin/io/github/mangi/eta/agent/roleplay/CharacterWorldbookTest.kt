@@ -52,25 +52,53 @@ class CharacterWorldbookTest {
         ]""")
         val result = CharacterWorldbook.resolve(card, listOf("A.B HELLO"), 100) { it.length }
         assertEquals("字面词", result.beforeCharacter)
-        assertEquals("", result.afterCharacter)
-        assertEquals(listOf(1, 2), CharacterWorldbook.unsupportedEntries(card).map { it.index })
+        assertEquals("表达式", result.afterCharacter)
+        assertEquals(listOf(2), CharacterWorldbook.unsupportedEntries(card).map { it.index })
         assertTrue(CharacterWorldbook.resolve(card, listOf("a.b"), 100) { it.length }.beforeCharacter.isEmpty())
     }
 
     @Test
-    fun unsupportedConditionsPreventEvenConstantEntriesFromFiring() {
-        val card = card(""""entries":[
-          {"constant":true,"content":"特殊位置","enabled":true,"extensions":{"position":4}},
-          {"constant":true,"content":"条件逻辑","enabled":true,"extensions":{"selectiveLogic":2}},
-          {"constant":true,"content":"概率","enabled":true,"extensions":{"useProbability":true,"probability":30}},
-          {"constant":true,"content":"分组","enabled":true,"extensions":{"group":"some-group"}},
-          {"constant":true,"content":"冷却","enabled":true,"extensions":{"cooldown":2}},
-          {"constant":true,"keys":["/(a+)+$/"],"content":"表达式","enabled":true},
-          {"constant":true,"content":"正文","enabled":true,"extensions":{"position":1,"selectiveLogic":0,"probability":100,"group":"","cooldown":null}}
-        ]""")
-        val result = CharacterWorldbook.resolve(card, listOf("a".repeat(10_000) + "!"), 1000) { it.length }
-        assertEquals("正文", result.afterCharacter)
-        assertEquals(6, CharacterWorldbook.unsupportedEntries(card).size)
+    fun advancedWorldbookConditionsAreSupportedInsteadOfSkipped() {
+        val card = card(
+            """
+            "entries":[
+              {"constant":true,"content":"深度设定","enabled":true,"position":"at_depth","extensions":{"position":4,"depth":1}},
+              {"constant":true,"content":"组内优先","enabled":true,"priority":10,"extensions":{"group":"g1"}},
+              {"constant":true,"content":"组内较低","enabled":true,"priority":1,"extensions":{"group":"g1"}},
+              {"constant":true,"content":"概率为零不出现","enabled":true,"extensions":{"probability":0}},
+              {"constant":true,"content":"无效位置","enabled":true,"extensions":{"position":99}}
+            ]
+            """.trimIndent(),
+        )
+        val result = CharacterWorldbook.resolve(card, listOf("开场", "继续"), 10000) { it.length }
+        assertTrue(result.afterCharacter.contains("组内优先"))
+        assertFalse(result.afterCharacter.contains("组内较低"))
+        assertFalse(result.afterCharacter.contains("概率为零不出现"))
+        assertFalse(result.afterCharacter.contains("无效位置"))
+        assertEquals(listOf("深度设定"), result.depthInjections.map { it.content })
+        assertEquals(1, CharacterWorldbook.unsupportedEntries(card).size)
+    }
+
+    @Test
+    fun stickyAndDelayWindowFollowHistoryTurns() {
+        val delayed = CharacterWorldbook.resolve(
+            card("""{"entries":[{"keys":["词"],"content":"延迟设定","delay":2,"enabled":true}]}"""),
+            listOf("词", "词"),
+            1000,
+        ) { it.length }
+        assertEquals("", delayed.afterCharacter)
+        val active = CharacterWorldbook.resolve(
+            card("""{"entries":[{"keys":["词"],"content":"延迟设定","delay":2,"enabled":true}]}"""),
+            listOf("词", "无关", "第三句带词"),
+            1000,
+        ) { it.length }
+        assertEquals("延迟设定", active.afterCharacter)
+        val sticky = CharacterWorldbook.resolve(
+            card("""{"entries":[{"keys":["触发"],"content":"粘性设定","sticky":3,"enabled":true}]}"""),
+            listOf("触发一次", "后来没提", "依旧没提"),
+            1000,
+        ) { it.length }
+        assertEquals("粘性设定", sticky.afterCharacter)
     }
 
     private fun card(book: String) = CharacterCardCodec.decodeJson(

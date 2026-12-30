@@ -132,6 +132,7 @@
   <string name="worldbook_delete_confirm">Tap again to confirm delete</string>
   <string name="worldbook_import_success">Imported %1$d world book(s)</string>
   <string name="worldbook_import_failed">Import failed: %1$s</string>
+  <string name="character_translate_switch_model_toast">Translation failed, switching translation model</string>
   <string name="character_translate_zh_title">Translate to Chinese</string>
   <string name="character_translate_zh_done">Chinese character card created</string>
   <string name="character_translate_zh_failed">Translation failed: %1$s</string>
