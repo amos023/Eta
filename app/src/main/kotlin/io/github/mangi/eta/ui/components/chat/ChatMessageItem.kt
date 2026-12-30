@@ -49,6 +49,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Rect
@@ -151,6 +152,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.ui.text.input.TextFieldValue
 import top.yukonga.miuix.kmp.icon.symbol.NewMessage
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -570,17 +574,57 @@ private fun UserMessageBubble(
                         previewer = imagePreviewer.takeUnless { assistantOverlay },
                     )
                 }
-                if (visiblePrompt.fileReferences.isNotEmpty() && !hasTextBubble) {
-                    SentFileReferenceFlow(
-                        references = visiblePrompt.fileReferences,
-                        assistantOverlay = assistantOverlay,
-                        overlaySurfaceColor = overlayBubbleColor,
-                        highlightBorder = isEditing,
-                        highlightColor = MiuixTheme.colorScheme.primary,
-                        modifier = Modifier.widthIn(max = maxBubbleWidth),
-                    )
+                if (!hasTextBubble && visiblePrompt.fileReferences.size == 1) {
+                    val reference = visiblePrompt.fileReferences.first()
+                    val isDir = reference.kind == AgentFileReferenceKind.Directory
+                    val chipShape = RoundedCornerShape(12.dp)
+                    Row(
+                        modifier = Modifier
+                            .widthIn(max = maxBubbleWidth)
+                            .clip(chipShape)
+                            .background(
+                                color = MiuixTheme.colorScheme.primary.copy(
+                                    alpha = if (assistantOverlay) 0.12f else 0.08f,
+                                ),
+                                shape = chipShape,
+                            )
+                            .then(
+                                if (isEditing) {
+                                    Modifier.border(
+                                        width = 1.dp,
+                                        color = MiuixTheme.colorScheme.primary,
+                                        shape = chipShape,
+                                    )
+                                } else {
+                                    Modifier
+                                },
+                            )
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            painter = rememberSymbolPainter(
+                                if (isDir) MiuixIcons.Symbol.Folder else MiuixIcons.Symbol.File,
+                            ),
+                            contentDescription = null,
+                            modifier = Modifier.size(15.dp),
+                            tint = MiuixTheme.colorScheme.primary,
+                        )
+                        Text(
+                            text = reference.displayName + if (isDir) "/" else "",
+                            style = MiuixTheme.textStyles.footnote1.copy(
+                                fontSize = 12.5.sp,
+                                lineHeight = 17.sp,
+                            ),
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
-                if (hasTextBubble) {
+                val hasBubbleContent = hasTextBubble || visiblePrompt.fileReferences.size > 1
+                if (hasBubbleContent) {
                     val bubbleShape = if (assistantOverlay) OverlayUserBubbleShape else UserBubbleShape
                     Column(
                         modifier = Modifier
@@ -611,13 +655,9 @@ private fun UserMessageBubble(
                             ),
                     ) {
                         if (visiblePrompt.fileReferences.isNotEmpty()) {
-                            val fileBg = if (assistantOverlay) {
-                                MiuixTheme.colorScheme.primary.copy(alpha = 0.12f)
-                            } else {
-                                MiuixTheme.colorScheme.primary.copy(alpha = 0.08f)
-                            }
+                            val fileBg = MiuixTheme.colorScheme.primary.copy(alpha = if (assistantOverlay) 0.12f else 0.08f)
                             Column(
-                                modifier = Modifier.padding(bottom = 8.dp),
+                                modifier = Modifier.padding(bottom = if (hasTextBubble) 8.dp else 0.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 visiblePrompt.fileReferences.forEach { reference ->
@@ -704,6 +744,23 @@ private fun BubbleInlineQuoteCard(
         animationSpec = spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMedium),
         label = "bubble_quote_chevron",
     )
+    val quoteLabel = if (indexLabel != null) "引用 ${indexLabel + 1}" else stringResource(R.string.chat_quote_bubble_label)
+    val primaryColor = colors.primary
+    val quoteText = remember(preview, quoteLabel, primaryColor) {
+        buildAnnotatedString {
+            withStyle(
+                SpanStyle(
+                    color = primaryColor,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                ),
+            ) {
+                append(quoteLabel)
+                append(" · ")
+            }
+            append(preview)
+        }
+    }
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -718,19 +775,12 @@ private fun BubbleInlineQuoteCard(
             )
             .padding(horizontal = 10.dp, vertical = 7.dp),
     ) {
-        Text(
-            text = if (indexLabel != null) "引用 ${indexLabel + 1}" else stringResource(R.string.chat_quote_bubble_label),
-            style = MiuixTheme.textStyles.footnote2.copy(fontSize = 11.sp),
-            fontWeight = FontWeight.Medium,
-            color = colors.primary,
-        )
-        Spacer(modifier = Modifier.height(2.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.Bottom,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = preview,
+                text = quoteText,
                 style = MiuixTheme.textStyles.footnote1.copy(
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.Normal,
@@ -750,7 +800,7 @@ private fun BubbleInlineQuoteCard(
                     painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronForward),
                     contentDescription = null,
                     modifier = Modifier
-                        .padding(start = 4.dp, bottom = 3.dp)
+                        .padding(start = 4.dp)
                         .size(11.dp)
                         .rotate(chevron),
                     tint = colors.primary.copy(alpha = 0.7f),

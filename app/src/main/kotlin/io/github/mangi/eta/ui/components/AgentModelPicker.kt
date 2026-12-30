@@ -173,10 +173,11 @@ internal fun AgentTopBarChatHeader(
     val resolvedBackdrop = backdrop ?: LocalGlassPageBackdrop.current
 
     val keyboardController = LocalSoftwareKeyboardController.current
-    val pickerRestoreScope = rememberCoroutineScope()
-    val restoreKeyboardAfterPick: () -> Unit = {
-        pickerRestoreScope.launch {
-            delay(120)
+    var restoreKeyboardOnSheetDone by remember { mutableStateOf(false) }
+    val popupScope = rememberCoroutineScope()
+    val restoreKeyboardAfterPopup = {
+        popupScope.launch {
+            delay(320)
             keyboardController?.show()
         }
     }
@@ -345,7 +346,7 @@ internal fun AgentTopBarChatHeader(
             showPopup = false
             if (modelId != null) {
                 onModelSelected(modelId)
-                restoreKeyboardAfterPick()
+                restoreKeyboardAfterPopup()
             }
         }
         val selectedId = select.pending?.let { it.modelId } ?: state.selectedModel?.id
@@ -454,6 +455,12 @@ internal fun AgentTopBarChatHeader(
             progressiveBlur = false,
             title = stringResource(R.string.model_picker_title),
             onDismissRequest = { showSheet = false },
+            onDismissFinished = {
+                if (restoreKeyboardOnSheetDone) {
+                    restoreKeyboardOnSheetDone = false
+                    keyboardController?.show()
+                }
+            },
             insideMargin = DpSize(0.dp, 0.dp),
         ) { _ ->
             key(sheetSession) {
@@ -461,9 +468,9 @@ internal fun AgentTopBarChatHeader(
                     state = state,
                     pullState = pullState,
                     onModelSelected = { modelId ->
+                        restoreKeyboardOnSheetDone = true
                         showSheet = false
                         onModelSelected(modelId)
-                        restoreKeyboardAfterPick()
                     },
                     onEditProvider = onEditProvider?.let { action ->
                         { providerId -> showSheet = false; action(providerId) }
