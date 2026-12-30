@@ -101,7 +101,7 @@ internal fun TaskChecklistCard(
     var manualExpanded by rememberSaveable(message.id) { mutableStateOf<Boolean?>(null) }
     val expanded = manualExpanded ?: (message.status == ToolActivityStatusUi.Running)
     val chevronRotation by animateFloatAsState(
-        targetValue = if (expanded) 90f else -90f,
+        targetValue = if (expanded) 90f else 0f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioNoBouncy,
             stiffness = Spring.StiffnessMedium,
@@ -194,7 +194,7 @@ internal fun AgentTaskChecklistDockCard(
         label = "task_checklist_progress",
     )
     val chevronRotation by animateFloatAsState(
-        targetValue = if (expanded) 90f else -90f,
+        targetValue = if (expanded) 90f else 0f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioNoBouncy,
             stiffness = Spring.StiffnessMedium,

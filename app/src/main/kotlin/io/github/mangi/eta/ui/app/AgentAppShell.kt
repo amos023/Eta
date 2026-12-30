@@ -137,6 +137,8 @@ internal fun AgentAppShell(
     isHomeStreaming: Boolean = false,
     hasPermissionAttention: Boolean = false,
     onHomeModelSelected: (String) -> Unit = {},
+    onEditProvider: (String) -> Unit = {},
+    onEditModel: (String, String) -> Unit = {},
     onOpenCharacter: () -> Unit = {},
     onHomeNewConversationInContext: (() -> Unit)? = null,
     onEditCurrentProject: (() -> Unit)? = null,
@@ -198,6 +200,8 @@ internal fun AgentAppShell(
                         homeModelPickerState = homeModelPickerState,
                         isHomeStreaming = isHomeStreaming,
                         onHomeModelSelected = onHomeModelSelected,
+                        onEditProvider = onEditProvider,
+                        onEditModel = onEditModel,
                         onOpenCharacter = onOpenCharacter,
                         onEditCurrentProject = onEditCurrentProject,
                     )
@@ -290,6 +294,8 @@ private fun AgentTopBar(
     homeModelPickerState: AgentModelPickerUiState?,
     isHomeStreaming: Boolean,
     onHomeModelSelected: (String) -> Unit,
+    onEditProvider: (String) -> Unit,
+    onEditModel: (String, String) -> Unit,
     onOpenCharacter: () -> Unit,
     onEditCurrentProject: (() -> Unit)? = null,
 ) {
@@ -312,6 +318,8 @@ private fun AgentTopBar(
                 state = homeModelPickerState,
                 isStreaming = isHomeStreaming,
                 onModelSelected = onHomeModelSelected,
+                onEditProvider = onEditProvider,
+                onEditModel = onEditModel,
                 onOpenCharacter = onOpenCharacter,
                 backdrop = topBarBackdrop,
             )

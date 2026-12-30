@@ -398,6 +398,7 @@ private fun MarkdownCodeBlock(block: MarkdownCode, scope: MarkdownRenderScope) {
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
+            CopyButton(text = block.text.text, tint = style.secondaryColor)
             if (collapsible) {
                 IconButton(
                     onClick = { expanded = !expanded },
@@ -411,12 +412,11 @@ private fun MarkdownCodeBlock(block: MarkdownCode, scope: MarkdownRenderScope) {
                         ),
                         modifier = Modifier
                             .size(14.dp)
-                            .rotate(if (expanded) -90f else 90f),
+                            .rotate(if (expanded) 90f else 0f),
                         tint = style.secondaryColor,
                     )
                 }
             }
-            CopyButton(text = block.text.text, tint = style.secondaryColor)
         }
         Box(
             modifier = Modifier

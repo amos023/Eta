@@ -233,16 +233,12 @@ internal object GlobalWorldbookRepository {
             ?: !((entry["disable"] as? JsonPrimitive)?.booleanOrNull ?: false)
         val rawExt = (entry["extensions"] as? JsonObject) ?: JsonObject(emptyMap())
         val posNum = (entry["position"] as? JsonPrimitive)?.intOrNull
-        val storedPos = (rawExt["position"] as? JsonPrimitive)?.intOrNull ?: posNum
-        val isDepth = storedPos == 4
-        val posStr = when {
-            isDepth -> "at_depth"
-            storedPos == 0 -> "before_char"
-            storedPos == 1 -> "after_char"
+        val posStr = when (posNum) {
+            0 -> "before_char"
+            1 -> "after_char"
             else -> str(entry["position"]).let {
                 when (it) {
-                    "before_char" -> "before_char"
-                    "at_depth" -> "at_depth"
+                    "0", "before_char" -> "before_char"
                     else -> "after_char"
                 }
             }
@@ -251,7 +247,9 @@ internal object GlobalWorldbookRepository {
             ?: (entry["order"] as? JsonPrimitive)?.intOrNull
             ?: index
         val ext = rawExt.toMutableMap().apply {
-            put("position", JsonPrimitive(if (isDepth) 4 else if (posStr == "before_char") 0 else 1))
+            remove("probability")
+            remove("position")
+            put("position", JsonPrimitive(if (posStr == "before_char") 0 else 1))
         }
         val result = entry.toMutableMap().apply {
             put("name", JsonPrimitive(title))
