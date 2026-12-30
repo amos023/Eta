@@ -567,28 +567,19 @@ private fun UserMessageBubble(
                         previewer = imagePreviewer.takeUnless { assistantOverlay },
                     )
                 }
-                if (visiblePrompt.fileReferences.isNotEmpty()) {
-                    SentFileReferenceFlow(
-                        references = visiblePrompt.fileReferences,
-                        assistantOverlay = assistantOverlay,
-                        overlaySurfaceColor = overlayBubbleColor,
-                        highlightBorder = isEditing && !hasTextBubble,
-                        highlightColor = MiuixTheme.colorScheme.primary,
-                        modifier = Modifier.widthIn(max = maxBubbleWidth),
-                    )
-                }
-                if (hasTextBubble) {
+                if (hasTextBubble || visiblePrompt.fileReferences.isNotEmpty()) {
                     val bubbleShape = if (assistantOverlay) OverlayUserBubbleShape else UserBubbleShape
+                    val bubbleColor = if (assistantOverlay) {
+                        overlayBubbleColor
+                    } else {
+                        MiuixTheme.colorScheme.surfaceContainer
+                    }
                     Column(
                         modifier = Modifier
                             .widthIn(max = maxBubbleWidth)
                             .clip(bubbleShape)
                             .background(
-                                color = if (assistantOverlay) {
-                                    overlayBubbleColor
-                                } else {
-                                    MiuixTheme.colorScheme.surfaceContainer
-                                },
+                                color = bubbleColor,
                                 shape = bubbleShape,
                             )
                             .then(
@@ -607,7 +598,30 @@ private fun UserMessageBubble(
                                 vertical = if (assistantOverlay) 9.dp else 10.5.dp,
                             ),
                     ) {
+                        if (visiblePrompt.fileReferences.isNotEmpty()) {
+                            val fileChipColor = MiuixTheme.colorScheme.background
+                            SentFileReferenceFlow(
+                                references = visiblePrompt.fileReferences,
+                                assistantOverlay = assistantOverlay,
+                                overlaySurfaceColor = overlayBubbleColor,
+                                highlightBorder = isEditing && !hasTextBubble,
+                                highlightColor = MiuixTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = if (hasTextBubble) 8.dp else 0.dp),
+                                chipColor = fileChipColor,
+                                alignStart = true,
+                            )
+                        }
                         bubbleContent()
+                        if (!hasTextBubble && message.isEdited) {
+                            Text(
+                                text = stringResource(R.string.ui_edited_c36776),
+                                style = MiuixTheme.textStyles.footnote2,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                modifier = Modifier.padding(top = 4.dp),
+                            )
+                        }
                     }
                 } else if (message.isEdited) {
                     Text(

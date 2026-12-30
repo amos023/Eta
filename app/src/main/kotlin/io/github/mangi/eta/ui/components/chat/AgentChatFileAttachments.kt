@@ -535,9 +535,11 @@ internal fun SentFileReferenceFlow(
     highlightBorder: Boolean = false,
     highlightColor: Color = MiuixTheme.colorScheme.primary,
     modifier: Modifier = Modifier,
+    chipColor: Color? = null,
+    alignStart: Boolean = false,
 ) {
     val cornerRadius = if (assistantOverlay) 10.dp else 14.dp
-    val surfaceColor = if (assistantOverlay) {
+    val surfaceColor = chipColor ?: if (assistantOverlay) {
         overlaySurfaceColor
     } else {
         MiuixTheme.colorScheme.surfaceContainer
@@ -549,7 +551,7 @@ internal fun SentFileReferenceFlow(
     }
     FlowRow(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
+        horizontalArrangement = Arrangement.spacedBy(6.dp, if (alignStart) Alignment.Start else Alignment.End),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         references.forEach { reference ->

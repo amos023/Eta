@@ -79,6 +79,21 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.ui.draw.dropShadow
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
+import top.yukonga.miuix.kmp.squircle.squircleBorder
+import top.yukonga.miuix.kmp.glass.GlassPopupItem
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.Edit
 import io.github.mangi.eta.R
 import io.github.mangi.eta.ui.app.LocalGlassPageBackdrop
 import io.github.mangi.eta.ui.model.AgentModelOptionUi
@@ -690,6 +705,8 @@ internal fun ModelPickerSheetContent(
 ) {
     var query by remember { mutableStateOf("") }
     var providerFilter by remember { mutableStateOf<String?>(null) }
+    var pendingDeleteProvider by remember { mutableStateOf<PickerMenuDeleteTarget?>(null) }
+    var pendingDeleteModel by remember { mutableStateOf<PickerModelDeleteTarget?>(null) }
     var collapsedProviderIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     val fetchScope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -808,10 +825,13 @@ internal fun ModelPickerSheetContent(
                         selected = isFollowSelected,
                         onClick = { select(null) },
                     )
-                    is ModelSheetEntry.Header -> ModelProviderLabel(
+                    is ModelSheetEntry.Header -> {
+                        var providerMenuOpen by remember { mutableStateOf(false) }
+                        Box {
+                            ModelProviderLabel(
                         name = entry.name,
                         collapsed = entry.collapsed,
-                        onLongClick = onEditProvider?.let { action -> { action(entry.providerId) } },
+                        onLongClick = onEditProvider?.let { { providerMenuOpen = true } },
                         isFetching = pullState?.let { entry.providerId in it.fetchingProviderIds } == true,
                         onFetch = pullState?.let { st ->
                             {
@@ -858,21 +878,224 @@ internal fun ModelPickerSheetContent(
                             }
                         },
                     )
-                    is ModelSheetEntry.Option -> ModelPickerOptionRow(
-                        title = entry.model.displayName,
-                        contextWindow = entry.model.contextWindow,
-                        subtitle = entry.model.modelId.takeIf {
-                            !it.equals(entry.model.displayName, ignoreCase = true)
-                        },
-                        modelId = entry.model.modelId,
-                        sourceType = entry.model.providerSourceType,
-                        selected = entry.model.id == effectiveSelectedId,
-                        onClick = { select(entry.model.id) },
-                        onLongClick = onEditModel?.let { action -> { action(entry.model.providerId, entry.model.id) } },
-                    )
+                            if (providerMenuOpen) {
+                                PickerActionPopup(onDismiss = { providerMenuOpen = false }) {
+                                    if (onEditProvider != null) {
+                                        GlassPopupItem(
+                                            text = stringResource(R.string.model_picker_edit_provider),
+                                            icon = rememberSymbolVector(MiuixIcons.Symbol.Edit),
+                                            onClick = {
+                                                providerMenuOpen = false
+                                                onEditProvider(entry.providerId)
+                                            },
+                                        )
+                                    }
+                                    val isBuiltIn = ProviderRepository.cachedProviders()
+                                        .firstOrNull { p -> p.id == entry.providerId }?.isBuiltIn == true
+                                    if (!isBuiltIn) {
+                                        HorizontalDivider(
+                                            modifier = Modifier.padding(
+                                                horizontal = GlassPopupDefaults.DividerPaddingHorizontal,
+                                                vertical = GlassPopupDefaults.DividerPaddingVertical,
+                                            ),
+                                            thickness = GlassPopupDefaults.DividerThickness,
+                                        )
+                                        GlassPopupItem(
+                                            text = stringResource(R.string.model_picker_delete_provider),
+                                            icon = rememberSymbolVector(MiuixIcons.Symbol.Delete),
+                                            contentColor = MiuixTheme.colorScheme.error,
+                                            onClick = {
+                                                providerMenuOpen = false
+                                                pendingDeleteProvider = PickerMenuDeleteTarget(entry.providerId, entry.name)
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    is ModelSheetEntry.Option -> {
+                        var modelMenuOpen by remember { mutableStateOf(false) }
+                        Box {
+                            ModelPickerOptionRow(
+                                title = entry.model.displayName,
+                                contextWindow = entry.model.contextWindow,
+                                subtitle = entry.model.modelId.takeIf {
+                                    !it.equals(entry.model.displayName, ignoreCase = true)
+                                },
+                                modelId = entry.model.modelId,
+                                sourceType = entry.model.providerSourceType,
+                                selected = entry.model.id == effectiveSelectedId,
+                                onClick = { select(entry.model.id) },
+                                onLongClick = onEditModel?.let { { modelMenuOpen = true } },
+                            )
+                            if (modelMenuOpen) {
+                                PickerActionPopup(onDismiss = { modelMenuOpen = false }) {
+                                    if (onEditModel != null) {
+                                        GlassPopupItem(
+                                            text = stringResource(R.string.page_edit_model_29e31e),
+                                            icon = rememberSymbolVector(MiuixIcons.Symbol.Edit),
+                                            onClick = {
+                                                modelMenuOpen = false
+                                                onEditModel(entry.model.providerId, entry.model.id)
+                                            },
+                                        )
+                                    }
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(
+                                            horizontal = GlassPopupDefaults.DividerPaddingHorizontal,
+                                            vertical = GlassPopupDefaults.DividerPaddingVertical,
+                                        ),
+                                        thickness = GlassPopupDefaults.DividerThickness,
+                                    )
+                                    GlassPopupItem(
+                                        text = stringResource(R.string.ui_delete_model_cf24da),
+                                        icon = rememberSymbolVector(MiuixIcons.Symbol.Delete),
+                                        contentColor = MiuixTheme.colorScheme.error,
+                                        onClick = {
+                                            modelMenuOpen = false
+                                            pendingDeleteModel = PickerModelDeleteTarget(
+                                                providerId = entry.model.providerId,
+                                                modelRowId = entry.model.id,
+                                                displayName = entry.model.displayName,
+                                            )
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
+    }
+
+    GlassDialog(
+        show = pendingDeleteProvider != null,
+        backdrop = currentGlassOverlayBackdrop(),
+        title = stringResource(R.string.model_picker_delete_provider),
+        summary = stringResource(
+            R.string.provider_delete_summary,
+            pendingDeleteProvider?.providerName.orEmpty(),
+        ),
+        onDismissRequest = { pendingDeleteProvider = null },
+    ) {
+        DialogActions(
+            confirmText = stringResource(R.string.ui_delete_3755f5),
+            destructive = true,
+            onCancel = { pendingDeleteProvider = null },
+            onConfirm = {
+                val target = pendingDeleteProvider
+                if (target != null) {
+                    fetchScope.launch {
+                        withContext(Dispatchers.IO) {
+                            ProviderRepository.deleteProvider(target.providerId)
+                            RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
+                        }
+                        pendingDeleteProvider = null
+                    }
+                } else {
+                    pendingDeleteProvider = null
+                }
+            },
+        )
+    }
+    GlassDialog(
+        show = pendingDeleteModel != null,
+        backdrop = currentGlassOverlayBackdrop(),
+        title = stringResource(R.string.ui_delete_model_cf24da),
+        summary = stringResource(
+            R.string.model_picker_delete_model_summary,
+            pendingDeleteModel?.displayName.orEmpty(),
+        ),
+        onDismissRequest = { pendingDeleteModel = null },
+    ) {
+        DialogActions(
+            confirmText = stringResource(R.string.ui_delete_3755f5),
+            destructive = true,
+            onCancel = { pendingDeleteModel = null },
+            onConfirm = {
+                val target = pendingDeleteModel
+                if (target != null) {
+                    fetchScope.launch {
+                        withContext(Dispatchers.IO) {
+                            ModelRepository.deleteModel(target.providerId, target.modelRowId)
+                            RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
+                        }
+                        pendingDeleteModel = null
+                    }
+                } else {
+                    pendingDeleteModel = null
+                }
+            },
+        )
+    }
+}
+
+
+private data class PickerMenuDeleteTarget(val providerId: String, val providerName: String)
+
+private data class PickerModelDeleteTarget(
+    val providerId: String,
+    val modelRowId: String,
+    val displayName: String,
+)
+
+private class PickerRowPositionProvider(density: Density) : PopupPositionProvider {
+    private val marginPx = with(density) { 12.dp.roundToPx() }
+    private val verticalGapPx = with(density) { 4.dp.roundToPx() }
+
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize,
+    ): IntOffset {
+        val minX = marginPx
+        val maxX = (windowSize.width - popupContentSize.width - marginPx).coerceAtLeast(minX)
+        val preferredX = if (layoutDirection == LayoutDirection.Rtl) {
+            anchorBounds.right - popupContentSize.width
+        } else {
+            anchorBounds.left
+        }
+        val x = preferredX.coerceIn(minX, maxX)
+        val belowY = anchorBounds.bottom + verticalGapPx
+        val aboveY = anchorBounds.top - popupContentSize.height - verticalGapPx
+        val maxY = (windowSize.height - popupContentSize.height - marginPx).coerceAtLeast(marginPx)
+        val y = if (belowY <= maxY) belowY.coerceAtLeast(marginPx) else aboveY.coerceIn(marginPx, maxY)
+        return IntOffset(x, y)
+    }
+}
+
+@Composable
+private fun PickerActionPopup(
+    onDismiss: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val density = LocalDensity.current
+    val positionProvider = remember(density) { PickerRowPositionProvider(density) }
+    Popup(
+        popupPositionProvider = positionProvider,
+        onDismissRequest = onDismiss,
+        properties = PopupProperties(focusable = true),
+    ) {
+        val cardModifier = Modifier
+            .widthIn(min = 200.dp, max = 280.dp)
+            .dropShadow(
+                shape = RoundedCornerShape(18.dp),
+                shadow = Shadow(radius = 16.dp, color = Color.Black, alpha = 0.12f),
+            )
+            .squircleSurface(
+                color = MiuixTheme.colorScheme.surfaceContainer,
+                cornerRadius = 18.dp,
+            )
+            .squircleBorder(
+                width = 0.5.dp,
+                color = MiuixTheme.colorScheme.outline.copy(alpha = 0.5f),
+                cornerRadius = 18.dp,
+            )
+            .padding(vertical = GlassPopupDefaults.ContentPaddingVertical)
+        Column(modifier = cardModifier, content = content)
     }
 }
 

@@ -649,8 +649,8 @@ fun AgentAppRoot(
             isHomeStreaming = isHome && agentState.homeState.isStreaming,
             hasPermissionAttention = isHome && hasPermissionAttention,
             onHomeModelSelected = agentState::selectModel,
-            onEditProvider = { providerId -> pushRoute(AppRoute.ModelProviderDetail(providerId, initialPage = 0)) },
-            onEditModel = { providerId, _ -> pushRoute(AppRoute.ModelProviderDetail(providerId, initialPage = 1)) },
+            onEditProvider = { providerId -> pushRoute(AppRoute.ModelProviderDetail(providerId)) },
+            onEditModel = { providerId, modelId -> pushRoute(AppRoute.ModelEditor(providerId, modelId)) },
             onOpenCharacter = {
                 agentState.homeState.roleplay?.let { pushRoute(AppRoute.CharacterDetail(it.characterId)) }
             },

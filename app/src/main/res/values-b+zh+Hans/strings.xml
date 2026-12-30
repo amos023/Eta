@@ -1866,4 +1866,7 @@
   <string name="chat_quote_bubble_label">引用</string>
   <string name="chat_quote_multi_title">引用 · %1$d 段</string>
   <string name="chat_quote_clear_all">清空</string>
+  <string name="model_picker_edit_provider">编辑供应商</string>
+  <string name="model_picker_delete_provider">删除供应商</string>
+  <string name="model_picker_delete_model_summary">确定删除模型“%1$s”吗？删除后不可恢复。</string>
 </resources>

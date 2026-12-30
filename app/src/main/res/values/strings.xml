@@ -1890,4 +1890,7 @@
   <string name="chat_quote_bubble_label">Quote</string>
   <string name="chat_quote_multi_title">%1$d quotes</string>
   <string name="chat_quote_clear_all">Clear all</string>
+  <string name="model_picker_edit_provider">Edit provider</string>
+  <string name="model_picker_delete_provider">Delete provider</string>
+  <string name="model_picker_delete_model_summary">Delete model “%1$s”? This cannot be undone.</string>
 </resources>
