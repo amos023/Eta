@@ -138,7 +138,7 @@ internal fun AgentAppShell(
     hasPermissionAttention: Boolean = false,
     onHomeModelSelected: (String) -> Unit = {},
     onEditProvider: (String) -> Unit = {},
-    onEditModel: (String, String) -> Unit = {},
+    onEditModel: (String, String) -> Unit = { _, _ -> },
     onOpenCharacter: () -> Unit = {},
     onHomeNewConversationInContext: (() -> Unit)? = null,
     onEditCurrentProject: (() -> Unit)? = null,

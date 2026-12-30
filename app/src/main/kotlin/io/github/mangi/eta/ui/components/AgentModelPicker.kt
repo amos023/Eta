@@ -685,7 +685,6 @@ private fun ModelSheetContent(
     )
 }
 
-@Composable
 private data class PickerProviderMenuTarget(
     val providerId: String,
     val providerName: String,
