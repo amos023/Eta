@@ -118,8 +118,6 @@ internal fun TurnStatsPill(
     } else {
         Color.Transparent
     }
-    val popupAnchor = rememberGlassPopupAnchor()
-    val overlayBackdrop = currentGlassOverlayBackdrop()
     val pillContent: @Composable () -> Unit = {
         Row(
             modifier = Modifier
@@ -187,7 +185,6 @@ internal fun TurnStatsPill(
     Box(modifier = modifier) {
         Box(
             modifier = Modifier
-                .glassPopupAnchor(anchor = popupAnchor, cornerRadius = 8.dp)
                 .clip(RoundedCornerShape(8.dp))
                 .background(activeBg, RoundedCornerShape(8.dp))
                 .clickable(
@@ -195,27 +192,12 @@ internal fun TurnStatsPill(
                     indication = null,
                     role = Role.Button,
                     onClick = { open = !open },
-                )
-                .glassPopupAnchorContent(popupAnchor),
+                ),
         ) {
             pillContent()
         }
 
-        if (overlayBackdrop != null) {
-            TopLayer {
-                GlassTransformPopup(
-                    show = open,
-                    onDismissRequest = { open = false },
-                    anchor = popupAnchor,
-                    backdrop = overlayBackdrop,
-                    sizing = GlassPopupSizing(minWidth = 256.dp, maxWidth = 328.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-                    anchorContent = { pillContent() },
-                    content = statsBody,
-                )
-            }
-        } else if (open) {
+        if (open) {
             ChatStatsPopoverPopup(onDismissRequest = { open = false }, content = statsBody)
         }
     }
