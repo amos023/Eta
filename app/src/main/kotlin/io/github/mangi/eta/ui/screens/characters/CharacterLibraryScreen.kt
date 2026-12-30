@@ -28,6 +28,20 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.mangi.eta.agent.roleplay.RoleplaySettingsStore
+import io.github.mangi.eta.data.repository.ProviderRepository
+import io.github.mangi.eta.data.repository.RuntimeConfigRepository
+import io.github.mangi.eta.ui.model.AgentModelPickerProjector
+import io.github.mangi.eta.data.model.enabledModel
+import io.github.mangi.eta.ui.components.OptionalModelPickerContent
+import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
+import top.yukonga.miuix.kmp.glass.GlassBottomSheet
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.roleplay.CharacterProfile
 import io.github.mangi.eta.ui.app.LocalHorizontalCutoutSides
@@ -64,6 +78,31 @@ internal fun CharacterLibraryScreen(
     onNavigate: (AppRoute) -> Unit,
     onBack: () -> Unit,
 ) {
+    val context = LocalContext.current
+    var customModelId by remember { mutableStateOf(RoleplaySettingsStore.modelId(context)) }
+    var disableThinking by remember { mutableStateOf(RoleplaySettingsStore.disableThinking(context)) }
+    var showModelSheet by remember { mutableStateOf(false) }
+    val providers by ProviderRepository.providersFlow().collectAsStateWithLifecycle(initialValue = ProviderRepository.cachedProviders())
+    val primaryProviderId by RuntimeConfigRepository.selectedProviderIdFlow()
+        .collectAsStateWithLifecycle(initialValue = RuntimeConfigRepository.cachedSelectedProviderId())
+    val primaryModelId by RuntimeConfigRepository.selectedModelIdFlow()
+        .collectAsStateWithLifecycle(initialValue = RuntimeConfigRepository.cachedSelectedModelId())
+    val pickerState = remember(providers, primaryProviderId, primaryModelId) {
+        AgentModelPickerProjector.project(providers, primaryProviderId, primaryModelId)
+    }
+    val resolvedCustom = customModelId?.let { providers.enabledModel(it) }
+    val primaryModelName = pickerState.selectedModel?.displayName
+    val modelTitle = stringResource(R.string.roleplay_settings_model_title)
+    val followTitle = stringResource(R.string.assistant_overlay_settings_follow_primary)
+    val followSubtitle = primaryModelName?.let {
+        stringResource(R.string.assistant_overlay_settings_follow_primary_with_name, it)
+    } ?: stringResource(R.string.assistant_overlay_settings_follow_primary_hint)
+    val modelSummary = when {
+        resolvedCustom != null -> "${resolvedCustom.provider.name} / ${resolvedCustom.model.displayName}"
+        !primaryModelName.isNullOrBlank() -> followSubtitle
+        else -> followTitle
+    }
+
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) store.importCard(uri) { onNavigate(AppRoute.CharacterDetail(it)) }
     }
@@ -114,6 +153,28 @@ internal fun CharacterLibraryScreen(
         ScaffoldPage(
             title = libraryTitle,
             onBack = onBack,
+            overlay = {
+                GlassBottomSheet(
+                    show = showModelSheet,
+                    backdrop = currentGlassOverlayBackdrop(),
+                    progressiveBlur = false,
+                    title = modelTitle,
+                    onDismissRequest = { showModelSheet = false },
+                    insideMargin = DpSize(0.dp, 0.dp),
+                ) { _ ->
+                    OptionalModelPickerContent(
+                        pickerState = pickerState,
+                        selectedSecondaryModelId = resolvedCustom?.model?.id,
+                        followTitle = followTitle,
+                        followSubtitle = followSubtitle,
+                        onSelectModel = { modelId ->
+                            showModelSheet = false
+                            customModelId = modelId
+                            RoleplaySettingsStore.setModelId(context, modelId)
+                        },
+                    )
+                }
+            },
             actions = {
                 TopBarActionButton(
                     icon = MiuixIcons.Symbol.Import,
@@ -242,6 +303,20 @@ internal fun CharacterLibraryScreen(
                         title = stringResource(R.string.worldbook_title),
                         summary = stringResource(R.string.worldbook_entry_summary),
                         onClick = { onNavigate(AppRoute.WorldBooks) },
+                    )
+                    ArrowPreference(
+                        title = modelTitle,
+                        summary = modelSummary,
+                        onClick = { showModelSheet = true },
+                    )
+                    SwitchPreference(
+                        title = stringResource(R.string.roleplay_settings_disable_thinking_title),
+                        summary = stringResource(R.string.roleplay_settings_disable_thinking_summary),
+                        checked = disableThinking,
+                        onCheckedChange = { value ->
+                            disableThinking = value
+                            RoleplaySettingsStore.setDisableThinking(context, value)
+                        },
                     )
                 }
             }

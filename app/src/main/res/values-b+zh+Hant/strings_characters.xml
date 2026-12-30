@@ -135,6 +135,9 @@
   <string name="character_translate_zh_running">正在翻譯角色卡與世界書，請稍候…</string>
   <string name="character_translate_zh_done">已產生中文角色卡</string>
   <string name="character_translate_zh_failed">翻譯失敗：%1$s</string>
+  <string name="roleplay_settings_model_title">角色對話模型</string>
+  <string name="roleplay_settings_disable_thinking_title">角色扮演關閉思考</string>
+  <string name="roleplay_settings_disable_thinking_summary">新開的角色會話預設不思考，仍可在輸入框單獨開啟</string>
   <string name="character_persona_title">我的人設</string>
   <string name="character_persona_entry_summary">角色對你的稱呼與你在故事中的身分</string>
   <string name="character_persona_name_unset">未設定稱呼</string>

@@ -27,6 +27,7 @@ import io.github.mangi.eta.agent.roleplay.CharacterProfile
 import io.github.mangi.eta.agent.roleplay.RoleplayBinding
 import io.github.mangi.eta.agent.roleplay.RoleplayMessageLink
 import io.github.mangi.eta.agent.roleplay.RoleplayMessageState
+import io.github.mangi.eta.agent.roleplay.RoleplaySettingsStore
 import io.github.mangi.eta.data.repository.ConversationBranchUnavailable
 import io.github.mangi.eta.data.repository.CharacterRepository
 import io.github.mangi.eta.agent.runtime.ipc.AgentEvent
@@ -1849,7 +1850,14 @@ internal class AgentAppState(
         )
         currentDraftReasoningCustomized = false
         selectedConversationId = id
-        homeState = emptyChatState(defaultReasoningEffort()).withCurrentReasoningCapabilities().copy(
+        val roleplayModelId = RoleplaySettingsStore.modelId(appContext)?.takeIf { providers.enabledModel(it) != null }
+        val initialEffort = if (RoleplaySettingsStore.disableThinking(appContext)) {
+            ReasoningEffort.OFF
+        } else {
+            defaultReasoningEffort()
+        }
+        homeState = emptyChatState(initialEffort).copy(
+            modelId = roleplayModelId,
             roleplay = binding,
             history = transcript,
             journal = transcript,
@@ -1858,6 +1866,7 @@ internal class AgentAppState(
                 greetingId to RoleplayMessageLink(greetingId),
             )),
         )
+        refreshConversationModel()
         conversationTitles = conversationTitles + (id to binding.characterName)
         updateConversation(id, homeState)
         conversationPaneState = conversationPaneState.copy(selectedConversationId = id, searchQuery = "")
