@@ -77,6 +77,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.mangi.eta.agent.model.AgentFileReferenceKind
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.model.ThinkingLanguage
 import io.github.mangi.eta.config.Prefs
@@ -126,6 +127,8 @@ import top.yukonga.miuix.kmp.icon.symbol.Copy
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.Edit
 import top.yukonga.miuix.kmp.icon.symbol.EditSelection
+import top.yukonga.miuix.kmp.icon.symbol.File
+import top.yukonga.miuix.kmp.icon.symbol.Folder
 import top.yukonga.miuix.kmp.icon.symbol.MemoryFunction
 import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.squircle.squircleBorder
@@ -567,19 +570,28 @@ private fun UserMessageBubble(
                         previewer = imagePreviewer.takeUnless { assistantOverlay },
                     )
                 }
-                if (hasTextBubble || visiblePrompt.fileReferences.isNotEmpty()) {
+                if (visiblePrompt.fileReferences.isNotEmpty() && !hasTextBubble) {
+                    SentFileReferenceFlow(
+                        references = visiblePrompt.fileReferences,
+                        assistantOverlay = assistantOverlay,
+                        overlaySurfaceColor = overlayBubbleColor,
+                        highlightBorder = isEditing,
+                        highlightColor = MiuixTheme.colorScheme.primary,
+                        modifier = Modifier.widthIn(max = maxBubbleWidth),
+                    )
+                }
+                if (hasTextBubble) {
                     val bubbleShape = if (assistantOverlay) OverlayUserBubbleShape else UserBubbleShape
-                    val bubbleColor = if (assistantOverlay) {
-                        overlayBubbleColor
-                    } else {
-                        MiuixTheme.colorScheme.surfaceContainer
-                    }
                     Column(
                         modifier = Modifier
                             .widthIn(max = maxBubbleWidth)
                             .clip(bubbleShape)
                             .background(
-                                color = bubbleColor,
+                                color = if (assistantOverlay) {
+                                    overlayBubbleColor
+                                } else {
+                                    MiuixTheme.colorScheme.surfaceContainer
+                                },
                                 shape = bubbleShape,
                             )
                             .then(
@@ -599,29 +611,49 @@ private fun UserMessageBubble(
                             ),
                     ) {
                         if (visiblePrompt.fileReferences.isNotEmpty()) {
-                            val fileChipColor = MiuixTheme.colorScheme.background
-                            SentFileReferenceFlow(
-                                references = visiblePrompt.fileReferences,
-                                assistantOverlay = assistantOverlay,
-                                overlaySurfaceColor = overlayBubbleColor,
-                                highlightBorder = isEditing && !hasTextBubble,
-                                highlightColor = MiuixTheme.colorScheme.primary,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(bottom = if (hasTextBubble) 8.dp else 0.dp),
-                                chipColor = fileChipColor,
-                                alignStart = true,
-                            )
+                            val fileBg = if (assistantOverlay) {
+                                MiuixTheme.colorScheme.primary.copy(alpha = 0.12f)
+                            } else {
+                                MiuixTheme.colorScheme.primary.copy(alpha = 0.08f)
+                            }
+                            Column(
+                                modifier = Modifier.padding(bottom = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                visiblePrompt.fileReferences.forEach { reference ->
+                                    val isDir = reference.kind == AgentFileReferenceKind.Directory
+                                    Row(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(fileBg)
+                                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Icon(
+                                            painter = rememberSymbolPainter(
+                                                if (isDir) MiuixIcons.Symbol.Folder else MiuixIcons.Symbol.File,
+                                            ),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(15.dp),
+                                            tint = MiuixTheme.colorScheme.primary,
+                                        )
+                                        Text(
+                                            text = reference.displayName + if (isDir) "/" else "",
+                                            style = MiuixTheme.textStyles.footnote1.copy(
+                                                fontSize = 12.5.sp,
+                                                lineHeight = 17.sp,
+                                            ),
+                                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f, fill = false),
+                                        )
+                                    }
+                                }
+                            }
                         }
                         bubbleContent()
-                        if (!hasTextBubble && message.isEdited) {
-                            Text(
-                                text = stringResource(R.string.ui_edited_c36776),
-                                style = MiuixTheme.textStyles.footnote2,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                modifier = Modifier.padding(top = 4.dp),
-                            )
-                        }
                     }
                 } else if (message.isEdited) {
                     Text(

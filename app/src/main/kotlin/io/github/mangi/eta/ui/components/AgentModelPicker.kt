@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -79,18 +80,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.ui.draw.dropShadow
-import androidx.compose.ui.graphics.shadow.Shadow
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.window.PopupProperties
-import top.yukonga.miuix.kmp.squircle.squircleBorder
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.unit.Constraints
+import top.yukonga.miuix.kmp.glass.GlassDropdownPopup
 import top.yukonga.miuix.kmp.glass.GlassPopupItem
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.Edit
@@ -176,8 +172,17 @@ internal fun AgentTopBarChatHeader(
     val interactionSource = remember { MutableInteractionSource() }
     val resolvedBackdrop = backdrop ?: LocalGlassPageBackdrop.current
 
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val pickerRestoreScope = rememberCoroutineScope()
+    val restoreKeyboardAfterPick: () -> Unit = {
+        pickerRestoreScope.launch {
+            delay(120)
+            keyboardController?.show()
+        }
+    }
     val triggerModelPicker: () -> Unit = {
         if (canTriggerPicker) {
+            keyboardController?.hide()
             if (state.modelCount <= ModelPopupLimit) {
                 showPopup = true
             } else {
@@ -338,7 +343,10 @@ internal fun AgentTopBarChatHeader(
         val overlayBackdrop = currentGlassOverlayBackdrop() ?: resolvedBackdrop
         val select = rememberConfirmedSelection { modelId ->
             showPopup = false
-            if (modelId != null) onModelSelected(modelId)
+            if (modelId != null) {
+                onModelSelected(modelId)
+                restoreKeyboardAfterPick()
+            }
         }
         val selectedId = select.pending?.let { it.modelId } ?: state.selectedModel?.id
         val showGroupLabels = state.providerGroups.size > 1
@@ -455,6 +463,7 @@ internal fun AgentTopBarChatHeader(
                     onModelSelected = { modelId ->
                         showSheet = false
                         onModelSelected(modelId)
+                        restoreKeyboardAfterPick()
                     },
                     onEditProvider = onEditProvider?.let { action ->
                         { providerId -> showSheet = false; action(providerId) }
@@ -705,8 +714,16 @@ internal fun ModelPickerSheetContent(
 ) {
     var query by remember { mutableStateOf("") }
     var providerFilter by remember { mutableStateOf<String?>(null) }
+    var providerMenu by remember { mutableStateOf<PickerProviderMenuTarget?>(null) }
+    var modelMenu by remember { mutableStateOf<PickerModelMenuTarget?>(null) }
+    val headerBounds = remember { mutableMapOf<String, Rect>() }
+    val modelBounds = remember { mutableMapOf<String, Rect>() }
     var pendingDeleteProvider by remember { mutableStateOf<PickerMenuDeleteTarget?>(null) }
     var pendingDeleteModel by remember { mutableStateOf<PickerModelDeleteTarget?>(null) }
+    val sheetKeyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(Unit) {
+        sheetKeyboard?.hide()
+    }
     var collapsedProviderIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     val fetchScope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -752,6 +769,11 @@ internal fun ModelPickerSheetContent(
     val density = LocalDensity.current
     val sheetHeight = with(density) { LocalWindowInfo.current.containerSize.height.toDp() } * 0.68f
 
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(max = sheetHeight),
+    ) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -825,122 +847,123 @@ internal fun ModelPickerSheetContent(
                         selected = isFollowSelected,
                         onClick = { select(null) },
                     )
-                    is ModelSheetEntry.Header -> {
-                        var providerMenuOpen by remember { mutableStateOf(false) }
-                        Box {
-                            ModelProviderLabel(
-                        name = entry.name,
-                        collapsed = entry.collapsed,
-                        onLongClick = onEditProvider?.let { { providerMenuOpen = true } },
-                        isFetching = pullState?.let { entry.providerId in it.fetchingProviderIds } == true,
-                        onFetch = pullState?.let { st ->
-                            {
-                                val providerId = entry.providerId
-                                if (providerId !in st.fetchingProviderIds) {
-                                    st.fetchingProviderIds = st.fetchingProviderIds + providerId
-                                    fetchScope.launch {
-                                        try {
-                                            val (_, catalog, candidates) = fetchProviderCatalogNow(providerId)
-                                            if (candidates.isEmpty()) {
-                                                val removedNames = withContext(Dispatchers.IO) {
-                                                    ModelRepository.syncRemoteCatalog(catalog, emptySet())
-                                                    val list = deleteStaleModelsAfterPull(providerId, catalog.models.map { it.modelId })
-                                                    RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
-                                                    list
-                                                }
-                                                if (removedNames.isNotEmpty()) {
-                                                    st.retainedDeletedNotice = "以下 ${removedNames.size} 个旧模型在本次远端拉取结果里已不存在，已删除：\n\n" +
-                                                        removedNames.joinToString("\n")
-                                                    st.deletedNotice = st.retainedDeletedNotice
+                    is ModelSheetEntry.Header -> Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onGloballyPositioned { headerBounds[entry.providerId] = it.boundsInWindow() },
+                    ) {
+                        ModelProviderLabel(
+                            name = entry.name,
+                            collapsed = entry.collapsed,
+                            onLongClick = onEditProvider?.let {
+                                {
+                                    val b = headerBounds[entry.providerId]
+                                    if (b != null) {
+                                        val builtIn = ProviderRepository.cachedProviders()
+                                            .firstOrNull { p -> p.id == entry.providerId }?.isBuiltIn == true
+                                        providerMenu = PickerProviderMenuTarget(entry.providerId, entry.name, builtIn, b)
+                                    }
+                                }
+                            },
+                            isFetching = pullState?.let { entry.providerId in it.fetchingProviderIds } == true,
+                            onFetch = pullState?.let { st ->
+                                {
+                                    val providerId = entry.providerId
+                                    if (providerId !in st.fetchingProviderIds) {
+                                        st.fetchingProviderIds = st.fetchingProviderIds + providerId
+                                        fetchScope.launch {
+                                            try {
+                                                val (_, catalog, candidates) = fetchProviderCatalogNow(providerId)
+                                                if (candidates.isEmpty()) {
+                                                    val removedNames = withContext(Dispatchers.IO) {
+                                                        ModelRepository.syncRemoteCatalog(catalog, emptySet())
+                                                        val list = deleteStaleModelsAfterPull(providerId, catalog.models.map { it.modelId })
+                                                        RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
+                                                        list
+                                                    }
+                                                    if (removedNames.isNotEmpty()) {
+                                                        st.retainedDeletedNotice = "以下 ${removedNames.size} 个旧模型在本次远端拉取结果里已不存在，已删除：\n\n" +
+                                                            removedNames.joinToString("\n")
+                                                        st.deletedNotice = st.retainedDeletedNotice
+                                                    } else {
+                                                        Toast.makeText(context, "模型已是最新，无新增模型", Toast.LENGTH_SHORT).show()
+                                                    }
                                                 } else {
-                                                    Toast.makeText(context, "模型已是最新，无新增模型", Toast.LENGTH_SHORT).show()
+                                                    st.pendingImport = RemoteModelImport(catalog, candidates)
                                                 }
-                                            } else {
-                                                st.pendingImport = RemoteModelImport(catalog, candidates)
+                                            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                                throw cancelled
+                                            } catch (throwable: Throwable) {
+                                                val detail = throwable.message?.takeIf { it.isNotBlank() } ?: "网络请求失败"
+                                                Toast.makeText(context, "拉取失败：$detail", Toast.LENGTH_SHORT).show()
+                                            } finally {
+                                                st.fetchingProviderIds = st.fetchingProviderIds - providerId
                                             }
-                                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                                            throw cancelled
-                                        } catch (throwable: Throwable) {
-                                            val detail = throwable.message?.takeIf { it.isNotBlank() } ?: "网络请求失败"
-                                            Toast.makeText(context, "拉取失败：$detail", Toast.LENGTH_SHORT).show()
-                                        } finally {
-                                            st.fetchingProviderIds = st.fetchingProviderIds - providerId
                                         }
                                     }
                                 }
-                            }
-                        },
-                        onToggle = {
-                            collapsedProviderIds = if (entry.providerId in collapsedProviderIds) {
-                                collapsedProviderIds - entry.providerId
-                            } else {
-                                collapsedProviderIds + entry.providerId
-                            }
-                        },
-                    )
-                            if (providerMenuOpen) {
-                                PickerActionPopup(onDismiss = { providerMenuOpen = false }) {
-                                    if (onEditProvider != null) {
-                                        GlassPopupItem(
-                                            text = stringResource(R.string.model_picker_edit_provider),
-                                            icon = rememberSymbolVector(MiuixIcons.Symbol.Edit),
-                                            onClick = {
-                                                providerMenuOpen = false
-                                                onEditProvider(entry.providerId)
-                                            },
-                                        )
-                                    }
-                                    val isBuiltIn = ProviderRepository.cachedProviders()
-                                        .firstOrNull { p -> p.id == entry.providerId }?.isBuiltIn == true
-                                    if (!isBuiltIn) {
-                                        HorizontalDivider(
-                                            modifier = Modifier.padding(
-                                                horizontal = GlassPopupDefaults.DividerPaddingHorizontal,
-                                                vertical = GlassPopupDefaults.DividerPaddingVertical,
-                                            ),
-                                            thickness = GlassPopupDefaults.DividerThickness,
-                                        )
-                                        GlassPopupItem(
-                                            text = stringResource(R.string.model_picker_delete_provider),
-                                            icon = rememberSymbolVector(MiuixIcons.Symbol.Delete),
-                                            contentColor = MiuixTheme.colorScheme.error,
-                                            onClick = {
-                                                providerMenuOpen = false
-                                                pendingDeleteProvider = PickerMenuDeleteTarget(entry.providerId, entry.name)
-                                            },
-                                        )
+                            },
+                            onToggle = {
+                                collapsedProviderIds = if (entry.providerId in collapsedProviderIds) {
+                                    collapsedProviderIds - entry.providerId
+                                } else {
+                                    collapsedProviderIds + entry.providerId
+                                }
+                            },
+                        )
+                    }
+                    is ModelSheetEntry.Option -> Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onGloballyPositioned { modelBounds[entry.key] = it.boundsInWindow() },
+                    ) {
+                        ModelPickerOptionRow(
+                            title = entry.model.displayName,
+                            contextWindow = entry.model.contextWindow,
+                            subtitle = entry.model.modelId.takeIf {
+                                !it.equals(entry.model.displayName, ignoreCase = true)
+                            },
+                            modelId = entry.model.modelId,
+                            sourceType = entry.model.providerSourceType,
+                            selected = entry.model.id == effectiveSelectedId,
+                            onClick = { select(entry.model.id) },
+                            onLongClick = onEditModel?.let {
+                                {
+                                    val b = modelBounds[entry.key]
+                                    if (b != null) {
+                                        modelMenu = PickerModelMenuTarget(entry.model.providerId, entry.model.id, entry.model.displayName, b)
                                     }
                                 }
-                            }
-                        }
+                            },
+                        )
                     }
-                    is ModelSheetEntry.Option -> {
-                        var modelMenuOpen by remember { mutableStateOf(false) }
-                        Box {
-                            ModelPickerOptionRow(
-                                title = entry.model.displayName,
-                                contextWindow = entry.model.contextWindow,
-                                subtitle = entry.model.modelId.takeIf {
-                                    !it.equals(entry.model.displayName, ignoreCase = true)
-                                },
-                                modelId = entry.model.modelId,
-                                sourceType = entry.model.providerSourceType,
-                                selected = entry.model.id == effectiveSelectedId,
-                                onClick = { select(entry.model.id) },
-                                onLongClick = onEditModel?.let { { modelMenuOpen = true } },
-                            )
-                            if (modelMenuOpen) {
-                                PickerActionPopup(onDismiss = { modelMenuOpen = false }) {
-                                    if (onEditModel != null) {
-                                        GlassPopupItem(
-                                            text = stringResource(R.string.page_edit_model_29e31e),
-                                            icon = rememberSymbolVector(MiuixIcons.Symbol.Edit),
-                                            onClick = {
-                                                modelMenuOpen = false
-                                                onEditModel(entry.model.providerId, entry.model.id)
-                                            },
-                                        )
-                                    }
+                }
+            }
+        }
+    }
+
+    Layout(
+        content = {
+            Box(modifier = Modifier.fillMaxSize()) {
+                providerMenu?.let { target ->
+                    GlassDropdownPopup(
+                        show = true,
+                        onDismissRequest = { providerMenu = null },
+                        anchorBounds = target.bounds,
+                        backdrop = currentGlassOverlayBackdrop() ?: LocalGlassPageBackdrop.current,
+                        content = {
+                            if (onEditProvider != null) {
+                                GlassPopupItem(
+                                    text = stringResource(R.string.model_picker_edit_provider),
+                                    icon = rememberSymbolVector(MiuixIcons.Symbol.Edit),
+                                    onClick = {
+                                        providerMenu = null
+                                        onEditProvider(target.providerId)
+                                    },
+                                )
+                            }
+                            if (!target.isBuiltIn) {
+                                if (onEditProvider != null) {
                                     HorizontalDivider(
                                         modifier = Modifier.padding(
                                             horizontal = GlassPopupDefaults.DividerPaddingHorizontal,
@@ -948,25 +971,73 @@ internal fun ModelPickerSheetContent(
                                         ),
                                         thickness = GlassPopupDefaults.DividerThickness,
                                     )
-                                    GlassPopupItem(
-                                        text = stringResource(R.string.ui_delete_model_cf24da),
-                                        icon = rememberSymbolVector(MiuixIcons.Symbol.Delete),
-                                        contentColor = MiuixTheme.colorScheme.error,
-                                        onClick = {
-                                            modelMenuOpen = false
-                                            pendingDeleteModel = PickerModelDeleteTarget(
-                                                providerId = entry.model.providerId,
-                                                modelRowId = entry.model.id,
-                                                displayName = entry.model.displayName,
-                                            )
-                                        },
-                                    )
                                 }
+                                GlassPopupItem(
+                                    text = stringResource(R.string.model_picker_delete_provider),
+                                    icon = rememberSymbolVector(MiuixIcons.Symbol.Delete),
+                                    contentColor = MiuixTheme.colorScheme.error,
+                                    onClick = {
+                                        providerMenu = null
+                                        pendingDeleteProvider = PickerMenuDeleteTarget(target.providerId, target.providerName)
+                                    },
+                                )
                             }
-                        }
-                    }
+                        },
+                    )
+                }
+                modelMenu?.let { target ->
+                    GlassDropdownPopup(
+                        show = true,
+                        onDismissRequest = { modelMenu = null },
+                        anchorBounds = target.bounds,
+                        backdrop = currentGlassOverlayBackdrop() ?: LocalGlassPageBackdrop.current,
+                        content = {
+                            if (onEditModel != null) {
+                                GlassPopupItem(
+                                    text = stringResource(R.string.page_edit_model_29e31e),
+                                    icon = rememberSymbolVector(MiuixIcons.Symbol.Edit),
+                                    onClick = {
+                                        modelMenu = null
+                                        onEditModel(target.providerId, target.modelRowId)
+                                    },
+                                )
+                            }
+                            HorizontalDivider(
+                                modifier = Modifier.padding(
+                                    horizontal = GlassPopupDefaults.DividerPaddingHorizontal,
+                                    vertical = GlassPopupDefaults.DividerPaddingVertical,
+                                ),
+                                thickness = GlassPopupDefaults.DividerThickness,
+                            )
+                            GlassPopupItem(
+                                text = stringResource(R.string.ui_delete_model_cf24da),
+                                icon = rememberSymbolVector(MiuixIcons.Symbol.Delete),
+                                contentColor = MiuixTheme.colorScheme.error,
+                                onClick = {
+                                    modelMenu = null
+                                    pendingDeleteModel = PickerModelDeleteTarget(
+                                        providerId = target.providerId,
+                                        modelRowId = target.modelRowId,
+                                        displayName = target.displayName,
+                                    )
+                                },
+                            )
+                        },
+                    )
                 }
             }
+        },
+        modifier = Modifier.align(Alignment.TopStart),
+    ) { measurables, constraints ->
+        val childConstraints = Constraints(
+            minWidth = 0,
+            maxWidth = constraints.maxWidth,
+            minHeight = 0,
+            maxHeight = constraints.maxHeight,
+        )
+        val placeable = measurables.first().measure(childConstraints)
+        layout(0, 0) {
+            placeable.place(0, 0)
         }
     }
 
@@ -1031,7 +1102,22 @@ internal fun ModelPickerSheetContent(
         )
     }
 }
+}
 
+
+private data class PickerProviderMenuTarget(
+    val providerId: String,
+    val providerName: String,
+    val isBuiltIn: Boolean,
+    val bounds: Rect,
+)
+
+private data class PickerModelMenuTarget(
+    val providerId: String,
+    val modelRowId: String,
+    val displayName: String,
+    val bounds: Rect,
+)
 
 private data class PickerMenuDeleteTarget(val providerId: String, val providerName: String)
 
@@ -1040,65 +1126,6 @@ private data class PickerModelDeleteTarget(
     val modelRowId: String,
     val displayName: String,
 )
-
-private class PickerRowPositionProvider(density: Density) : PopupPositionProvider {
-    private val marginPx = with(density) { 12.dp.roundToPx() }
-    private val verticalGapPx = with(density) { 4.dp.roundToPx() }
-
-    override fun calculatePosition(
-        anchorBounds: IntRect,
-        windowSize: IntSize,
-        layoutDirection: LayoutDirection,
-        popupContentSize: IntSize,
-    ): IntOffset {
-        val minX = marginPx
-        val maxX = (windowSize.width - popupContentSize.width - marginPx).coerceAtLeast(minX)
-        val preferredX = if (layoutDirection == LayoutDirection.Rtl) {
-            anchorBounds.right - popupContentSize.width
-        } else {
-            anchorBounds.left
-        }
-        val x = preferredX.coerceIn(minX, maxX)
-        val belowY = anchorBounds.bottom + verticalGapPx
-        val aboveY = anchorBounds.top - popupContentSize.height - verticalGapPx
-        val maxY = (windowSize.height - popupContentSize.height - marginPx).coerceAtLeast(marginPx)
-        val y = if (belowY <= maxY) belowY.coerceAtLeast(marginPx) else aboveY.coerceIn(marginPx, maxY)
-        return IntOffset(x, y)
-    }
-}
-
-@Composable
-private fun PickerActionPopup(
-    onDismiss: () -> Unit,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    val density = LocalDensity.current
-    val positionProvider = remember(density) { PickerRowPositionProvider(density) }
-    Popup(
-        popupPositionProvider = positionProvider,
-        onDismissRequest = onDismiss,
-        properties = PopupProperties(focusable = true),
-    ) {
-        val cardModifier = Modifier
-            .widthIn(min = 200.dp, max = 280.dp)
-            .dropShadow(
-                shape = RoundedCornerShape(18.dp),
-                shadow = Shadow(radius = 16.dp, color = Color.Black, alpha = 0.12f),
-            )
-            .squircleSurface(
-                color = MiuixTheme.colorScheme.surfaceContainer,
-                cornerRadius = 18.dp,
-            )
-            .squircleBorder(
-                width = 0.5.dp,
-                color = MiuixTheme.colorScheme.outline.copy(alpha = 0.5f),
-                cornerRadius = 18.dp,
-            )
-            .padding(vertical = GlassPopupDefaults.ContentPaddingVertical)
-        Column(modifier = cardModifier, content = content)
-    }
-}
-
 
 private class PendingModelSelection(val modelId: String?)
 
