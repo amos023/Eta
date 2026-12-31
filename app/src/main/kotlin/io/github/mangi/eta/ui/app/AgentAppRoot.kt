@@ -1259,6 +1259,7 @@ fun AgentAppRoot(
                             AgentHomeAction.OpenSystemEnhance -> pushRoute(AppRoute.SystemEnhance)
                             AgentHomeAction.OpenSettings -> pushRoute(AppRoute.Settings)
                             AgentHomeAction.OpenBrowser -> openConversationBrowser()
+                            AgentHomeAction.OpenImageGenSettings -> pushRoute(AppRoute.ImageGenSettings)
                             AgentHomeAction.ExpandRunTrace -> Unit
                         }
                     }

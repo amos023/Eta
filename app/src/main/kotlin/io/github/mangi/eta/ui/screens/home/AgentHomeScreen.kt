@@ -121,6 +121,7 @@ internal fun AgentHomeScreen(
                 },
                 onRunTraceClick = { onAction(AgentHomeAction.ExpandRunTrace) },
                 onOpenBrowser = { onAction(AgentHomeAction.OpenBrowser) },
+                onOpenImageGenSettings = { onAction(AgentHomeAction.OpenImageGenSettings) },
                 onBrowserCompanionVisibilityChanged = onBrowserCompanionVisibilityChanged,
                 hasEarlierMessages = state.hasEarlierMessages,
                 messageStartIndex = state.messageStartIndex,

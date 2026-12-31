@@ -232,6 +232,7 @@ internal fun AgentChatBody(
     onSuggestionClick: (String) -> Unit,
     onRunTraceClick: () -> Unit,
     onOpenBrowser: () -> Unit,
+    onOpenImageGenSettings: () -> Unit = {},
     onBrowserCompanionVisibilityChanged: (Boolean) -> Unit = {},
     conversationKey: String? = null,
     hasEarlierMessages: Boolean = false,
@@ -470,6 +471,7 @@ internal fun AgentChatBody(
                 onSelectReplyCandidate = onSelectReplyCandidate,
                 onSuggestionClick = onSuggestionClick,
                 onRunTraceClick = onRunTraceClick,
+                onOpenImageGenSettings = onOpenImageGenSettings,
                 onOpenBrowser = {
                     if (isCompanionSupported && browserSession != null && browserSnapshot.available && companionDismissed) {
                         companionDismissed = false
@@ -594,6 +596,7 @@ private fun AgentChatScaffold(
     onSuggestionClick: (String) -> Unit,
     onRunTraceClick: () -> Unit,
     onOpenBrowser: () -> Unit,
+    onOpenImageGenSettings: () -> Unit = {},
     browserSession: AgentBrowserSession?,
     browserSnapshot: BrowserSessionSnapshot,
     isKeyboardVisible: Boolean,
@@ -690,6 +693,7 @@ private fun AgentChatScaffold(
                         isKeyboardVisible = isKeyboardVisible,
                         suppressedByCompanionPane = suppressedByCompanionPane,
                         onOpenBrowser = onOpenBrowser,
+                        onOpenImageGenSettings = onOpenImageGenSettings,
                         placeholderOverride = inputPlaceholderOverride,
                     )
                 },
@@ -1681,6 +1685,7 @@ internal fun AgentChatBottomBar(
     isKeyboardVisible: Boolean = false,
     suppressedByCompanionPane: Boolean = false,
     onOpenBrowser: () -> Unit = {},
+    onOpenImageGenSettings: () -> Unit = {},
     placeholderOverride: String? = null,
 ) {
     val surface = MiuixTheme.colorScheme.surface
@@ -1762,6 +1767,7 @@ internal fun AgentChatBottomBar(
                         hasMessages = hasMessages,
                         isStreaming = isStreaming,
                         nextStepPrompts = nextStepPrompts,
+                        onOpenImageGenSettings = onOpenImageGenSettings,
                         onRefreshNextSteps = onRefreshNextSteps,
                         reasoningEffort = reasoningEffort,
                         availableReasoningEfforts = availableReasoningEfforts,

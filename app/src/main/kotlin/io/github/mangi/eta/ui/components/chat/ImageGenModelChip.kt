@@ -2,16 +2,13 @@ package io.github.mangi.eta.ui.components.chat
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -24,8 +21,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -47,33 +42,41 @@ import top.yukonga.miuix.kmp.glass.GlassPopupItem
 import top.yukonga.miuix.kmp.glass.GlassPopupSizing
 import top.yukonga.miuix.kmp.glass.GlassTransformPopup
 import top.yukonga.miuix.kmp.glass.glassPopupAnchor
-import top.yukonga.miuix.kmp.glass.glassPress
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
+/** 一个可选生图模型：id 用于写入设置，label 用于显示。 */
+private data class ImageGenModelChoice(val id: String, val label: String)
+
 /**
- * 输入栏的生图模型快捷切换：只在已启用 AI 生图且当前后端有多个预设时出现，
- * 直接读写「设置 → AI 生图」里当前后端选中的模型，两处始终一致。
+ * 输入栏右侧的生图模型快捷切换（纯图标，无胶囊背景）。
+ *
+ * 候选与「设置 → AI 生图」的模型下拉保持同一套规则：
+ * - 关联了服务商时，用该服务商下的生图模型；
+ * - 没有关联时，用当前后端的预设列表；
+ * - 当前值为自定义模型 ID 且不在列表里时，补在最前面并标记为选中。
  */
 @Composable
 internal fun ImageGenModelChip(
     enabled: Boolean,
     glassBackdrop: (() -> top.yukonga.miuix.kmp.blur.Backdrop?)? = null,
     inputContainerTopPx: Float,
+    onOpenSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
     var settings by remember { mutableStateOf<ImageGenSettings?>(null) }
+    var choices by remember { mutableStateOf<List<ImageGenModelChoice>>(emptyList()) }
     LaunchedEffect(Unit) {
-        settings = runCatching { SettingsDataStore.imageGenSettings() }.getOrNull()
+        val loaded = runCatching { SettingsDataStore.imageGenSettings() }.getOrNull()
+        settings = loaded
+        if (loaded != null) {
+            choices = runCatching { loadModelChoices(loaded) }.getOrDefault(emptyList())
+        }
     }
     val current = settings ?: return
-    if (!current.enabled) return
-    val presets = remember(current.backend) { ImageGenModelPresets.forBackend(current.backend) }
-    if (presets.size < 2) return
+    val generatorOn = current.enabled
     val currentModel = remember(current) { current.currentModel() }
-    val activePreset = presets.firstOrNull { it.id == currentModel }
-    val label = activePreset?.label ?: currentModel
 
     var showPopup by remember { mutableStateOf(false) }
     var chipTopPx by remember { mutableFloatStateOf(0f) }
@@ -88,18 +91,18 @@ internal fun ImageGenModelChip(
 
     val colors = MiuixTheme.colorScheme
     val isDark = colors.surface.luminance() < 0.5f
-    val contentColor = colors.primary
-    val bgColor by animateColorAsState(
-        targetValue = colors.primary.copy(alpha = if (isDark) 0.18f else 0.10f),
+    val ink = colors.onSurface.copy(alpha = 1f)
+    val contentColor by animateColorAsState(
+        targetValue = if (generatorOn) {
+            colors.primary
+        } else {
+            ink.copy(alpha = if (isDark) 0.58f else 0.54f)
+        },
         animationSpec = tween(durationMillis = 160),
-        label = "imagegen_bg",
+        label = "imagegen_chip_tint",
     )
-    val borderColor by animateColorAsState(
-        targetValue = colors.primary.copy(alpha = if (isDark) 0.30f else 0.22f),
-        animationSpec = tween(durationMillis = 160),
-        label = "imagegen_border",
-    )
-    val accessibilityLabel = "生图模型：$label"
+    val activeLabel = choices.firstOrNull { it.id == currentModel }?.label ?: currentModel
+    val accessibilityLabel = if (generatorOn) "生图模型：$activeLabel" else "生图已关闭，点按设置"
     val interactionSource = remember { MutableInteractionSource() }
     val popupLayout = rememberInputBarPopupLayout(
         inputContainerTopPx = inputContainerTopPx,
@@ -107,31 +110,18 @@ internal fun ImageGenModelChip(
         anchorBottomPx = chipBottomPx,
         measuredHeightPx = measuredPopupHeightPx,
     )
-    // 只占一个图标宽度，避免长模型名把输入栏这一行挤满。
-    val chipContent: @Composable () -> Unit = {
-        Icon(
-            imageVector = Icons.Rounded.Palette,
-            contentDescription = null,
-            modifier = Modifier.size(16.dp),
-            tint = contentColor,
-        )
-    }
 
     Box(modifier = modifier) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
+        Box(
             modifier = Modifier
+                .size(32.dp)
+                .clip(CircleShape)
                 .glassPopupAnchor(anchor = popupAnchor, cornerRadius = 15.dp)
                 .onGloballyPositioned {
                     val bounds = it.boundsInWindow()
                     chipTopPx = bounds.top
                     chipBottomPx = bounds.bottom
                 }
-                .heightIn(min = 30.dp)
-                .clip(CircleShape)
-                .background(bgColor, CircleShape)
-                .border(0.5.dp, borderColor, CircleShape)
-                .glassPress(interactionSource, enabled = interactive)
                 .clickable(
                     interactionSource = interactionSource,
                     indication = null,
@@ -142,10 +132,15 @@ internal fun ImageGenModelChip(
                         showPopup = true
                     },
                 )
-                .semantics { contentDescription = accessibilityLabel }
-                .padding(horizontal = 7.dp, vertical = 6.dp),
+                .semantics { contentDescription = accessibilityLabel },
+            contentAlignment = Alignment.Center,
         ) {
-            chipContent()
+            Icon(
+                imageVector = Icons.Rounded.Palette,
+                contentDescription = null,
+                modifier = Modifier.size(19.dp),
+                tint = contentColor,
+            )
         }
         val overlayBackdrop = currentGlassOverlayBackdrop() ?: glassBackdrop?.invoke()
         TopLayer {
@@ -158,39 +153,77 @@ internal fun ImageGenModelChip(
                 sizing = GlassPopupSizing(maxHeight = popupLayout.maxHeight),
                 onMeasured = { measuredPopupHeightPx = it.height },
                 anchorContent = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .heightIn(min = 30.dp)
-                            .clip(CircleShape)
-                            .background(bgColor, CircleShape)
-                            .border(0.5.dp, borderColor, CircleShape)
-                            .padding(horizontal = 7.dp, vertical = 6.dp),
+                    Box(
+                        modifier = Modifier.size(32.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        chipContent()
+                        Icon(
+                            imageVector = Icons.Rounded.Palette,
+                            contentDescription = null,
+                            modifier = Modifier.size(19.dp),
+                            tint = contentColor,
+                        )
                     }
                 },
             ) {
-                presets.forEach { preset ->
+                choices.forEach { choice ->
                     GlassPopupItem(
-                        text = preset.label,
-                        selected = preset.id == currentModel,
+                        text = choice.label,
+                        selected = choice.id == currentModel,
                         onClick = {
                             showPopup = false
-                            if (preset.id == currentModel) return@GlassPopupItem
+                            if (choice.id == currentModel) return@GlassPopupItem
                             scope.launch {
                                 val latest = runCatching { SettingsDataStore.imageGenSettings() }
                                     .getOrNull() ?: return@launch
-                                val next = latest.withModel(preset.id)
+                                val next = latest.withModel(choice.id)
                                 runCatching { ImageGenSettingsRepository.save(next) }
                                 settings = next
                             }
                         },
                     )
                 }
+                GlassPopupItem(
+                    text = if (generatorOn) "关闭生图" else "开启生图",
+                    selected = false,
+                    onClick = {
+                        showPopup = false
+                        scope.launch {
+                            val latest = runCatching { SettingsDataStore.imageGenSettings() }
+                                .getOrNull() ?: return@launch
+                            val next = latest.copy(enabled = !latest.enabled)
+                            runCatching { ImageGenSettingsRepository.save(next) }
+                            settings = next
+                        }
+                    },
+                )
+                GlassPopupItem(
+                    text = "生图设置",
+                    selected = false,
+                    onClick = {
+                        showPopup = false
+                        onOpenSettings()
+                    },
+                )
             }
         }
     }
+}
+
+/** 与设置页一致的候选来源：优先关联服务商的生图模型，其次内置预设。 */
+private suspend fun loadModelChoices(settings: ImageGenSettings): List<ImageGenModelChoice> {
+    val backend = settings.backend
+    val linkedId = settings.linkedProviderId()
+    val linked = runCatching { ImageGenSettingsRepository.availableLinkedProviders(backend) }
+        .getOrDefault(emptyList())
+        .firstOrNull { it.id == linkedId }
+    val base = if (linked != null) {
+        linked.imageModels.map { ImageGenModelChoice(it, it) }
+    } else {
+        ImageGenModelPresets.forBackend(backend).map { ImageGenModelChoice(it.id, it.label) }
+    }
+    val current = settings.currentModel()
+    return if (base.any { it.id == current }) base else listOf(ImageGenModelChoice(current, current)) + base
 }
 
 /** 当前后端生效的模型 ID。 */
@@ -201,6 +234,16 @@ private fun ImageGenSettings.currentModel(): String = when (backend) {
     ImageGenBackend.DOUBAO -> doubao.model
     ImageGenBackend.QWEN -> qwen.model
     ImageGenBackend.SILICONFLOW -> siliconFlow.model
+}
+
+/** 当前后端关联的服务商 ID（空串表示未关联）。 */
+private fun ImageGenSettings.linkedProviderId(): String = when (backend) {
+    ImageGenBackend.GEMINI -> gemini.linkedProviderId
+    ImageGenBackend.OPENAI_COMPATIBLE -> openAi.linkedProviderId
+    ImageGenBackend.XAI -> xai.linkedProviderId
+    ImageGenBackend.DOUBAO -> doubao.linkedProviderId
+    ImageGenBackend.QWEN -> qwen.linkedProviderId
+    ImageGenBackend.SILICONFLOW -> siliconFlow.linkedProviderId
 }
 
 /** 只替换当前后端的模型，其余设置原样保留。 */
