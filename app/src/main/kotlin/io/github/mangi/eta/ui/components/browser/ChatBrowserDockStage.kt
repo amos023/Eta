@@ -117,8 +117,10 @@ internal fun resolveBrowserDockMode(
     suppressedByCompanionPane: Boolean,
 ): BrowserDockMode {
     if (!snapshot.available || suppressedByCompanionPane) return BrowserDockMode.Hidden
+    // 用户主动点了展开：优先尊重用户意图，不再被键盘或排队条压回胶囊。
+    val userWantsExpanded = userPreference == BrowserDockUserPreference.Expanded
     if (snapshot.needsUserAttention) {
-        return if (isKeyboardVisible || hasInputDeckConflict) {
+        return if (!userWantsExpanded && (isKeyboardVisible || hasInputDeckConflict)) {
             BrowserDockMode.MicroCapsule
         } else {
             BrowserDockMode.ExpandedStage
@@ -143,7 +145,8 @@ internal fun resolveBrowserDockMode(
     if (userPreference == BrowserDockUserPreference.Dismissed && !snapshot.isAgentActive) {
         return BrowserDockMode.Hidden
     }
-    if (isKeyboardVisible || hasInputDeckConflict) {
+    // 同上：用户主动展开时忽略输入区冲突与键盘，否则点了也没有反应。
+    if (!userWantsExpanded && (isKeyboardVisible || hasInputDeckConflict)) {
         return BrowserDockMode.MicroCapsule
     }
     return when (userPreference) {
