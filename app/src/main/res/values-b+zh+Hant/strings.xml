@@ -1442,10 +1442,10 @@
   <string name="conversation_empty_hint">點按右上角按鈕即可開始新對話</string>
   <string name="conversation_model_unconfigured">未設定</string>
   <string name="conversation_permission_attention">權限待處理</string>
-  <string name="conversation_title_settings_title">自動產生對話標題</string>
+  <string name="conversation_title_settings_title">標題與預測</string>
   <string name="conversation_title_settings_group">一般與模型</string>
   <string name="conversation_title_settings_enabled">啟用自動產生標題</string>
-  <string name="conversation_title_settings_model">產生標題模型</string>
+  <string name="conversation_title_settings_model">產生模型</string>
   <string name="conversation_title_settings_follow_conversation">跟隨對話模型</string>
   <string name="conversation_title_settings_follow_conversation_with_name">跟隨對話模型 (%1$s)</string>
   <string name="conversation_title_settings_follow_conversation_hint">跟隨目前對話</string>
@@ -1453,7 +1453,9 @@
   <string name="conversation_title_settings_reasoning_auto_minimal">自動（最低）</string>
   <string name="conversation_title_settings_reasoning_provider_default">模型預設</string>
   <string name="conversation_title_settings_reasoning_unsupported">目前模型不支援調整思考</string>
-  <string name="conversation_title_settings_note">首輪回覆後自動產生，建議使用輕量模型。</string>
+  <string name="conversation_title_settings_note">標題於首輪回覆後產生，預測於每次回覆後產生；兩者共用此處模型，建議使用輕量模型。</string>
+  <string name="conversation_title_settings_next_step_enabled">預測下一步輸入</string>
+  <string name="conversation_title_settings_next_step_summary">在輸入框上方給出幾條可能想說的話，點一下填入輸入框</string>
   <string name="conversation_title_settings_disabled">已關閉</string>
   <string name="assistant_overlay_settings_title">全域浮窗助手</string>
   <string name="assistant_overlay_settings_group">模型與思考</string>

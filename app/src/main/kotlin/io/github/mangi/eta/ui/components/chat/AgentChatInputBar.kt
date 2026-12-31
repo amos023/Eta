@@ -637,15 +637,6 @@ internal fun AgentChatInputBar(
 
                         Spacer(modifier = Modifier.weight(1f))
 
-                        // 生图模型快捷切换：纯图标，位于右侧上下文圆环左侧。
-                        ImageGenModelChip(
-                            enabled = !isStreaming && !isCompacting,
-                            glassBackdrop = { glassBackdrop },
-                            inputContainerTopPx = inputContainerTopPx,
-                            onOpenSettings = onOpenImageGenSettings,
-                        )
-                        Spacer(modifier = Modifier.width(2.dp))
-
                         if (showContextUsage && contextUsage.contextTokens != null) {
                             AgentContextUsageButton(
                                 usage = contextUsage,
@@ -655,6 +646,15 @@ internal fun AgentChatInputBar(
                             )
                             Spacer(modifier = Modifier.width(2.dp))
                         }
+
+                        // 生图模型快捷切换：纯图标，放在上下文圆环右侧，与后续按钮保持同一列。
+                        ImageGenModelChip(
+                            enabled = !isStreaming && !isCompacting,
+                            glassBackdrop = { glassBackdrop },
+                            inputContainerTopPx = inputContainerTopPx,
+                            onOpenSettings = onOpenImageGenSettings,
+                        )
+                        Spacer(modifier = Modifier.width(2.dp))
 
                         if (recognitionEnabled) {
                             SpeechDictationButton(

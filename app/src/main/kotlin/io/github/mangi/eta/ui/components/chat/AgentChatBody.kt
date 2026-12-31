@@ -109,6 +109,8 @@ import io.github.mangi.eta.ui.markdown.StreamingMarkdownStateCache
 import io.github.mangi.eta.ui.components.chat.composer.ComposerOverflowDockLayout
 import io.github.mangi.eta.ui.components.chat.composer.ComposerPopupOverlay
 import io.github.mangi.eta.agent.prediction.NextStepPredictor
+import io.github.mangi.eta.data.model.ConversationTitleSettings
+import io.github.mangi.eta.data.repository.RuntimeConfigRepository
 import io.github.mangi.eta.ui.model.AgentChatMessageUi
 import io.github.mangi.eta.ui.model.AgentContextUsageUi
 import io.github.mangi.eta.ui.model.AgentMessageUi
@@ -375,13 +377,17 @@ internal fun AgentChatBody(
     var chatTextMenuRootCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null, policy = neverEqualPolicy()) }
 
     // 下一步预测：只在对话停下来后、按当前会话最新的助手完整回复触发一次，失败静默。
+    // 开关与模型都在「自动生成标题」设置页里统一配置。
+    val nextStepSettings by RuntimeConfigRepository.conversationTitleSettingsFlow()
+        .collectAsStateWithLifecycle(initialValue = ConversationTitleSettings())
+    val nextStepEnabled = nextStepSettings.nextStepPredictionEnabled
     var nextStepPrompts by remember { mutableStateOf<List<String>>(emptyList()) }
     var nextStepRefreshToken by remember { mutableIntStateOf(0) }
     val nextStepKey = remember(visibleMessages, isStreaming) {
         if (isStreaming) null else NextStepPredictor.cacheKey(visibleMessages)
     }
-    LaunchedEffect(nextStepKey, nextStepRefreshToken, conversationCompositionKey, modelPickerState.selectedModel?.id) {
-        if (nextStepKey == null) {
+    LaunchedEffect(nextStepKey, nextStepRefreshToken, conversationCompositionKey, modelPickerState.selectedModel?.id, nextStepEnabled) {
+        if (!nextStepEnabled || nextStepKey == null) {
             nextStepPrompts = emptyList()
             return@LaunchedEffect
         }
@@ -1721,6 +1727,8 @@ internal fun AgentChatBottomBar(
                         .widthIn(max = MaxChatContentWidth)
                         .fillMaxWidth()
                         .align(Alignment.BottomCenter)
+                        // 输入栏变高（排队条、附件、引用卡等）时让位，避免预览胶囊被压在 BottomBar 下面点不到。
+                        .padding(bottom = with(LocalDensity.current) { inputBarHeightPx.toDp() })
                         .padding(horizontal = 14.dp),
                 )
             }

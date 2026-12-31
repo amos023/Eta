@@ -1557,10 +1557,10 @@
   <string name="conversation_empty_hint">Tap the new chat button above to start</string>
   <string name="conversation_model_unconfigured">Not set</string>
   <string name="conversation_permission_attention">Permissions need attention</string>
-  <string name="conversation_title_settings_title">Auto-generate titles</string>
+  <string name="conversation_title_settings_title">Titles &amp; suggestions</string>
   <string name="conversation_title_settings_group">General &amp; Model</string>
   <string name="conversation_title_settings_enabled">Enable auto-title</string>
-  <string name="conversation_title_settings_model">Title generation model</string>
+  <string name="conversation_title_settings_model">Generation model</string>
   <string name="conversation_title_settings_follow_conversation">Follow conversation model</string>
   <string name="conversation_title_settings_follow_conversation_with_name">Follow conversation model (%1$s)</string>
   <string name="conversation_title_settings_follow_conversation_hint">Follows current chat</string>
@@ -1568,7 +1568,9 @@
   <string name="conversation_title_settings_reasoning_auto_minimal">Auto (minimal)</string>
   <string name="conversation_title_settings_reasoning_provider_default">Model default</string>
   <string name="conversation_title_settings_reasoning_unsupported">Not supported by selected model</string>
-  <string name="conversation_title_settings_note">Generated after the first reply. A lightweight model is recommended.</string>
+  <string name="conversation_title_settings_note">Titles are generated after the first reply, suggestions after each reply. Both share this model; a lightweight one is recommended.</string>
+  <string name="conversation_title_settings_next_step_enabled">Predict next input</string>
+  <string name="conversation_title_settings_next_step_summary">Shows a few likely follow-ups above the input box; tap to fill it in</string>
   <string name="conversation_title_settings_disabled">Disabled</string>
   <string name="assistant_overlay_settings_title">Floating assistant</string>
   <string name="assistant_overlay_settings_group">Model &amp; Reasoning</string>

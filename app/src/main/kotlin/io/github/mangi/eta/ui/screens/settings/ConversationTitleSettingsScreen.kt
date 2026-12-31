@@ -107,6 +107,13 @@ internal fun ConversationTitleSettingsScreen(
             )
         }
     }
+    val onToggleNextStep: (Boolean) -> Unit = { checked ->
+        scope.launch {
+            RuntimeConfigRepository.setConversationTitleSettings(
+                titleSettings.copy(nextStepPredictionEnabled = checked),
+            )
+        }
+    }
     val onSelectModel: (String?) -> Unit = { modelId ->
         showModelSheet = false
         val nextTarget = modelId?.let { providers.enabledModel(it) } ?: providers.enabledModel(primaryModelId)
@@ -141,6 +148,8 @@ internal fun ConversationTitleSettingsScreen(
     val effortTitle = stringResource(R.string.conversation_title_settings_reasoning_effort)
     val unsupportedSummary = stringResource(R.string.conversation_title_settings_reasoning_unsupported)
     val noteText = stringResource(R.string.conversation_title_settings_note)
+    val nextStepEnabledTitle = stringResource(R.string.conversation_title_settings_next_step_enabled)
+    val nextStepSummary = stringResource(R.string.conversation_title_settings_next_step_summary)
 
     ScaffoldPage(
         title = pageTitle,
@@ -176,10 +185,16 @@ internal fun ConversationTitleSettingsScreen(
                     checked = titleSettings.enabled,
                     onCheckedChange = onToggleEnabled,
                 )
+                SwitchPreference(
+                    title = nextStepEnabledTitle,
+                    summary = nextStepSummary,
+                    checked = titleSettings.nextStepPredictionEnabled,
+                    onCheckedChange = onToggleNextStep,
+                )
                 ArrowPreference(
                     title = modelTitle,
                     summary = modelSummary,
-                    enabled = titleSettings.enabled,
+                    enabled = titleSettings.enabled || titleSettings.nextStepPredictionEnabled,
                     onClick = { showModelSheet = true },
                 )
                 if (effortOptions.size > 1) {
@@ -188,7 +203,7 @@ internal fun ConversationTitleSettingsScreen(
                         items = effortLabels,
                         selectedIndex = selectedEffortIndex,
                         backdrop = currentGlassOverlayBackdrop(),
-                        enabled = titleSettings.enabled,
+                        enabled = titleSettings.enabled || titleSettings.nextStepPredictionEnabled,
                         onSelectedIndexChange = onEffortChange,
                     )
                 } else {
@@ -201,5 +216,6 @@ internal fun ConversationTitleSettingsScreen(
             }
             FooterHint(text = noteText)
         }
+
     }
 }

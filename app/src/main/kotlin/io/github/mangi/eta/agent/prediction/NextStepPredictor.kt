@@ -8,7 +8,6 @@ import io.github.mangi.eta.agent.model.provider.ProviderEvent
 import io.github.mangi.eta.agent.model.provider.ProviderRequest
 import io.github.mangi.eta.agent.model.provider.ProviderRequestPurpose
 import io.github.mangi.eta.agent.runtime.AgentRunController
-import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.data.repository.RuntimeConfigRepository
 import io.github.mangi.eta.ui.model.AgentChatMessageUi
 import io.github.mangi.eta.ui.model.AgentMessageUi
@@ -58,40 +57,22 @@ internal object NextStepPredictor {
     ): List<String> {
         // 用当前会话实际使用的模型配置，避免回落到内置 OpenAI 默认项。
         val config = runCatching { configLoader(conversationModelId) }.getOrNull()
-        if (config == null) {
-            AndroidAgentLogger.warn("[NextStep] skip: no model config (modelId=${conversationModelId.orEmpty()})")
-            return emptyList()
-        }
-        AndroidAgentLogger.info(
-            "[NextStep] config provider=${config.providerId} model=${config.model} base=${config.baseUrl}",
-        )
+        if (config == null) return emptyList()
         val transcript = buildTranscript(messages)
-        if (transcript == null) {
-            AndroidAgentLogger.warn("[NextStep] skip: no usable turns (messages=${messages.size})")
-            return emptyList()
-        }
+        if (transcript == null) return emptyList()
         return withContext(Dispatchers.IO) {
-            val provider = runCatching { providerResolver(config) }.getOrElse { error ->
-                AndroidAgentLogger.warn("[NextStep] provider failed: ${error.message}")
-                return@withContext emptyList()
-            }
+            val provider = runCatching { providerResolver(config) }.getOrNull()
+                ?: return@withContext emptyList()
             val raw = try {
                 withTimeout(PREDICT_TIMEOUT_MS) {
                     requestPredictions(config, transcript, provider)
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (error: Throwable) {
-                AndroidAgentLogger.warn("[NextStep] request failed: ${error.javaClass.simpleName} ${error.message}")
+            } catch (_: Throwable) {
                 return@withContext emptyList()
             }
-            val parsed = parsePredictions(raw)
-            if (parsed.isEmpty()) {
-                AndroidAgentLogger.warn("[NextStep] parse empty, raw=${raw.take(160)}")
-            } else {
-                AndroidAgentLogger.info("[NextStep] ok prompts=${parsed.size} ${parsed.joinToString(" | ")}")
-            }
-            parsed
+            parsePredictions(raw)
         }
     }
 

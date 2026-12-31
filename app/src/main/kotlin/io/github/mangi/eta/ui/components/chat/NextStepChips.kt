@@ -11,16 +11,17 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,7 +44,6 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 /**
  * 输入框上方的下一步预测胶囊：点击后把文字填进输入框并唤起键盘，不直接发送。
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun NextStepChips(
     prompts: List<String>,
@@ -67,17 +67,20 @@ internal fun NextStepChips(
         ),
         modifier = modifier,
     ) {
-        FlowRow(
+        // 三条预测固定排一行，超出屏幕宽度时左右滑动查看。
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
                 .padding(bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             prompts.forEach { prompt ->
                 NextStepChip(text = prompt, onClick = { onPick(prompt) })
             }
             NextStepRefreshChip(onClick = onRefresh)
+            Spacer(modifier = Modifier.width(4.dp))
         }
     }
 }
@@ -96,6 +99,7 @@ private fun NextStepChip(text: String, onClick: () -> Unit) {
             )
             .semantics { role = Role.Button }
             .clickable(onClick = onClick)
+            .widthIn(max = 232.dp)
             .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

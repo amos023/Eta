@@ -5,10 +5,11 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,6 +38,7 @@ import io.github.mangi.eta.data.repository.ImageGenSettingsRepository
 import io.github.mangi.eta.ui.components.TopLayer
 import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.glass.GlassPopupItem
 import top.yukonga.miuix.kmp.glass.GlassPopupSizing
@@ -136,9 +138,9 @@ internal fun ImageGenModelChip(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = Icons.Rounded.Palette,
+                imageVector = Icons.Outlined.Palette,
                 contentDescription = null,
-                modifier = Modifier.size(19.dp),
+                modifier = Modifier.size(20.dp),
                 tint = contentColor,
             )
         }
@@ -151,6 +153,7 @@ internal fun ImageGenModelChip(
                 backdrop = overlayBackdrop,
                 gap = popupLayout.gap,
                 sizing = GlassPopupSizing(maxHeight = popupLayout.maxHeight),
+                horizontalAlignment = Alignment.End,
                 onMeasured = { measuredPopupHeightPx = it.height },
                 anchorContent = {
                     Box(
@@ -158,19 +161,22 @@ internal fun ImageGenModelChip(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Palette,
+                            imageVector = Icons.Outlined.Palette,
                             contentDescription = null,
-                            modifier = Modifier.size(19.dp),
+                            modifier = Modifier.size(20.dp),
                             tint = contentColor,
                         )
                     }
                 },
             ) {
+                // 上半区：模型选择。
                 choices.forEach { choice ->
                     GlassPopupItem(
                         text = choice.label,
                         selected = choice.id == currentModel,
+                        enabled = generatorOn,
                         onClick = {
+                            if (!generatorOn) return@GlassPopupItem
                             showPopup = false
                             if (choice.id == currentModel) return@GlassPopupItem
                             scope.launch {
@@ -183,6 +189,13 @@ internal fun ImageGenModelChip(
                         },
                     )
                 }
+                // 分隔：模型区与操作区不混在一起。
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    thickness = 0.5.dp,
+                    color = MiuixTheme.colorScheme.outline.copy(alpha = 0.35f),
+                )
+                // 下半区：开关与跳转。
                 GlassPopupItem(
                     text = if (generatorOn) "关闭生图" else "开启生图",
                     selected = false,
