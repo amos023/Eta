@@ -164,16 +164,9 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import androidx.compose.animation.core.spring
 import androidx.compose.ui.draw.rotate
 import io.github.mangi.eta.ui.state.BUBBLE_QUOTE_SEP
@@ -282,7 +275,7 @@ fun AITypingIndicator(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        WaitingResponseSpinner(size = 16.dp)
+        InfiniteProgressIndicator(size = 16.dp)
         Text(
             text = buildString {
                 append(stringResource(R.string.chat_waiting_response))
@@ -309,51 +302,6 @@ private fun formatWaitingElapsed(elapsedMs: Long): String {
     val minutes = totalSeconds / 60L
     val seconds = totalSeconds % 60L
     return "${minutes}分${seconds}秒"
-}
-
-/**
- * 与 Miuix `InfiniteProgressIndicator` 绘制完全一致的等待指示器，
- * 唯一区别是一圈周期为 1000ms（组件库内部固定 800ms，未开放参数）。
- */
-@Composable
-private fun WaitingResponseSpinner(
-    size: Dp,
-    color: Color = Color.Gray,
-) {
-    val transition = rememberInfiniteTransition(label = "waiting_spinner")
-    val rotation by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "waiting_spinner_rotation",
-    )
-    Spacer(
-        modifier = Modifier
-            .size(size)
-            .drawWithCache {
-                val strokeWidthPx = 2.dp.toPx()
-                val dotSizePx = 2.dp.toPx()
-                val ringStroke = Stroke(width = strokeWidthPx, cap = StrokeCap.Round)
-                val center = Offset(this.size.width / 2f, this.size.height / 2f)
-                val radius = (this.size.minDimension - strokeWidthPx) / 2f
-                val orbitRadius = radius - 2f * dotSizePx
-                onDrawBehind {
-                    drawCircle(color = color, radius = radius, center = center, style = ringStroke)
-                    val angle = rotation * (PI / 180.0).toFloat()
-                    drawCircle(
-                        color = color,
-                        radius = dotSizePx,
-                        center = center + Offset(
-                            x = orbitRadius * cos(angle),
-                            y = orbitRadius * sin(angle),
-                        ),
-                    )
-                }
-            },
-    )
 }
 
 @Composable
@@ -1267,6 +1215,7 @@ private fun AgentMessageBlock(
 
         if (message.optionsJson.isNotBlank() && !message.isStreaming) {
             MessageOptionsButtons(
+                messageId = message.id,
                 json = message.optionsJson,
                 enabled = messageActionsEnabled,
                 onSubmit = onOptionSubmit,
@@ -1883,14 +1832,18 @@ private fun parseOptionsPayloadUi(json: String): OptionsPayloadUi? = runCatching
 /** 选项按钮：数据来自消息字段，单选点一下即提交，多选勾选后确认。 */
 @Composable
 private fun MessageOptionsButtons(
+    messageId: String,
     json: String,
     enabled: Boolean,
     onSubmit: (String) -> Unit,
 ) {
     val payload = remember(json) { parseOptionsPayloadUi(json) } ?: return
     val colors = MiuixTheme.colorScheme
-    var selected by remember(json) { mutableStateOf<Set<String>>(emptySet()) }
-    var submitted by remember(json) { mutableStateOf(false) }
+    val draftSelected = OptionSelectionDraftStore.selectionOf(messageId)
+    var localSelected by remember(json, messageId) { mutableStateOf<Set<String>>(draftSelected.toSet()) }
+    var localSubmitted by remember(json, messageId) { mutableStateOf(false) }
+    val selected = if (payload.multi) draftSelected.toSet() else localSelected
+    val submitted = localSubmitted || (payload.multi && draftSelected.isEmpty() && localSubmitted)
     val active = enabled && !submitted
 
     Column(
@@ -1920,11 +1873,13 @@ private fun MessageOptionsButtons(
                     )
                     .clickable(enabled = active) {
                         if (!payload.multi) {
-                            selected = setOf(option)
-                            submitted = true
+                            localSelected = setOf(option)
+                            localSubmitted = true
                             onSubmit(option)
                         } else {
-                            selected = if (isSelected) selected - option else selected + option
+                            val next = if (isSelected) selected - option else (selected + option).toList().toSet()
+                            val ordered = payload.options.filter { it in next }
+                            OptionSelectionDraftStore.update(messageId, ordered)
                         }
                     }
                     .padding(horizontal = 14.dp, vertical = 12.dp),
@@ -1962,8 +1917,10 @@ private fun MessageOptionsButtons(
                     .clip(RoundedCornerShape(12.dp))
                     .background(colors.primary.copy(alpha = if (selected.isEmpty()) 0.2f else 0.9f))
                     .clickable(enabled = selected.isNotEmpty() && active) {
-                        submitted = true
-                        onSubmit(selected.joinToString("、"))
+                        val ordered = payload.options.filter { it in selected }
+                        localSubmitted = true
+                        OptionSelectionDraftStore.clear(messageId)
+                        onSubmit(ordered.joinToString("、"))
                     }
                     .padding(vertical = 11.dp),
                 horizontalArrangement = Arrangement.Center,

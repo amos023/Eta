@@ -1539,6 +1539,9 @@ internal fun List<AgentChatMessageUi>.toTimelineEntries(
         if (message is ThinkingMessageUi && !message.isVisible) {
             return@forEach
         }
+        if (message is ToolActivityMessageUi && message.toolName == AgentOptionsToolCatalog.PRESENT) {
+            return@forEach
+        }
         if (message.isWorkProcessMessage()) {
             workMessages += message
         } else {
@@ -1558,7 +1561,7 @@ private fun AgentTimelineEntry.contentType(): Any = when (this) {
 private fun AgentChatMessageUi.isWorkProcessMessage(): Boolean =
     this is ThinkingMessageUi ||
         this is ToolSummaryMessageUi ||
-        (this is ToolActivityMessageUi && toolName != ImageGenToolCatalog.TOOL_NAME && toolName != AgentOptionsToolCatalog.PRESENT) ||
+        (this is ToolActivityMessageUi && toolName != ImageGenToolCatalog.TOOL_NAME) ||
         (this is SystemNoticeMessageUi && code == SystemNoticeCode.ModelRetry)
 
 /**
