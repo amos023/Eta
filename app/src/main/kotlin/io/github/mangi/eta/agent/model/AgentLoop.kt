@@ -439,7 +439,7 @@ internal class AgentLoop(
                 // 主线保持空闲，用户可以立刻继续对话。
                 val branchCall = toolCalls.firstOrNull { it.name == BranchLaneToolCatalog.DISPATCH }
                 if (branchCall != null) {
-                    val dispatch = BranchLaneToolCatalog.parsePayload(branchCall.arguments)
+                    val dispatch = BranchLaneToolCatalog.parsePayload(branchCall.argumentsJson)
                     if (dispatch != null) {
                         context.compact(final = true)
                         onEvent(AgentEvent.RunFinished(round = round, contentChars = 0))
