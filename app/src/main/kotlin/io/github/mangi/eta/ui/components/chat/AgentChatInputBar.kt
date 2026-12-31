@@ -170,6 +170,8 @@ internal fun AgentChatInputBar(
     editHasLaterTurns: Boolean,
     preserveFollowingMessages: Boolean,
     onReasoningEffortChange: (ReasoningEffort) -> Unit,
+    nextStepPrompts: List<String> = emptyList(),
+    onRefreshNextSteps: () -> Unit = {},
     onCompactContext: () -> Unit,
     canCompactContext: Boolean,
     onSubmit: (String) -> Unit,
@@ -415,6 +417,17 @@ internal fun AgentChatInputBar(
                 modifier = Modifier.padding(bottom = 8.dp),
             )
         }
+
+        NextStepChips(
+            prompts = nextStepPrompts,
+            enabled = !isEditingMessage && !isStreaming && textFieldState.text.isBlank(),
+            onPick = { prompt ->
+                textFieldState.setTextAndPlaceCursorAtEnd(prompt)
+                focusRequester.requestFocus()
+                keyboard?.show()
+            },
+            onRefresh = onRefreshNextSteps,
+        )
 
         val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
         val inputBg = if (!isDark && MiuixTheme.colorScheme.surfaceContainer == MiuixTheme.colorScheme.surface) {

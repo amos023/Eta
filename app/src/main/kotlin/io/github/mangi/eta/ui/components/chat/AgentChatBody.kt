@@ -108,6 +108,8 @@ import io.github.mangi.eta.ui.layout.rememberFloatingBottomBarInsets
 import io.github.mangi.eta.ui.markdown.StreamingMarkdownStateCache
 import io.github.mangi.eta.ui.components.chat.composer.ComposerOverflowDockLayout
 import io.github.mangi.eta.ui.components.chat.composer.ComposerPopupOverlay
+import io.github.mangi.eta.agent.model.provider.AgentModelClient
+import io.github.mangi.eta.agent.prediction.NextStepPredictor
 import io.github.mangi.eta.ui.model.AgentChatMessageUi
 import io.github.mangi.eta.ui.model.AgentContextUsageUi
 import io.github.mangi.eta.ui.model.AgentMessageUi
@@ -371,6 +373,27 @@ internal fun AgentChatBody(
 
     val chatTextMenuProvider = rememberChatTextContextMenuProvider(onQuoteReply)
     var chatTextMenuRootCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null, policy = neverEqualPolicy()) }
+
+    // 下一步预测：只在对话停下来后、按当前会话最新的助手完整回复触发一次，失败静默。
+    var nextStepPrompts by remember { mutableStateOf<List<String>>(emptyList()) }
+    var nextStepRefreshToken by remember { mutableIntStateOf(0) }
+    val nextStepKey = remember(visibleMessages, isStreaming) {
+        if (isStreaming) null else NextStepPredictor.cacheKey(visibleMessages)
+    }
+    LaunchedEffect(nextStepKey, nextStepRefreshToken, conversationCompositionKey) {
+        if (nextStepKey == null) {
+            nextStepPrompts = emptyList()
+            return@LaunchedEffect
+        }
+        val config = runCatching { AgentModelClient.loadConfig() }.getOrNull()
+        nextStepPrompts = try {
+            NextStepPredictor.predict(visibleMessages, config)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Throwable) {
+            emptyList()
+        }
+    }
     SpeechPlaybackHost {
         SpeechAutoReadAloud(messages = messages, isStreaming = isStreaming)
         Box(
@@ -396,6 +419,8 @@ internal fun AgentChatBody(
                 isDrawerOpen = isDrawerOpen,
                 contextUsage = contextUsage,
                 isStreaming = isStreaming,
+                nextStepPrompts = nextStepPrompts,
+                onRefreshNextSteps = { nextStepRefreshToken++ },
                 reasoningEffort = reasoningEffort,
                 availableReasoningEfforts = availableReasoningEfforts,
                 pendingImages = pendingImages,
@@ -527,6 +552,8 @@ private fun AgentChatScaffold(
     isDrawerOpen: Boolean,
     contextUsage: AgentContextUsageUi,
     isStreaming: Boolean,
+    nextStepPrompts: List<String> = emptyList(),
+    onRefreshNextSteps: () -> Unit = {},
     reasoningEffort: ReasoningEffort,
     availableReasoningEfforts: List<ReasoningEffort>,
     pendingImages: List<PendingImageUi>,
@@ -627,6 +654,8 @@ private fun AgentChatScaffold(
                         hasMessages = hasMessages,
                         isStreaming = isStreaming,
                         isStreamingReplyText = isStreamingReplyText,
+                        nextStepPrompts = nextStepPrompts,
+                        onRefreshNextSteps = onRefreshNextSteps,
                         reasoningEffort = reasoningEffort,
                         availableReasoningEfforts = availableReasoningEfforts,
                         pendingImages = pendingImages,
@@ -1612,6 +1641,8 @@ internal fun AgentChatBottomBar(
     hasMessages: Boolean = showContextUsage,
     isStreaming: Boolean,
     isStreamingReplyText: Boolean = false,
+    nextStepPrompts: List<String> = emptyList(),
+    onRefreshNextSteps: () -> Unit = {},
     reasoningEffort: ReasoningEffort,
     availableReasoningEfforts: List<ReasoningEffort>,
     pendingImages: List<PendingImageUi>,
@@ -1730,6 +1761,8 @@ internal fun AgentChatBottomBar(
                         showContextUsage = showContextUsage,
                         hasMessages = hasMessages,
                         isStreaming = isStreaming,
+                        nextStepPrompts = nextStepPrompts,
+                        onRefreshNextSteps = onRefreshNextSteps,
                         reasoningEffort = reasoningEffort,
                         availableReasoningEfforts = availableReasoningEfforts,
                         pendingImages = pendingImages,
