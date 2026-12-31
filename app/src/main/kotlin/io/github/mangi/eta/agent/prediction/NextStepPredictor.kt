@@ -72,7 +72,8 @@ internal object NextStepPredictor {
             .mapNotNull { message ->
                 when (message) {
                     is UserMessageUi -> message.content.takeIf(String::isNotBlank)?.let { "用户：${it.trim()}" }
-                    is AgentMessageUi -> message.content.takeIf { !it.isStreaming && it.isNotBlank() }
+                    is AgentMessageUi -> message.content
+                        .takeIf { !message.isStreaming && it.isNotBlank() }
                         ?.let { "助手：${it.trim().take(1200)}" }
                     else -> null
                 }
