@@ -136,6 +136,29 @@ internal object RuntimeConfigRepository {
         return applyTitleGenerationSettings(base, settings)
     }
 
+    /**
+     * 下一步预测用的轻量模型配置：复用标题生成的模型选择与降配逻辑，
+     * 但不依赖「标题生成」开关本身是否开启。
+     *
+     * - 配了标题生成模型就用它；没配则回退到当前会话模型；
+     * - 一律关闭工具与思考，避免多花 token 和拖慢延迟。
+     */
+    suspend fun nextStepPredictorConfig(
+        conversationModelId: String? = null,
+    ): AgentModelClient.ModelConfig? {
+        val settings = SettingsDataStore.conversationTitleSettings()
+        val customModelId = settings.modelId?.takeIf { it.isNotBlank() }
+        val base = if (customModelId != null) {
+            ProviderRepository.ensureBuiltInsMerged()
+            ProviderRepository.allProviders().enabledModel(customModelId)?.let { (provider, model) ->
+                buildRuntimeConfig(provider, model)
+            }
+        } else {
+            null
+        } ?: runtimeConfigFor(conversationModelId) ?: return null
+        return applyTitleGenerationSettings(base, settings)
+    }
+
     internal fun applyTitleGenerationSettings(
         base: AgentModelClient.ModelConfig,
         settings: ConversationTitleSettings,

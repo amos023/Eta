@@ -108,7 +108,6 @@ import io.github.mangi.eta.ui.layout.rememberFloatingBottomBarInsets
 import io.github.mangi.eta.ui.markdown.StreamingMarkdownStateCache
 import io.github.mangi.eta.ui.components.chat.composer.ComposerOverflowDockLayout
 import io.github.mangi.eta.ui.components.chat.composer.ComposerPopupOverlay
-import io.github.mangi.eta.agent.model.provider.AgentModelClient
 import io.github.mangi.eta.agent.prediction.NextStepPredictor
 import io.github.mangi.eta.ui.model.AgentChatMessageUi
 import io.github.mangi.eta.ui.model.AgentContextUsageUi
@@ -381,14 +380,13 @@ internal fun AgentChatBody(
     val nextStepKey = remember(visibleMessages, isStreaming) {
         if (isStreaming) null else NextStepPredictor.cacheKey(visibleMessages)
     }
-    LaunchedEffect(nextStepKey, nextStepRefreshToken, conversationCompositionKey) {
+    LaunchedEffect(nextStepKey, nextStepRefreshToken, conversationCompositionKey, modelPickerState.selectedModel?.id) {
         if (nextStepKey == null) {
             nextStepPrompts = emptyList()
             return@LaunchedEffect
         }
-        val config = runCatching { AgentModelClient.loadConfig() }.getOrNull()
         nextStepPrompts = try {
-            NextStepPredictor.predict(visibleMessages, config)
+            NextStepPredictor.predict(visibleMessages, modelPickerState.selectedModel?.id)
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
         } catch (_: Throwable) {

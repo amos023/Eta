@@ -9,6 +9,7 @@ import io.github.mangi.eta.agent.model.provider.ProviderRequest
 import io.github.mangi.eta.agent.model.provider.ProviderRequestPurpose
 import io.github.mangi.eta.agent.runtime.AgentRunController
 import io.github.mangi.eta.core.AndroidAgentLogger
+import io.github.mangi.eta.data.repository.RuntimeConfigRepository
 import io.github.mangi.eta.ui.model.AgentChatMessageUi
 import io.github.mangi.eta.ui.model.AgentMessageUi
 import io.github.mangi.eta.ui.model.UserMessageUi
@@ -50,13 +51,20 @@ internal object NextStepPredictor {
      */
     suspend fun predict(
         messages: List<AgentChatMessageUi>,
-        config: AgentModelClient.ModelConfig?,
+        conversationModelId: String?,
+        configLoader: suspend (String?) -> AgentModelClient.ModelConfig? =
+            RuntimeConfigRepository::nextStepPredictorConfig,
         providerResolver: (AgentModelClient.ModelConfig) -> AgentProviderClient = ProviderClientFactory::getClient,
     ): List<String> {
+        // 用当前会话实际使用的模型配置，避免回落到内置 OpenAI 默认项。
+        val config = runCatching { configLoader(conversationModelId) }.getOrNull()
         if (config == null) {
-            AndroidAgentLogger.warn("[NextStep] skip: no model config")
+            AndroidAgentLogger.warn("[NextStep] skip: no model config (modelId=${conversationModelId.orEmpty()})")
             return emptyList()
         }
+        AndroidAgentLogger.info(
+            "[NextStep] config provider=${config.providerId} model=${config.model} base=${config.baseUrl}",
+        )
         val transcript = buildTranscript(messages)
         if (transcript == null) {
             AndroidAgentLogger.warn("[NextStep] skip: no usable turns (messages=${messages.size})")
