@@ -731,10 +731,29 @@ internal fun ModelPickerSheetContent(
     LaunchedEffect(Unit) {
         sheetKeyboard?.hide()
     }
-    var collapsedProviderIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     val fetchScope = rememberCoroutineScope()
     val context = LocalContext.current
-    val entries = remember(pickerState.providerGroups, query, providerFilter, followOption, collapsedProviderIds) {
+    // 供应商分组的折叠状态：默认全部折叠，仅当前会话所用模型所在的供应商自动展开；
+    // 用户手动展开/折叠过的供应商会持久记住，之后一直按手动状态显示。
+    val pickerPrefs = remember(context) {
+        context.applicationContext.getSharedPreferences(MODEL_PICKER_PREFS, android.content.Context.MODE_PRIVATE)
+    }
+    var manuallyCollapsedProviderIds by remember {
+        mutableStateOf(pickerPrefs.getStringSet(KEY_COLLAPSED_PROVIDERS, emptySet()).orEmpty().toSet())
+    }
+    var manuallyExpandedProviderIds by remember {
+        mutableStateOf(pickerPrefs.getStringSet(KEY_EXPANDED_PROVIDERS, emptySet()).orEmpty().toSet())
+    }
+    val currentProviderId = pickerState.selectedModel?.providerId
+    val entries = remember(
+        pickerState.providerGroups,
+        query,
+        providerFilter,
+        followOption,
+        manuallyCollapsedProviderIds,
+        manuallyExpandedProviderIds,
+        currentProviderId,
+    ) {
         val followEntries = if (followOption != null && query.isBlank() && providerFilter == null) {
             listOf(ModelSheetEntry.Follow(followOption))
         } else {
@@ -744,7 +763,11 @@ internal fun ModelPickerSheetContent(
             .filter { providerFilter == null || it.providerId == providerFilter }
             .flatMap { group ->
                 // 只看一个服务商时，筛选标签已经说明了归属，分组标题只会重复。
-                val isCollapsed = query.isBlank() && group.providerId in collapsedProviderIds
+                val isCollapsed = query.isBlank() && providerFilter == null && when (group.providerId) {
+                    in manuallyCollapsedProviderIds -> true
+                    in manuallyExpandedProviderIds -> false
+                    else -> group.providerId != currentProviderId
+                }
                 val header = if (providerFilter == null) {
                     listOf(ModelSheetEntry.Header(group.providerId, group.providerName, isCollapsed))
                 } else {
@@ -911,11 +934,18 @@ internal fun ModelPickerSheetContent(
                                 }
                             },
                             onToggle = {
-                                collapsedProviderIds = if (entry.providerId in collapsedProviderIds) {
-                                    collapsedProviderIds - entry.providerId
+                                val providerId = entry.providerId
+                                if (entry.collapsed) {
+                                    manuallyExpandedProviderIds = manuallyExpandedProviderIds + providerId
+                                    manuallyCollapsedProviderIds = manuallyCollapsedProviderIds - providerId
                                 } else {
-                                    collapsedProviderIds + entry.providerId
+                                    manuallyCollapsedProviderIds = manuallyCollapsedProviderIds + providerId
+                                    manuallyExpandedProviderIds = manuallyExpandedProviderIds - providerId
                                 }
+                                pickerPrefs.edit()
+                                    .putStringSet(KEY_COLLAPSED_PROVIDERS, manuallyCollapsedProviderIds)
+                                    .putStringSet(KEY_EXPANDED_PROVIDERS, manuallyExpandedProviderIds)
+                                    .apply()
                             },
                         )
                     }
@@ -1488,3 +1518,7 @@ private val ModelPopupWidth = 248.dp
 private const val ModelPopupLimit = 8
 
 private const val SelectionConfirmMs = 140L
+
+private const val MODEL_PICKER_PREFS = "eta_model_picker_prefs"
+private const val KEY_COLLAPSED_PROVIDERS = "collapsed_provider_ids"
+private const val KEY_EXPANDED_PROVIDERS = "expanded_provider_ids"

@@ -618,7 +618,15 @@ internal fun AgentChatInputBar(
                                     inputContainerTopPx = inputContainerTopPx,
                                     onEffortChange = onReasoningEffortChange,
                                 )
+                                Spacer(modifier = Modifier.width(2.dp))
                             }
+
+                            // 生图模型快捷切换：只在开启 AI 生图且当前后端有多个预设时出现。
+                            ImageGenModelChip(
+                                enabled = !isStreaming && !isCompacting,
+                                glassBackdrop = { glassBackdrop },
+                                inputContainerTopPx = inputContainerTopPx,
+                            )
                         }
 
                         Spacer(modifier = Modifier.weight(1f))
