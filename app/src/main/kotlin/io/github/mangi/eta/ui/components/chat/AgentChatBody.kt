@@ -1698,6 +1698,8 @@ internal fun AgentChatBottomBar(
         baseInsets = WindowInsets.navigationBars.only(WindowInsetsSides.Bottom),
         fixedBottomPadding = 10.dp,
     )
+    // 输入区（含排队条、附件、引用卡等）实时高度：浏览器预览胶囊据此让位，避免被 BottomBar 覆盖。
+    var inputDeckHeightPx by remember { mutableIntStateOf(0) }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -1728,7 +1730,7 @@ internal fun AgentChatBottomBar(
                         .fillMaxWidth()
                         .align(Alignment.BottomCenter)
                         // 输入栏变高（排队条、附件、引用卡等）时让位，避免预览胶囊被压在 BottomBar 下面点不到。
-                        .padding(bottom = with(LocalDensity.current) { inputBarHeightPx.toDp() })
+                        .padding(bottom = with(LocalDensity.current) { inputDeckHeightPx.toDp() })
                         .padding(horizontal = 14.dp),
                 )
             }
@@ -1757,6 +1759,7 @@ internal fun AgentChatBottomBar(
                         .widthIn(max = MaxChatContentWidth)
                         .fillMaxWidth()
                         .align(Alignment.BottomCenter)
+                        .onGloballyPositioned { inputDeckHeightPx = it.size.height }
                         .windowInsetsPadding(bottomBarInsets)
                         .padding(top = 12.dp, start = 14.dp, end = 14.dp, bottom = 10.dp),
                 ) {
