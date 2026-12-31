@@ -193,6 +193,7 @@ import androidx.compose.runtime.setValue
 internal fun AgentChatBody(
     messages: List<AgentChatMessageUi>,
     modelPickerState: AgentModelPickerUiState,
+    onDispatchToBranchLane: (String) -> Unit = {},
     isCompacting: Boolean,
     isBranching: Boolean,
     input: String,
