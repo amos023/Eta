@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -179,7 +180,6 @@ internal object FileOpener {
     private fun npPreviewComponent(extension: String): ComponentName? {
         val activityClass = when (extension) {
             "pdf", "docx", "xlsx", "pptx",
-            "txt", "text",
             "epub", "mobi", "azw", "azw3", "fb2", "cbr", "cbz", "cbt", "cb7" ->
                 "player.normal.np.activity.ExternalDocumentPreviewActivity"
             "md", "markdown", "mdown" -> "player.normal.np.activity.MarkdownPreviewActivity"
@@ -202,7 +202,8 @@ internal object FileOpener {
             "json", "xml", "kt", "kts", "java", "py", "js", "ts", "jsx", "tsx", "css", "scss",
             "c", "cpp", "cc", "h", "hpp", "cs", "go", "rs", "rb", "php", "swift", "dart", "lua",
             "sh", "bash", "zsh", "bat", "cmd", "sql", "yml", "yaml", "toml", "ini", "conf", "cfg",
-            "properties", "gradle", "pro", "log", "csv", "smali", "vue", "cmake", "env", "gitignore" ->
+            "properties", "gradle", "pro", "log", "csv", "smali", "vue", "cmake", "env", "gitignore",
+            "txt", "text" ->
                 "player.normal.np.activity.EditActivity"
             else -> return null
         }
@@ -245,16 +246,23 @@ private fun resolveWorkspaceHostPath(context: Context, path: String): String {
 }
 
 /** 最多展示几个路径胶囊，再多就该去会话文件里看了。 */
-private const val MAX_PATH_CHIPS = 3
 
-internal fun extractOpenablePaths(content: String): List<String> =
-    OPENABLE_PATH_PATTERN.findAll(content)
+internal fun extractOpenablePaths(
+    content: String,
+    context: android.content.Context? = null,
+): List<String> {
+    val candidates = OPENABLE_PATH_PATTERN.findAll(content)
         .map { it.value.trimEnd('.', ',', ';', '；', ')', '）', '。', '`', '"', '\'') }
         // 正则已保证以文件扩展名收尾，目录与无扩展名文件不会出胶囊。
         .filter { path -> path.substringAfterLast('/').contains('.') }
         .distinct()
-        .take(MAX_PATH_CHIPS)
         .toList()
+    val existing = candidates.filter { path ->
+        val file = if (context != null) File(resolveWorkspaceHostPath(context, path)) else File(path)
+        runCatching { file.exists() }.getOrDefault(false)
+    }
+    return existing
+}
 
 /** 按扩展名挑一个能一眼认出的图标。 */
 private fun pathSymbol(name: String): VariableSymbol = when (name.substringAfterLast('.', "").lowercase()) {
@@ -280,6 +288,7 @@ internal fun MessagePathChips(
         modifier = modifier.padding(top = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
+        maxLines = 2,
     ) {
         paths.forEach { path ->
             val name = path.substringAfterLast('/')
@@ -311,6 +320,7 @@ internal fun MessagePathChips(
                     color = colors.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = 180.dp),
                 )
             }
         }

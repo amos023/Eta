@@ -2152,18 +2152,11 @@ internal class AgentAppState(
         if (!homeState.isConversationLoaded || homeState.isCompacting ||
             selectedConversationId in pendingConversationDeletes) return
         val rawInput = (submittedText ?: homeState.input)
-        val optionDraft = io.github.mangi.eta.ui.components.chat.OptionSelectionDraftStore.consumeLatest()
-        val mergedInput = if (optionDraft.isEmpty()) {
-            rawInput
-        } else {
-            val optionsText = optionDraft.joinToString("、")
-            if (rawInput.trim().isEmpty()) optionsText else "$optionsText\n$rawInput"
-        }
         val activeInlineTokens = composerUiState.inlineTokens
 
         // 直接键入本地斜杠控制指令时前置截断执行，绝不入队也不发往模型。
         val directCommand = ComposerSubmissionResolver.parseDirectSlashCommand(
-            rawText = mergedInput,
+            rawText = rawInput,
             inlineTokens = activeInlineTokens,
             isEditingMessage = homeState.messageEdit != null,
         )
@@ -2178,7 +2171,7 @@ internal class AgentAppState(
         val pendingImages = homeState.pendingImages
         val pendingFileReferences = homeState.pendingFileReferences
         val resolved = ComposerSubmissionResolver.resolveSubmission(
-            rawText = mergedInput,
+            rawText = rawInput,
             inlineTokens = activeInlineTokens,
             pendingFileReferences = pendingFileReferences,
             conversationsById = conversationPaneState.conversations.associateBy { it.id },
