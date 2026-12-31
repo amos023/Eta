@@ -8,11 +8,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,19 +24,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import io.github.mangi.eta.R
 import io.github.mangi.eta.data.datastore.SettingsDataStore
 import io.github.mangi.eta.data.model.ImageGenBackend
 import io.github.mangi.eta.data.model.ImageGenModelPresets
@@ -48,7 +43,6 @@ import io.github.mangi.eta.ui.components.TopLayer
 import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassPopupItem
 import top.yukonga.miuix.kmp.glass.GlassPopupSizing
 import top.yukonga.miuix.kmp.glass.GlassTransformPopup
@@ -113,26 +107,14 @@ internal fun ImageGenModelChip(
         anchorBottomPx = chipBottomPx,
         measuredHeightPx = measuredPopupHeightPx,
     )
+    // 只占一个图标宽度，避免长模型名把输入栏这一行挤满。
     val chipContent: @Composable () -> Unit = {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                imageVector = ImageVector.vectorResource(R.drawable.ic_atom),
-                contentDescription = null,
-                modifier = Modifier.size(14.5.dp),
-                tint = contentColor,
-            )
-            Spacer(modifier = Modifier.width(5.dp))
-            Text(
-                text = label,
-                style = MiuixTheme.textStyles.footnote1.copy(
-                    fontSize = 12.5.sp,
-                    lineHeight = 16.sp,
-                    fontWeight = FontWeight.Medium,
-                ),
-                color = contentColor,
-                maxLines = 1,
-            )
-        }
+        Icon(
+            imageVector = Icons.Rounded.Palette,
+            contentDescription = null,
+            modifier = Modifier.size(16.dp),
+            tint = contentColor,
+        )
     }
 
     Box(modifier = modifier) {
@@ -161,7 +143,7 @@ internal fun ImageGenModelChip(
                     },
                 )
                 .semantics { contentDescription = accessibilityLabel }
-                .padding(horizontal = 10.dp, vertical = 5.dp),
+                .padding(horizontal = 7.dp, vertical = 6.dp),
         ) {
             chipContent()
         }
@@ -183,7 +165,7 @@ internal fun ImageGenModelChip(
                             .clip(CircleShape)
                             .background(bgColor, CircleShape)
                             .border(0.5.dp, borderColor, CircleShape)
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                            .padding(horizontal = 7.dp, vertical = 6.dp),
                     ) {
                         chipContent()
                     }
