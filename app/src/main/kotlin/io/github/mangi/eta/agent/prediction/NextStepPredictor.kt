@@ -32,17 +32,18 @@ internal object NextStepPredictor {
     private const val PREDICT_TIMEOUT_MS = 20_000L
     private const val MAX_TURNS = 4
     private const val MAX_ITEMS = 3
-    private const val MAX_CHARS_PER_ITEM = 24
+    private const val MAX_CHARS_PER_ITEM = 12
 
     private val SYSTEM_PROMPT = """
-你是输入框的「下一步预测」引擎。根据给定的对话，预测用户接下来最可能想输入的 1~3 条简短短语。
+你是输入框的「下一步预测」引擎。根据给定的对话，预测用户接下来最可能想输入的 1~3 条极短指令。
 
-要求：
-1. 每条必须是用户会直接对助手说的祈使句，不超过 $MAX_CHARS_PER_ITEM 个字，不要寒暄，不要解释。
-2. 必须紧扣上文正在做或刚做完的事，能顺着往下推进；如果上一步有失败或遗漏，给出补齐它的说法。
-3. 三条之间要有明显差异：可以分别是「继续推进」「查缺补漏」「换个方向」。
-4. 严禁输出任何与对话无关的通用问题。
-5. 只输出 JSON 数组，例如 ["继续","哪项失败了，具体说说","换一批"]，不要代码块、不要任何额外文字。
+硬性要求：
+1. 每条**不超过 $MAX_CHARS_PER_ITEM 个汉字**，要像随手打字那样的短指令，例如「继续」「换方案」「补上测试」「看日志」「再跑一次」。
+2. 必须是用户会对助手说的祈使句或短语，不要寒暄、不要解释、不要完整句子、不要标点结尾。
+3. 紧扣上文正在做或刚做完的事；如果上一步失败或有遗漏，给出补齐它的短说法。
+4. 三条之间要有差异：分别偏向「继续推进」「查缺补漏」「换个方向」。
+5. 严禁输出与对话无关的通用问题，也不要输出「换一批」（界面已有这个按钮）。
+6. 只输出 JSON 数组，例如 ["继续","补上测试","换个方案"]，不要代码块、不要任何额外文字。
 """.trimIndent()
 
     /**
@@ -162,6 +163,8 @@ internal object NextStepPredictor {
         .map { it.replace("\n", " ").trim().trim('`', '"', '\'', '，', '。', ',', '.') }
         .filter { it.isNotEmpty() && it.length <= MAX_CHARS_PER_ITEM }
         .distinct()
+        // 按字数从少到多排列：短的在前，长的在后，排布时更容易凑满首行。
+        .sortedBy { it.length }
         .take(MAX_ITEMS)
         .toList()
 

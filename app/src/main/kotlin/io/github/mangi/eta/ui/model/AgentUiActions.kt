@@ -10,6 +10,10 @@ sealed interface AgentHomeAction {
     data class ReasoningEffortChanged(val effort: ReasoningEffort) : AgentHomeAction
     data class ModelSelected(val modelId: String) : AgentHomeAction
     data class SubmitMessage(val text: String) : AgentHomeAction
+    /** 双线模式：把任务派给支线执行，主线继续对话。 */
+    data class DispatchToBranchLane(val text: String) : AgentHomeAction
+    /** 打开某个支线会话查看完整执行过程。 */
+    data class OpenBranchLane(val conversationId: String) : AgentHomeAction
     data class InterruptAndSubmitMessage(val text: String) : AgentHomeAction
     data class SteerQueuedMessage(val id: String) : AgentHomeAction
     data class RecallQueuedMessage(val id: String, val currentDraftText: String) : AgentHomeAction

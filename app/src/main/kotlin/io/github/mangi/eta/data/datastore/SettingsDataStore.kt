@@ -19,6 +19,7 @@ import io.github.mangi.eta.data.model.AppearanceSettings
 import io.github.mangi.eta.data.model.AppearanceThemeMode
 import io.github.mangi.eta.data.model.AssistantOverlaySettings
 import io.github.mangi.eta.data.model.ConversationTitleSettings
+import io.github.mangi.eta.data.model.DualLaneSettings
 import io.github.mangi.eta.data.model.DEFAULT_APPEARANCE_DENSITY_SCALE
 import io.github.mangi.eta.data.model.ImageGenSettings
 import io.github.mangi.eta.data.model.SpeechSettings
@@ -40,6 +41,7 @@ internal object SettingsDataStore {
     private val IMAGE_GEN_SETTINGS = stringPreferencesKey("image_gen_settings_v1")
     private val SUBAGENT_SETTINGS = stringPreferencesKey("subagent_settings_v1")
     private val CONVERSATION_TITLE_SETTINGS = stringPreferencesKey("conversation_title_settings_v1")
+    private val DUAL_LANE_SETTINGS = stringPreferencesKey("dual_lane_settings_v1")
     private val ASSISTANT_OVERLAY_SETTINGS = stringPreferencesKey("assistant_overlay_settings_v1")
     private val MIND_SETTINGS = stringPreferencesKey("mind_settings_v1")
     private val speechJson = Json {
@@ -134,6 +136,26 @@ internal object SettingsDataStore {
                     runCatching { speechJson.decodeFromString<ConversationTitleSettings>(raw) }.getOrNull()
                 } ?: ConversationTitleSettings()
             }
+    }
+
+    fun dualLaneSettingsFlow(): Flow<DualLaneSettings> {
+        ensureInitialized()
+        return dataStore.data
+            .catch { cause ->
+                if (cause is IOException) emit(emptyPreferences()) else throw cause
+            }
+            .map { prefs ->
+                prefs[DUAL_LANE_SETTINGS]?.let { raw ->
+                    runCatching { speechJson.decodeFromString<DualLaneSettings>(raw) }.getOrNull()
+                } ?: DualLaneSettings()
+            }
+    }
+
+    suspend fun dualLaneSettings(): DualLaneSettings = dualLaneSettingsFlow().first()
+
+    suspend fun setDualLaneSettings(settings: DualLaneSettings) {
+        ensureInitialized()
+        dataStore.edit { it[DUAL_LANE_SETTINGS] = speechJson.encodeToString(settings) }
     }
 
     suspend fun conversationTitleSettings(): ConversationTitleSettings = conversationTitleSettingsFlow().first()

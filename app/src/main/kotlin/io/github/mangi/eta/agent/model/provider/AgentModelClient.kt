@@ -155,6 +155,8 @@ internal object AgentModelClient {
                 capabilities = capabilities,
                 localWebSearch = !config.usesHostedWebSearch,
                 disabledTools = Prefs.disabledTools(),
+                // 只有主/支线模式开启时，主模型才拿到把活派给支线的工具。
+                branchLaneTools = Prefs.isEnabled(Prefs.Keys.AGENT_DUAL_LANE_ENABLED) && !rewriteReply,
             )
             for (index in 0 until additionalTools.length()) {
                 tools.put(additionalTools.opt(index))
@@ -303,6 +305,12 @@ internal object AgentModelClient {
             stopReason = result.stopReason,
             sources = result.sources,
             optionsJson = result.optionsJson,
+            branchDispatchJson = result.branchDispatch?.let { dispatch ->
+                org.json.JSONObject()
+                    .put("title", dispatch.title)
+                    .put("task", dispatch.task)
+                    .toString()
+            }.orEmpty(),
         )
     }
 
@@ -486,6 +494,8 @@ internal object AgentModelClient {
             val sources: List<CitationSource> = emptyList(),
             val hasSensitiveReads: Boolean = false,
             val optionsJson: String = "",
+            /** 主/支线模式：派活请求 JSON，空串表示本轮没有派活。 */
+            val branchDispatchJson: String = "",
         ) : ModelResponse
     }
 

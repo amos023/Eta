@@ -33,7 +33,7 @@ import androidx.room.migration.Migration
         MindSuppressionTombstoneEntity::class,
         MindProactiveDispatchEntity::class,
     ],
-    version = 40,
+    version = 41,
     exportSchema = false,
 )
 internal abstract class EtaDatabase : RoomDatabase() {
@@ -94,6 +94,7 @@ internal abstract class EtaDatabase : RoomDatabase() {
                         MIGRATION_37_38,
                         MIGRATION_38_39,
                         MIGRATION_39_40,
+                        MIGRATION_40_41,
                     )
                     .addCallback(object : Callback() {
                         override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
@@ -336,6 +337,11 @@ internal abstract class EtaDatabase : RoomDatabase() {
 
         internal val MIGRATION_39_40 = Migration(39, 40) { database ->
             database.execSQL("ALTER TABLE model_providers ADD COLUMN image_only INTEGER NOT NULL DEFAULT 0")
+        }
+
+        /** 主/支线模式：支线会话使用真实会话承载，但不在侧边栏列出。 */
+        internal val MIGRATION_40_41 = Migration(40, 41) { database ->
+            database.execSQL("ALTER TABLE conversations ADD COLUMN is_branch INTEGER NOT NULL DEFAULT 0")
         }
 
         internal val MIGRATION_37_38 = Migration(37, 38) { database ->

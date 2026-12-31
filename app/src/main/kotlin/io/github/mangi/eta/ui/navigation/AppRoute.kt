@@ -23,6 +23,7 @@ sealed interface AppRoute : NavKey {
 
     @Serializable
     data object ImageGenSettings : AppRoute
+    data object DualLaneSettings : AppRoute
 
     @Serializable
     data object ImageGenGallery : AppRoute

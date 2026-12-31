@@ -253,6 +253,18 @@ data class SuggestionChipsMessageUi(
     val prompts: List<String>,
 ) : AgentChatMessageUi
 
+/** 主/支线模式下，支线任务的进度与结果卡片。 */
+@Immutable
+data class BranchLaneCardUi(
+    override val id: String,
+    /** 支线会话 id，用于打开查看完整过程。 */
+    val branchConversationId: String,
+    val title: String,
+    val running: Boolean,
+    val succeeded: Boolean,
+    val summary: String,
+) : AgentChatMessageUi
+
 @Immutable
 data class PendingImageUi(
     val id: String,

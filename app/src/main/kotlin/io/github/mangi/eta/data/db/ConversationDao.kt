@@ -19,6 +19,8 @@ internal interface ConversationDao : ChunkedTextDao {
             "AND chunk_index = 0), substr(m.content, 1, 256)) AS message_preview " +
             "FROM conversations c LEFT JOIN conversation_messages m ON m.conversation_id = c.id " +
             "AND m.sort_index = (SELECT MAX(sort_index) FROM conversation_messages WHERE conversation_id = c.id) " +
+            // 支线会话只在原会话的支线卡片内呈现，不进侧边栏列表。
+            "WHERE c.is_branch = 0 " +
             "ORDER BY c.updated_at DESC, c.id ASC"
     )
     suspend fun conversationIndex(): List<ConversationIndexRow>
@@ -28,6 +30,10 @@ internal interface ConversationDao : ChunkedTextDao {
 
     @Query("SELECT project_id FROM conversations WHERE id = :conversationId")
     suspend fun conversationProjectId(conversationId: String): String?
+
+    /** 删除超过保留期未更新的支线会话，返回删除条数。 */
+    @Query("DELETE FROM conversations WHERE is_branch = 1 AND updated_at < :threshold")
+    suspend fun deleteExpiredBranches(threshold: Long): Int
 
     @Query("UPDATE conversations SET title = :title, updated_at = :updatedAt, is_pinned = :isPinned, project_id = :projectId WHERE id = :conversationId")
     suspend fun updateConversationTitle(

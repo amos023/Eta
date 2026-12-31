@@ -20,10 +20,13 @@ internal object AgentToolCatalog {
         capabilities: AgentToolCapabilities = AgentToolCapabilities(rootAvailable = true),
         localWebSearch: Boolean = true,
         disabledTools: Set<String> = emptySet(),
+        /** 主/支线模式：开启后主模型可以用 dispatch_to_branch 把活交给支线。 */
+        branchLaneTools: Boolean = false,
     ): JSONArray =
         capabilities.project(JSONArray().also { tools ->
             AgentContextAppToolCatalog.appendTo(tools)
             AgentOptionsToolCatalog.appendTo(tools)
+            if (branchLaneTools) BranchLaneToolCatalog.appendTo(tools)
             AgentTaskChecklistToolCatalog.appendTo(tools)
             AgentContextAppToolCatalog.appendAppFunctions(
                 tools = tools,

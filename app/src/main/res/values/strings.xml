@@ -1895,4 +1895,11 @@
   <string name="model_picker_edit_provider">Edit provider</string>
   <string name="model_picker_delete_provider">Delete provider</string>
   <string name="model_picker_delete_model_summary">Delete model “%1$s”? This cannot be undone.</string>
+  <string name="dual_lane_title">Main &amp; branch lanes</string>
+  <string name="dual_lane_group">Dual-lane mode</string>
+  <string name="dual_lane_enabled">Enable dual-lane mode</string>
+  <string name="dual_lane_enabled_summary">The main lane only chats and plans; hands-on work runs in a hidden branch conversation, so you can keep talking</string>
+  <string name="dual_lane_main_model">Main lane model</string>
+  <string name="dual_lane_branch_model">Branch lane model</string>
+  <string name="dual_lane_note">Both models can follow the conversation model. Branch conversations are hidden from the sidebar and cleaned up after a while.</string>
 </resources>

@@ -1768,4 +1768,11 @@
   <string name="model_picker_edit_provider">編輯供應商</string>
   <string name="model_picker_delete_provider">刪除供應商</string>
   <string name="model_picker_delete_model_summary">確定刪除模型「%1$s」嗎？刪除後不可復原。</string>
+  <string name="dual_lane_title">主線與支線</string>
+  <string name="dual_lane_group">雙線模式</string>
+  <string name="dual_lane_enabled">啟用主線/支線雙線模式</string>
+  <string name="dual_lane_enabled_summary">主線只負責對話與定方案，幹活的任務交給隱藏的支線會話；支線執行期間可以繼續聊</string>
+  <string name="dual_lane_main_model">主線模型</string>
+  <string name="dual_lane_branch_model">支線模型</string>
+  <string name="dual_lane_note">兩個模型都可選擇「跟隨會話」，未指定時使用目前會話模型。支線會話不在側邊欄顯示，完成後保留一段時間自動清理。</string>
 </resources>

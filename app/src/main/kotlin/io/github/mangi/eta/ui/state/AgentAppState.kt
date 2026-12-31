@@ -69,6 +69,8 @@ import io.github.mangi.eta.data.repository.ProviderRepository
 import io.github.mangi.eta.data.repository.RuntimeConfigRepository
 import io.github.mangi.eta.ui.IncomingShareRequest
 import io.github.mangi.eta.ui.model.AgentChatHomeUiState
+import io.github.mangi.eta.agent.branch.BranchLaneRunner
+import io.github.mangi.eta.ui.model.BranchLaneCardUi
 import io.github.mangi.eta.ui.model.AgentChatMessageUi
 import io.github.mangi.eta.ui.model.AgentMessageUi
 import io.github.mangi.eta.ui.model.AgentModelPickerProjector
@@ -2066,6 +2068,120 @@ internal class AgentAppState(
         )
     }
 
+    /**
+     * 双线模式：把任务派给支线执行，主线不进入流式状态，可以继续对话。
+     *
+     * 主线上先插入一张「运行中」的支线卡片，支线跑完后就地更新为结果摘要。
+     */
+    fun dispatchToBranchLane(taskText: String) {
+        val text = taskText.trim()
+        if (text.isEmpty()) return
+        val parentId = selectedConversationId ?: return
+        val cardId = "branch-card-${UUID.randomUUID()}"
+        val title = text.replace("\n", " ").take(40)
+        val placeholder = BranchLaneCardUi(
+            id = cardId,
+            branchConversationId = "",
+            title = title,
+            running = true,
+            succeeded = false,
+            summary = "支线已派出，正在执行…",
+        )
+        updateCurrentConversation(
+            state = homeState.copy(messages = homeState.messages + placeholder),
+            updateTimestamp = false,
+        )
+        val modelId = conversationsById[parentId]?.modelId ?: homeState.modelId
+        scope.launch {
+            val outcome = runCatching {
+                BranchLaneRunner.dispatch(
+                    context = appContext,
+                    parentConversationId = parentId,
+                    title = title,
+                    prompt = text,
+                    conversationModelId = modelId,
+                    projectId = conversationProjectIds[parentId],
+                )
+            }.getOrElse { error ->
+                BranchLaneRunner.Outcome("", false, error.message ?: "支线执行失败")
+            }
+            withContext(Dispatchers.Main.immediate) {
+                val current = conversationsById[parentId] ?: return@withContext
+                val updated = current.messages.map { message ->
+                    if (message is BranchLaneCardUi && message.id == cardId) {
+                        message.copy(
+                            branchConversationId = outcome.branchConversationId,
+                            running = false,
+                            succeeded = outcome.succeeded,
+                            summary = outcome.summary,
+                        )
+                    } else {
+                        message
+                    }
+                }
+                updateConversation(parentId, current.copy(messages = updated), updateTimestamp = true)
+            }
+        }
+    }
+
+    /** 解析模型返回的派活请求（JSON），在主线上插入支线卡片并启动执行。 */
+    private fun dispatchBranchIfRequested(parentConversationId: String, dispatchJson: String) {
+        if (dispatchJson.isBlank()) return
+        val dispatch = runCatching {
+            val json = org.json.JSONObject(dispatchJson)
+            val task = json.optString("task").trim()
+            if (task.isEmpty()) return
+            Triple(json.optString("title").trim().ifEmpty { task.take(40) }, task, Unit)
+        }.getOrNull() ?: return
+        val cardId = "branch-card-${UUID.randomUUID()}"
+        val placeholder = BranchLaneCardUi(
+            id = cardId,
+            branchConversationId = "",
+            title = dispatch.first,
+            running = true,
+            succeeded = false,
+            summary = "支线已派出，正在执行…",
+        )
+        conversationsById[parentConversationId]?.let { state ->
+            updateConversation(
+                parentConversationId,
+                state.copy(messages = state.messages + placeholder),
+                updateTimestamp = false,
+            )
+        }
+        val modelId = conversationsById[parentConversationId]?.modelId
+        scope.launch {
+            val outcome = runCatching {
+                BranchLaneRunner.dispatch(
+                    context = appContext,
+                    parentConversationId = parentConversationId,
+                    title = dispatch.first,
+                    prompt = dispatch.second,
+                    conversationModelId = modelId,
+                    projectId = conversationProjectIds[parentConversationId],
+                )
+            }.getOrElse { error ->
+                BranchLaneRunner.Outcome("", false, error.message ?: "支线执行失败")
+            }
+            withContext(Dispatchers.Main.immediate) {
+                val current = conversationsById[parentConversationId] ?: return@withContext
+                val updated = current.messages.map { message ->
+                    if (message is BranchLaneCardUi && message.id == cardId) {
+                        message.copy(
+                            branchConversationId = outcome.branchConversationId,
+                            running = false,
+                            succeeded = outcome.succeeded,
+                            summary = outcome.summary,
+                        )
+                    } else {
+                        message
+                    }
+                }
+                updateConversation(parentConversationId, current.copy(messages = updated), updateTimestamp = true)
+            }
+        }
+    }
+
     fun sendCurrentMessage(submittedText: String? = null) {
         submitOrQueueCurrentMessage(submittedText = submittedText, immediateInterrupt = false)
     }
@@ -3184,6 +3300,8 @@ internal class AgentAppState(
                             optionsJson = result.optionsJson,
                         )
                         updateConversation(id, state.copy(messages = nextMessages, liveTurnUsage = null))
+                        // 主/支线模式：模型把任务派给了支线，插入卡片并启动支线执行。
+                        dispatchBranchIfRequested(id, result.branchDispatchJson)
                     }
                 }
             }
