@@ -508,7 +508,6 @@ internal fun AgentChatBody(
                 modifier = Modifier.matchParentSize(),
             )
         }
-        }
     }
 }
 
@@ -671,154 +670,155 @@ private fun AgentChatScaffold(
                     LocalClipboard provides chatTextMenuProvider.copyCapture,
                     LocalClipboardManager provides chatTextMenuProvider.copyCapture,
                 ) {
-                    val bottomPadding = innerPadding.calculateBottomPadding()
-                    val density = LocalDensity.current
-                    val exitDriftPx = with(density) { 20.dp.roundToPx() }
-                    val enterDriftPx = with(density) { 24.dp.roundToPx() }
-                    val emptyEnterDriftPx = with(density) { 10.dp.roundToPx() }
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .captureGlassBackdrop(chatBackdrop),
-                    ) {
-                        AnimatedContent(
-                            targetState = hasMessages,
-                            transitionSpec = {
-                                if (targetState) {
-                                    // 空态 -> 首条对话：徽标与问候柔和上抬淡出，首条消息自下轻盈上浮承接。
-                                    (fadeIn(
+                val bottomPadding = innerPadding.calculateBottomPadding()
+                val density = LocalDensity.current
+                val exitDriftPx = with(density) { 20.dp.roundToPx() }
+                val enterDriftPx = with(density) { 24.dp.roundToPx() }
+                val emptyEnterDriftPx = with(density) { 10.dp.roundToPx() }
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .captureGlassBackdrop(chatBackdrop),
+                ) {
+                    AnimatedContent(
+                        targetState = hasMessages,
+                        transitionSpec = {
+                            if (targetState) {
+                                // 空态 -> 首条对话：徽标与问候柔和上抬淡出，首条消息自下轻盈上浮承接。
+                                (fadeIn(
+                                    animationSpec = tween(
+                                        durationMillis = 280,
+                                        delayMillis = 60,
+                                        easing = EmptyChatContentEnterEasing,
+                                    ),
+                                ) + slideInVertically(
+                                    animationSpec = tween(
+                                        durationMillis = 300,
+                                        delayMillis = 60,
+                                        easing = EmptyChatContentEnterEasing,
+                                    ),
+                                    initialOffsetY = { enterDriftPx },
+                                )).togetherWith(
+                                    fadeOut(
                                         animationSpec = tween(
-                                            durationMillis = 280,
-                                            delayMillis = 60,
-                                            easing = EmptyChatContentEnterEasing,
+                                            durationMillis = 220,
+                                            easing = FastOutLinearInEasing,
                                         ),
-                                    ) + slideInVertically(
+                                    ) + slideOutVertically(
                                         animationSpec = tween(
-                                            durationMillis = 300,
-                                            delayMillis = 60,
-                                            easing = EmptyChatContentEnterEasing,
+                                            durationMillis = 240,
+                                            easing = FastOutLinearInEasing,
                                         ),
-                                        initialOffsetY = { enterDriftPx },
-                                    )).togetherWith(
-                                        fadeOut(
-                                            animationSpec = tween(
-                                                durationMillis = 220,
-                                                easing = FastOutLinearInEasing,
-                                            ),
-                                        ) + slideOutVertically(
-                                            animationSpec = tween(
-                                                durationMillis = 240,
-                                                easing = FastOutLinearInEasing,
-                                            ),
-                                            targetOffsetY = { -exitDriftPx },
-                                        ) + scaleOut(
-                                            animationSpec = tween(
-                                                durationMillis = 240,
-                                                easing = FastOutLinearInEasing,
-                                            ),
-                                            targetScale = 0.94f,
-                                        ),
-                                    ).using(SizeTransform(clip = false))
-                                } else {
-                                    // 对话 -> 空态（新建对话）：消息轻淡退场，静案徽标与问候柔缓浮现。
-                                    (fadeIn(
+                                        targetOffsetY = { -exitDriftPx },
+                                    ) + scaleOut(
                                         animationSpec = tween(
-                                            durationMillis = 260,
-                                            delayMillis = 40,
-                                            easing = EmptyChatContentEnterEasing,
+                                            durationMillis = 240,
+                                            easing = FastOutLinearInEasing,
                                         ),
-                                    ) + slideInVertically(
-                                        animationSpec = tween(
-                                            durationMillis = 280,
-                                            delayMillis = 40,
-                                            easing = EmptyChatContentEnterEasing,
-                                        ),
-                                        initialOffsetY = { emptyEnterDriftPx },
-                                    ) + scaleIn(
-                                        animationSpec = tween(
-                                            durationMillis = 280,
-                                            delayMillis = 40,
-                                            easing = EmptyChatContentEnterEasing,
-                                        ),
-                                        initialScale = 0.95f,
-                                    )).togetherWith(
-                                        fadeOut(
-                                            animationSpec = tween(
-                                                durationMillis = 160,
-                                                easing = FastOutLinearInEasing,
-                                            ),
-                                        ),
-                                    ).using(SizeTransform(clip = false))
-                                }
-                            },
-                            label = "empty_to_chat_transition",
-                            modifier = Modifier.fillMaxSize(),
-                        ) { showingMessages ->
-                            if (!showingMessages) {
-                                val emptyModifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(top = topInset, bottom = bottomPadding)
-                                if (emptyContent != null) {
-                                    emptyContent(emptyModifier)
-                                } else {
-                                    EmptyChatState(
-                                        showDeskNotes = showEmptyDeskNotes,
-                                        quietDeskDispatches = quietDeskDispatches,
-                                        focusOverview = focusOverview,
-                                        proactiveCallbacks = proactiveCallbacks,
-                                        modifier = emptyModifier,
-                                    )
-                                }
+                                        targetScale = 0.94f,
+                                    ),
+                                ).using(SizeTransform(clip = false))
                             } else {
-                                // 仅对消息流作用域施加会话 key：切换历史会话时重建 LazyListState 与流式
-                                // Markdown 缓存；从首页草稿发送首条消息时外层 AnimatedContent 不被销毁。
-                                key(conversationCompositionKey) {
-                                    val initialScrollIndex = remember {
-                                        if (startsAtTopForProactive) {
-                                            0
-                                        } else {
-                                            visibleMessages.toTimelineEntries().size +
-                                                (if (proactiveLead != null && !hasEarlierMessages) 1 else 0)
-                                        }
+                                // 对话 -> 空态（新建对话）：消息轻淡退场，静案徽标与问候柔缓浮现。
+                                (fadeIn(
+                                    animationSpec = tween(
+                                        durationMillis = 260,
+                                        delayMillis = 40,
+                                        easing = EmptyChatContentEnterEasing,
+                                    ),
+                                ) + slideInVertically(
+                                    animationSpec = tween(
+                                        durationMillis = 280,
+                                        delayMillis = 40,
+                                        easing = EmptyChatContentEnterEasing,
+                                    ),
+                                    initialOffsetY = { emptyEnterDriftPx },
+                                ) + scaleIn(
+                                    animationSpec = tween(
+                                        durationMillis = 280,
+                                        delayMillis = 40,
+                                        easing = EmptyChatContentEnterEasing,
+                                    ),
+                                    initialScale = 0.95f,
+                                )).togetherWith(
+                                    fadeOut(
+                                        animationSpec = tween(
+                                            durationMillis = 160,
+                                            easing = FastOutLinearInEasing,
+                                        ),
+                                    ),
+                                ).using(SizeTransform(clip = false))
+                            }
+                        },
+                        label = "empty_to_chat_transition",
+                        modifier = Modifier.fillMaxSize(),
+                    ) { showingMessages ->
+                        if (!showingMessages) {
+                            val emptyModifier = Modifier
+                                .fillMaxSize()
+                                .padding(top = topInset, bottom = bottomPadding)
+                            if (emptyContent != null) {
+                                emptyContent(emptyModifier)
+                            } else {
+                                EmptyChatState(
+                                    showDeskNotes = showEmptyDeskNotes,
+                                    quietDeskDispatches = quietDeskDispatches,
+                                    focusOverview = focusOverview,
+                                    proactiveCallbacks = proactiveCallbacks,
+                                    modifier = emptyModifier,
+                                )
+                            }
+                        } else {
+                            // 仅对消息流作用域施加会话 key：切换历史会话时重建 LazyListState 与流式
+                            // Markdown 缓存；从首页草稿发送首条消息时外层 AnimatedContent 不被销毁。
+                            key(conversationCompositionKey) {
+                                val initialScrollIndex = remember {
+                                    if (startsAtTopForProactive) {
+                                        0
+                                    } else {
+                                        visibleMessages.toTimelineEntries().size +
+                                            (if (proactiveLead != null && !hasEarlierMessages) 1 else 0)
                                     }
-                                    val scrollState = rememberLazyListState(
-                                        initialFirstVisibleItemIndex = initialScrollIndex,
-                                    )
-                                    AgentConversationMessages(
-                                        visibleMessages = visibleMessages,
-                                        scrollState = scrollState,
-                                        isStreaming = isStreaming,
-                                        topInset = topInset,
-                                        bottomInset = bottomPadding,
-                                        keepBottomAnchored = keepBottomAnchored,
-                                        onBottomAnchorChanged = onBottomAnchorChanged,
-                                        onSuggestionClick = onSuggestionClick,
-                                        onRunTraceClick = onRunTraceClick,
-                                        onOpenBrowser = onOpenBrowser,
-                                        onEditMessage = onEditMessage,
-                                        onDeleteMessage = onDeleteMessage,
-                                        onQuoteReply = onQuoteReply,
-                                        onRegenerateMessage = onRegenerateMessage,
-                                        onBranchMessage = onBranchMessage,
-                                        onSelectReplyCandidate = onSelectReplyCandidate,
-                                        onEditGeneratedImage = onAttachImage,
-                                        messageActionsEnabled = !isStreaming && !isCompacting && messageEdit == null,
-                                        editTargetMessageId = messageEdit?.targetMessageId,
-                                        currentBrowserMessageId = currentBrowserMessageId,
-                                        hasEarlierMessages = hasEarlierMessages,
-                                        messageStartIndex = messageStartIndex,
-                                        historyLoadState = historyLoadState,
-                                        onLoadEarlierMessages = onLoadEarlierMessages,
-                                        onHistoryViewportChanged = onHistoryViewportChanged,
-                                        proactiveLead = proactiveLead,
-                                        proactiveCallbacks = proactiveCallbacks,
-                                        modifier = Modifier.fillMaxSize(),
-                                    )
                                 }
+                                val scrollState = rememberLazyListState(
+                                    initialFirstVisibleItemIndex = initialScrollIndex,
+                                )
+                                AgentConversationMessages(
+                                    visibleMessages = visibleMessages,
+                                    scrollState = scrollState,
+                                    isStreaming = isStreaming,
+                                    topInset = topInset,
+                                    bottomInset = bottomPadding,
+                                    keepBottomAnchored = keepBottomAnchored,
+                                    onBottomAnchorChanged = onBottomAnchorChanged,
+                                    onSuggestionClick = onSuggestionClick,
+                                    onRunTraceClick = onRunTraceClick,
+                                    onOpenBrowser = onOpenBrowser,
+                                    onEditMessage = onEditMessage,
+                                    onDeleteMessage = onDeleteMessage,
+                                    onQuoteReply = onQuoteReply,
+                                    onRegenerateMessage = onRegenerateMessage,
+                                    onBranchMessage = onBranchMessage,
+                                    onSelectReplyCandidate = onSelectReplyCandidate,
+                                    onEditGeneratedImage = onAttachImage,
+                                    messageActionsEnabled = !isStreaming && !isCompacting && messageEdit == null,
+                                    editTargetMessageId = messageEdit?.targetMessageId,
+                                    currentBrowserMessageId = currentBrowserMessageId,
+                                    hasEarlierMessages = hasEarlierMessages,
+                                    messageStartIndex = messageStartIndex,
+                                    historyLoadState = historyLoadState,
+                                    onLoadEarlierMessages = onLoadEarlierMessages,
+                                    onHistoryViewportChanged = onHistoryViewportChanged,
+                                    proactiveLead = proactiveLead,
+                                    proactiveCallbacks = proactiveCallbacks,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
                             }
                         }
                     }
                 }
+                }
+            }
         },
         overlayContent = {
             ComposerPopupOverlay(
