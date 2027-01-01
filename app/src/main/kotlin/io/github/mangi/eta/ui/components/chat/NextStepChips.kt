@@ -103,7 +103,7 @@ private fun NextStepChip(text: String, onClick: () -> Unit) {
             .semantics { role = Role.Button }
             .clickable(onClick = onClick)
             .widthIn(max = 248.dp)
-            .padding(horizontal = 12.dp, vertical = 7.dp),
+            .padding(horizontal = 8.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
@@ -112,7 +112,7 @@ private fun NextStepChip(text: String, onClick: () -> Unit) {
             modifier = Modifier.size(13.dp),
             tint = colors.primary,
         )
-        Spacer(modifier = Modifier.width(6.dp))
+        Spacer(modifier = Modifier.width(4.dp))
         Text(
             text = text,
             style = MiuixTheme.textStyles.footnote1.copy(
@@ -207,7 +207,7 @@ private fun NextStepLoadingChip() {
 
 /**
  * 单行自适应：按实测宽度依次收下放得下的预测项，放不下的跳过继续看后面的（可能更短）。
- * 「换一批」优先保留位置，整行始终在一屏内、无需横向滑动。
+ * 右侧刷新图标固定贴最右保留位置，预测胶囊从左排布；放不下的跳过看后面更短的，整行始终在一屏内。
  */
 @Composable
 private fun NextStepFittedRow(
@@ -219,15 +219,17 @@ private fun NextStepFittedRow(
 ) {
     SubcomposeLayout(modifier) { constraints ->
         val maxWidth = constraints.maxWidth
-        val gap = 8.dp.roundToPx()
+        val gap = 6.dp.roundToPx()
 
         if (refreshing) {
             val placeable = subcompose("loading") { NextStepLoadingChip() }
                 .first().measure(Constraints())
-            layout(maxWidth, placeable.height) { placeable.placeRelative(0, 0) }
+            layout(maxWidth, placeable.height) { placeable.placeRelative(maxWidth - placeable.width, 0) }
         } else {
             val refreshPlaceable = subcompose("refresh") { NextStepRefreshChip(onClick = onRefresh) }
                 .first().measure(Constraints())
+            // 刷新图标固定贴最右，预测可用宽度到「刷新图标左边界 - gap」为止。
+            val refreshLeft = (maxWidth - refreshPlaceable.width).coerceAtLeast(0)
 
             val kept = mutableListOf<androidx.compose.ui.layout.Placeable>()
             var used = 0
@@ -241,19 +243,15 @@ private fun NextStepFittedRow(
                 used = needed
             }
 
-            val showRefresh = used + gap + refreshPlaceable.width <= maxWidth
-            val totalWidth = if (showRefresh) used + gap + refreshPlaceable.width else used
             val height = kept.maxOfOrNull { it.height } ?: refreshPlaceable.height
 
-            layout(totalWidth.coerceIn(0, maxWidth), height) {
+            layout(maxWidth, height) {
                 var x = 0
                 kept.forEach { placeable ->
                     placeable.placeRelative(x, (height - placeable.height) / 2)
                     x += placeable.width + gap
                 }
-                if (showRefresh) {
-                    refreshPlaceable.placeRelative(x, (height - refreshPlaceable.height) / 2)
-                }
+                refreshPlaceable.placeRelative(refreshLeft, (height - refreshPlaceable.height) / 2)
             }
         }
     }

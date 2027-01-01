@@ -163,26 +163,14 @@ internal object NextStepPredictor {
         )
     }
 
+    /** 保持模型返回的先后顺序，只过滤超长项并去重后取前 limit 条。 */
     private fun normalize(items: List<String>, limit: Int = MAX_ITEMS): List<String> = items
         .asSequence()
         .map { it.replace("\n", " ").trim().trim('`', '"', '\'', '，', '。', ',', '.') }
         .filter { it.isNotEmpty() && it.length <= MAX_CHARS_PER_ITEM }
         .distinct()
-        // 按字数从少到多排列：先收短的，更容易在预算内凑出更多条。
-        .sortedBy { it.length }
-        // 按总字数预算累加，保证整行放得下；但至少保留够 MIN_ITEMS 条，不足时放宽预算，避免条数缩水。
-        .let { sorted ->
-            val picked = mutableListOf<String>()
-            var used = 0
-            for (item in sorted) {
-                if (picked.size >= limit.coerceIn(MIN_ITEMS, MAX_ITEMS)) break
-                // 预算只用于「够 MIN_ITEMS 条之后」的取舍；不足 MIN_ITEMS 条时放宽，避免条数不够。
-                if (used + item.length > TOTAL_CHARS_BUDGET && picked.size >= MIN_ITEMS) continue
-                picked += item
-                used += item.length
-            }
-            picked
-        }
+        .take(limit.coerceIn(MIN_ITEMS, MAX_ITEMS))
+        .toList()
 
     /** 供外层判断是否需要重新预测：只看「有没有新的助手完整回复」。 */
     internal fun latestAssistantId(messages: List<AgentChatMessageUi>): String? =
