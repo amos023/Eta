@@ -103,6 +103,12 @@ internal class ComposerImagePasteMenuProvider(
 
         val pasteLabel = stringResource(R.string.composer_paste_image)
         val colors = MiuixTheme.colorScheme
+        val statusBars = WindowInsets.statusBars
+        val navigationBars = WindowInsets.navigationBars
+        val ime = WindowInsets.ime
+        val edgeMarginDp = 12.dp
+        val aboveGapDp = 12.dp
+        val belowGapDp = 36.dp
         Layout(
             modifier = modifier,
             content = {
@@ -160,7 +166,7 @@ internal class ComposerImagePasteMenuProvider(
                 }
             },
         ) { measurables, constraints ->
-            val edgeMarginPx = 12.dp.roundToPx()
+            val edgeMarginPx = edgeMarginDp.roundToPx()
             val placeable = measurables.first().measure(
                 Constraints(maxWidth = (constraints.maxWidth - edgeMarginPx * 2).coerceAtLeast(0), maxHeight = constraints.maxHeight),
             )
@@ -168,9 +174,9 @@ internal class ComposerImagePasteMenuProvider(
             layout(viewportSize.width, viewportSize.height) {
                 val coords = anchorCoordinates()?.takeIf { it.isAttached } ?: return@layout
                 val selectionBounds = session.dataProvider.contentBounds(coords)
-                val safeTop = WindowInsets.statusBars.getTop(this) + edgeMarginPx
+                val safeTop = statusBars.getTop(this) + edgeMarginPx
                 val safeBottom = viewportSize.height -
-                    maxOf(WindowInsets.ime.getBottom(this), WindowInsets.navigationBars.getBottom(this)) - edgeMarginPx
+                    maxOf(ime.getBottom(this), navigationBars.getBottom(this)) - edgeMarginPx
                 val offset = calculateChatTextToolbarOffset(
                     selectionBounds = selectionBounds,
                     toolbarSize = androidx.compose.ui.unit.IntSize(placeable.width, placeable.height),
@@ -179,8 +185,8 @@ internal class ComposerImagePasteMenuProvider(
                     safeBottomPx = safeBottom,
                     safeStartPx = edgeMarginPx,
                     safeEndPx = viewportSize.width - edgeMarginPx,
-                    aboveGapPx = 12.dp.roundToPx(),
-                    belowGapPx = 36.dp.roundToPx(),
+                    aboveGapPx = aboveGapDp.roundToPx(),
+                    belowGapPx = belowGapDp.roundToPx(),
                 ) ?: return@layout
                 placeable.place(offset.x, offset.y)
             }
