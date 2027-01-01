@@ -572,10 +572,16 @@ internal class AgentAppState(
         }
     }
 
-    suspend fun exportBackup(output: OutputStream): EtaBackupSummary =
-        EtaBackupRepository.export(appContext, output)
+    suspend fun exportBackup(
+        output: OutputStream,
+        options: io.github.mangi.eta.data.model.BackupContentOptions = io.github.mangi.eta.data.model.BackupContentOptions.ALL,
+    ): EtaBackupSummary =
+        EtaBackupRepository.export(appContext, output, options)
 
-    suspend fun importBackup(input: InputStream): EtaBackupSummary {
+    suspend fun importBackup(
+        input: InputStream,
+        selected: io.github.mangi.eta.data.model.BackupContentOptions = io.github.mangi.eta.data.model.BackupContentOptions.ALL,
+    ): EtaBackupSummary {
         val locallyBusy = withContext(Dispatchers.Main.immediate) {
             branchingConversationId != null || runStore.hasActiveRuns || conversationsById.values.any { it.isStreaming }
         }
@@ -610,7 +616,7 @@ internal class AgentAppState(
             pendingPersistence?.join()
             return conversationLoadMutex.withLock {
                 try {
-                    val summary = EtaBackupRepository.import(appContext, input, onCommitted = { imported = true })
+                    val summary = EtaBackupRepository.import(appContext, input, selected = selected, onCommitted = { imported = true })
                     reloadConversationsAfterBackup()
                     reloaded = true
                     summary

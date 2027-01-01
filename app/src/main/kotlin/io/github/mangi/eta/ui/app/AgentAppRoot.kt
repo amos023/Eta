@@ -1002,8 +1002,8 @@ fun AgentAppRoot(
             DataBackupScreen(
                 context = context,
                 onBack = onPop,
-                onExport = agentState::exportBackup,
-                onImport = agentState::importBackup,
+                onExport = { output, options -> agentState.exportBackup(output, options) },
+                onImport = { input, options -> agentState.importBackup(input, options) },
             )
         }
         secondaryEntry<AppRoute.Memory>(swipeDismiss, showTopBarBackButton) {
