@@ -293,8 +293,6 @@ internal object AgentRuntimeWire {
         val operation: String = OP_CHAT,
         val rewriteTargetMessageId: String? = null,
         val optionsJson: String = "",
-        /** 主/支线模式：本轮的派活请求，JSON 形式 {"title":..,"task":..}；空串表示没有派活。 */
-        val branchDispatchJson: String = "",
     )
 
     data class EntryHandoff(
@@ -710,7 +708,6 @@ internal object AgentRuntimeWire {
         )
         putString(KEY_ERROR, error?.boundedText(MAX_DRAIN_CONTENT_CHARS))
         putString("options_json", optionsJson)
-        putString("branch_dispatch_json", branchDispatchJson)
         putString(
             KEY_TRANSCRIPT_JSON,
             if (compactForDrain) {
@@ -732,7 +729,6 @@ internal object AgentRuntimeWire {
             content = bundle.getString(KEY_CONTENT).orEmpty(),
             error = bundle.getString(KEY_ERROR),
             optionsJson = bundle.getString("options_json").orEmpty(),
-            branchDispatchJson = bundle.getString("branch_dispatch_json").orEmpty(),
             reasoningContent = bundle.getString(KEY_REASONING_CONTENT).orEmpty(),
             transcript = AgentConversationCodec.decodeTranscript(bundle.getString(KEY_TRANSCRIPT_JSON)),
         )

@@ -15,7 +15,6 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.supervisorScope
 import io.github.mangi.eta.agent.model.catalog.AgentOptionsToolCatalog
-import io.github.mangi.eta.agent.model.catalog.BranchLaneToolCatalog
 import org.json.JSONArray
 import org.json.JSONObject
 import io.github.mangi.eta.agent.model.format.AgentTraceFormatter
@@ -69,8 +68,6 @@ internal class AgentLoop(
         val stopReason: String = SubagentActivitySnapshot.STOP_COMPLETED,
         val sources: List<CitationSource> = emptyList(),
         val optionsJson: String = "",
-        /** 主/支线模式：本轮把任务派给了支线；非 null 时 UI 应插入支线卡片。 */
-        val branchDispatch: BranchLaneToolCatalog.Dispatch? = null,
     )
 
     private data class ToolOutcome(
@@ -435,24 +432,6 @@ internal class AgentLoop(
                         ),
                     )
                 }
-                // dispatch_to_branch：模型判断这件事该由支线去做，本轮直接结束并交回派活请求，
-                // 主线保持空闲，用户可以立刻继续对话。
-                val branchCall = toolCalls.firstOrNull { it.name == BranchLaneToolCatalog.DISPATCH }
-                if (branchCall != null) {
-                    val dispatch = BranchLaneToolCatalog.parsePayload(branchCall.argumentsJson)
-                    if (dispatch != null) {
-                        context.compact(final = true)
-                        onEvent(AgentEvent.RunFinished(round = round, contentChars = 0))
-                        return Result(
-                            content = "",
-                            reasoningContent = reasoningSnapshot(),
-                            stopReason = SubagentActivitySnapshot.STOP_COMPLETED,
-                            sources = CitationFormatter.merge(retainedTurnSources + fetchedWebSources, searchedWebSources),
-                            branchDispatch = dispatch,
-                        )
-                    }
-                }
-
                 // present_options 交回按钮参数：本轮带正文就直接收尾；只有思考+工具调用时先记住选项，
                 // 继续跑下一轮让模型补正文，最终 Result 仍带上 optionsJson，避免按钮数据丢失。
                 val roundOptionsJson = optionsPayloadOf(toolCalls)

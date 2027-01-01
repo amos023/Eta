@@ -104,7 +104,6 @@ import io.github.mangi.eta.ui.model.AgentMessageUi
 import io.github.mangi.eta.ui.model.ComposerSentMentionHighlightUi
 import io.github.mangi.eta.ui.model.ComposerSentSkillPillUi
 import io.github.mangi.eta.ui.model.RunTraceMessageUi
-import io.github.mangi.eta.ui.model.BranchLaneCardUi
 import io.github.mangi.eta.ui.model.SuggestionChipsMessageUi
 import io.github.mangi.eta.ui.model.SystemNoticeCode
 import io.github.mangi.eta.ui.model.SystemNoticeMessageUi
@@ -362,7 +361,6 @@ private fun WaitingResponseSpinner(
 internal fun ChatMessageItem(
     message: AgentChatMessageUi,
     onSuggestionClick: (String) -> Unit,
-    onBranchLaneOpen: (String) -> Unit = {},
     onRunTraceClick: () -> Unit,
     onOpenBrowser: () -> Unit,
     showBrowserShortcut: Boolean,
@@ -480,7 +478,6 @@ internal fun ChatMessageItem(
         }
         is ToolSummaryMessageUi -> ToolSummaryInline(message = message, modifier = modifier, compact = compact)
         is SuggestionChipsMessageUi -> SuggestionChipsRow(message = message, onSuggestionClick = onSuggestionClick, modifier = modifier)
-        is BranchLaneCardUi -> BranchLaneCard(card = message, onOpen = onBranchLaneOpen, modifier = modifier)
     }
 }
 

@@ -18,8 +18,6 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AccountTree
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -173,10 +171,9 @@ internal fun AgentChatInputBar(
     preserveFollowingMessages: Boolean,
     onReasoningEffortChange: (ReasoningEffort) -> Unit,
     nextStepPrompts: List<String> = emptyList(),
+    nextStepRefreshing: Boolean = false,
     onRefreshNextSteps: () -> Unit = {},
     onOpenImageGenSettings: () -> Unit = {},
-    dualLaneEnabled: Boolean = false,
-    onDispatchToBranchLane: (String) -> Unit = {},
     onCompactContext: () -> Unit,
     canCompactContext: Boolean,
     onSubmit: (String) -> Unit,
@@ -425,6 +422,7 @@ internal fun AgentChatInputBar(
 
         NextStepChips(
             prompts = nextStepPrompts,
+            refreshing = nextStepRefreshing,
             enabled = !isEditingMessage && !isStreaming && textFieldState.text.isBlank(),
             onPick = { prompt ->
                 textFieldState.setTextAndPlaceCursorAtEnd(prompt)
@@ -712,29 +710,6 @@ internal fun AgentChatInputBar(
                                     )
                                 }
                             }
-                        }
-
-                        // 双线模式：把当前草稿派给支线执行，主线继续对话。
-                        if (dualLaneEnabled && !isStreaming && textFieldState.text.isNotBlank()) {
-                            IconButton(
-                                onClick = {
-                                    val task = textFieldState.text.toString().trim()
-                                    if (task.isNotEmpty()) {
-                                        textFieldState.clearText()
-                                        onDispatchToBranchLane(task)
-                                    }
-                                },
-                                minWidth = ChatInputActionSize,
-                                minHeight = ChatInputActionSize,
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.AccountTree,
-                                    contentDescription = "派给支线执行",
-                                    modifier = Modifier.size(18.dp),
-                                    tint = MiuixTheme.colorScheme.primary,
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(2.dp))
                         }
 
                         val showPrimaryStop = isStreaming && !showStreamingSend

@@ -136,23 +136,6 @@ internal object RuntimeConfigRepository {
         return applyTitleGenerationSettings(base, settings)
     }
 
-    /** 主/支线双线设置。 */
-    fun dualLaneSettingsFlow() = SettingsDataStore.dualLaneSettingsFlow()
-
-    suspend fun setDualLaneSettings(settings: io.github.mangi.eta.data.model.DualLaneSettings) {
-        SettingsDataStore.setDualLaneSettings(settings)
-    }
-
-    /**
-     * 支线执行使用的模型配置：优先用支线自己指定的模型，未指定（跟随）时用会话模型。
-     * 支线要干活，工具能力保持开启，不做标题生成那样的降配。
-     */
-    suspend fun branchRuntimeConfigFor(conversationModelId: String? = null): AgentModelClient.ModelConfig? {
-        val settings = SettingsDataStore.dualLaneSettings()
-        val branchModelId = settings.resolvedBranchModelId
-        return runtimeConfigFor(branchModelId ?: conversationModelId)
-    }
-
     /**
      * 下一步预测用的轻量模型配置：复用标题生成的模型选择与降配逻辑，
      * 但不依赖「标题生成」开关本身是否开启。

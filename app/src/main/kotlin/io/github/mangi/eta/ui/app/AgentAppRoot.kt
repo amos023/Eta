@@ -727,9 +727,6 @@ fun AgentAppRoot(
         secondaryEntry<AppRoute.ConversationTitleSettings>(swipeDismiss, showTopBarBackButton) {
             ConversationTitleSettingsScreen(onBack = onPop)
         }
-        secondaryEntry<AppRoute.DualLaneSettings>(swipeDismiss, showTopBarBackButton) {
-            io.github.mangi.eta.ui.screens.settings.DualLaneSettingsScreen(onBack = onPop)
-        }
         secondaryEntry<AppRoute.AssistantOverlaySettings>(swipeDismiss, showTopBarBackButton) {
             AssistantOverlaySettingsScreen(onBack = onPop)
         }
@@ -1221,8 +1218,6 @@ fun AgentAppRoot(
                             AgentHomeAction.RetryConversationLoad -> agentState.retryConversationLoad()
                             is AgentHomeAction.ModelSelected -> agentState.selectModel(action.modelId)
                             is AgentHomeAction.SubmitMessage -> { requestExecutionNotifications(); agentState.sendCurrentMessage(action.text) }
-                            is AgentHomeAction.DispatchToBranchLane -> { requestExecutionNotifications(); agentState.dispatchToBranchLane(action.text) }
-                            is AgentHomeAction.OpenBranchLane -> agentState.selectConversation(action.conversationId)
                             is AgentHomeAction.InterruptAndSubmitMessage -> { requestExecutionNotifications(); agentState.interruptAndSendCurrentMessage(action.text) }
                             is AgentHomeAction.SteerQueuedMessage -> { requestExecutionNotifications(); agentState.steerQueuedMessage(action.id) }
                             is AgentHomeAction.RecallQueuedMessage -> agentState.recallQueuedMessage(action.id, action.currentDraftText)
@@ -1959,7 +1954,6 @@ internal fun AppRoute.isSettingsDetailRoute(): Boolean = when (this) {
     is AppRoute.ScheduledTaskEditor,
     AppRoute.Subagents,
     AppRoute.ConversationTitleSettings,
-    AppRoute.DualLaneSettings,
     AppRoute.AssistantOverlaySettings,
     AppRoute.Characters,
     is AppRoute.CharacterDetail,

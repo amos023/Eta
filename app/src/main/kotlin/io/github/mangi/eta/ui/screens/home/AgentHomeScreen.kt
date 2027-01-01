@@ -122,8 +122,6 @@ internal fun AgentHomeScreen(
                 onRunTraceClick = { onAction(AgentHomeAction.ExpandRunTrace) },
                 onOpenBrowser = { onAction(AgentHomeAction.OpenBrowser) },
                 onOpenImageGenSettings = { onAction(AgentHomeAction.OpenImageGenSettings) },
-                onDispatchToBranchLane = { text -> onAction(AgentHomeAction.DispatchToBranchLane(text)) },
-                onBranchLaneOpen = { branchId -> onAction(AgentHomeAction.OpenBranchLane(branchId)) },
                 onBrowserCompanionVisibilityChanged = onBrowserCompanionVisibilityChanged,
                 hasEarlierMessages = state.hasEarlierMessages,
                 messageStartIndex = state.messageStartIndex,

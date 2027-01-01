@@ -48,8 +48,6 @@ internal object Prefs {
         const val AGENT_DEFAULT_REASONING_EFFORT = "agent_default_reasoning_effort"
         const val AGENT_AUTO_COMPACTION_ENABLED = "agent_auto_compaction_enabled"
         const val AGENT_SUBAGENT_ENABLED = "agent_subagent_enabled"
-        /** 主/支线双线模式：开启后主线只陪聊，干活的任务派给独立会话里的支线。 */
-        const val AGENT_DUAL_LANE_ENABLED = "agent_dual_lane_enabled"
         const val AGENT_VIRTUAL_DISPLAY_ENABLED = "agent_virtual_display_enabled"
         const val AGENT_KEEP_SCREEN_ON_ENABLED = "agent_keep_screen_on_enabled"
         const val AGENT_THINKING_CHINESE_ENABLED = "agent_thinking_chinese_enabled"
@@ -73,7 +71,6 @@ internal object Prefs {
             AGENT_DEVICE_SENSITIVE_ACTION_TOOLS to true,
             AGENT_AUTO_COMPACTION_ENABLED to true,
             AGENT_SUBAGENT_ENABLED to true,
-            AGENT_DUAL_LANE_ENABLED to false,
             AGENT_VIRTUAL_DISPLAY_ENABLED to true,
             AGENT_KEEP_SCREEN_ON_ENABLED to true,
             AGENT_THINKING_CHINESE_ENABLED to true,
@@ -97,7 +94,6 @@ internal object Prefs {
             AGENT_MIND_ENABLED,
             AGENT_MIND_MULTI_SOURCE_ENABLED,
             AGENT_MIND_PROACTIVE_NOTIFICATIONS_ENABLED,
-            AGENT_DUAL_LANE_ENABLED,
         )
     }
 
@@ -198,12 +194,6 @@ internal object Prefs {
         val default = Keys.BOOLEAN_DEFAULTS[key] ?: true
         val preferences = if (key in Keys.LOCAL_AGENT_KEYS) localAgent ?: remote else remote
         return preferences?.getBoolean(key, default) ?: default
-    }
-
-    /** 写入一个本地布尔开关（仅影响 App 自身逻辑的开关使用）。 */
-    fun setEnabled(key: String, enabled: Boolean): Boolean {
-        val preferences = localAgent ?: return false
-        return runCatching { preferences.edit().putBoolean(key, enabled).commit() }.getOrDefault(false)
     }
 
     fun getString(key: String): String {

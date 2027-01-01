@@ -563,12 +563,6 @@ private fun SettingsPageContent(
                     history = enhancementHistory,
                 )
                 ArrowPreference(
-                    startAction = { SettingsEntryIcon(Icons.Rounded.AccountTree, SettingsIconColors.Blue) },
-                    title = stringResource(R.string.dual_lane_title),
-                    onClick = { onNavigate(AppRoute.DualLaneSettings) },
-                    holdDownState = selectedRoute.matchesSettingsEntry(AppRoute.DualLaneSettings),
-                )
-                ArrowPreference(
                     startAction = { SettingsEntryIcon(Icons.Rounded.AutoAwesome, SettingsIconColors.Blue) },
                     title = stringResource(R.string.conversation_title_settings_title),
                     onClick = { onNavigate(AppRoute.ConversationTitleSettings) },
@@ -1019,7 +1013,6 @@ private fun AppRoute.settingsMasterEntry(): AppRoute? = when (this) {
     -> AppRoute.ModelProviders
 
     AppRoute.ConversationTitleSettings -> AppRoute.ConversationTitleSettings
-    AppRoute.DualLaneSettings -> AppRoute.DualLaneSettings
     AppRoute.Memory -> AppRoute.Memory
     AppRoute.Skills -> AppRoute.Skills
 

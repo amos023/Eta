@@ -109,7 +109,6 @@ import io.github.mangi.eta.ui.markdown.StreamingMarkdownStateCache
 import io.github.mangi.eta.ui.components.chat.composer.ComposerOverflowDockLayout
 import io.github.mangi.eta.ui.components.chat.composer.ComposerPopupOverlay
 import io.github.mangi.eta.agent.prediction.NextStepPredictor
-import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.data.model.ConversationTitleSettings
 import io.github.mangi.eta.data.repository.RuntimeConfigRepository
 import io.github.mangi.eta.ui.model.AgentChatMessageUi
@@ -193,7 +192,6 @@ import androidx.compose.runtime.setValue
 internal fun AgentChatBody(
     messages: List<AgentChatMessageUi>,
     modelPickerState: AgentModelPickerUiState,
-    onDispatchToBranchLane: (String) -> Unit = {},
     isCompacting: Boolean,
     isBranching: Boolean,
     input: String,
@@ -234,7 +232,6 @@ internal fun AgentChatBody(
     onSelectReplyCandidate: (String, Int) -> Unit,
     onSuggestionClick: (String) -> Unit,
     onRunTraceClick: () -> Unit,
-    onBranchLaneOpen: (String) -> Unit = {},
     onOpenBrowser: () -> Unit,
     onOpenImageGenSettings: () -> Unit = {},
     onBrowserCompanionVisibilityChanged: (Boolean) -> Unit = {},
@@ -384,9 +381,10 @@ internal fun AgentChatBody(
     val nextStepSettings by RuntimeConfigRepository.conversationTitleSettingsFlow()
         .collectAsStateWithLifecycle(initialValue = ConversationTitleSettings())
     val nextStepEnabled = nextStepSettings.nextStepPredictionEnabled
-    val dualLaneEnabled = remember { Prefs.isEnabled(Prefs.Keys.AGENT_DUAL_LANE_ENABLED) }
     var nextStepPrompts by remember { mutableStateOf<List<String>>(emptyList()) }
     var nextStepRefreshToken by remember { mutableIntStateOf(0) }
+    // 手动「换一批」后到新结果返回之前的加载态，用于给出可见反馈。
+    var nextStepRefreshing by remember { mutableStateOf(false) }
     val nextStepKey = remember(visibleMessages, isStreaming) {
         if (isStreaming) null else NextStepPredictor.cacheKey(visibleMessages)
     }
@@ -401,6 +399,8 @@ internal fun AgentChatBody(
             throw cancelled
         } catch (_: Throwable) {
             emptyList()
+        } finally {
+            nextStepRefreshing = false
         }
     }
     SpeechPlaybackHost {
@@ -429,9 +429,13 @@ internal fun AgentChatBody(
                 contextUsage = contextUsage,
                 isStreaming = isStreaming,
                 nextStepPrompts = nextStepPrompts,
-                onRefreshNextSteps = { nextStepRefreshToken++ },
-                dualLaneEnabled = dualLaneEnabled,
-                onDispatchToBranchLane = onDispatchToBranchLane,
+                nextStepRefreshing = nextStepRefreshing,
+                onRefreshNextSteps = {
+                    if (!nextStepRefreshing) {
+                        nextStepRefreshing = true
+                        nextStepRefreshToken++
+                    }
+                },
                 reasoningEffort = reasoningEffort,
                 availableReasoningEfforts = availableReasoningEfforts,
                 pendingImages = pendingImages,
@@ -480,7 +484,6 @@ internal fun AgentChatBody(
                 onBranchMessage = onBranchMessage,
                 onSelectReplyCandidate = onSelectReplyCandidate,
                 onSuggestionClick = onSuggestionClick,
-                onBranchLaneOpen = onBranchLaneOpen,
                 onRunTraceClick = onRunTraceClick,
                 onOpenImageGenSettings = onOpenImageGenSettings,
                 onOpenBrowser = {
@@ -566,9 +569,8 @@ private fun AgentChatScaffold(
     contextUsage: AgentContextUsageUi,
     isStreaming: Boolean,
     nextStepPrompts: List<String> = emptyList(),
+    nextStepRefreshing: Boolean = false,
     onRefreshNextSteps: () -> Unit = {},
-    dualLaneEnabled: Boolean = false,
-    onDispatchToBranchLane: (String) -> Unit = {},
     reasoningEffort: ReasoningEffort,
     availableReasoningEfforts: List<ReasoningEffort>,
     pendingImages: List<PendingImageUi>,
@@ -608,7 +610,6 @@ private fun AgentChatScaffold(
     onSelectReplyCandidate: (String, Int) -> Unit,
     onSuggestionClick: (String) -> Unit,
     onRunTraceClick: () -> Unit,
-    onBranchLaneOpen: (String) -> Unit = {},
     onOpenBrowser: () -> Unit,
     onOpenImageGenSettings: () -> Unit = {},
     browserSession: AgentBrowserSession?,
@@ -672,9 +673,8 @@ private fun AgentChatScaffold(
                         isStreaming = isStreaming,
                         isStreamingReplyText = isStreamingReplyText,
                         nextStepPrompts = nextStepPrompts,
+                        nextStepRefreshing = nextStepRefreshing,
                         onRefreshNextSteps = onRefreshNextSteps,
-                        dualLaneEnabled = dualLaneEnabled,
-                        onDispatchToBranchLane = onDispatchToBranchLane,
                         reasoningEffort = reasoningEffort,
                         availableReasoningEfforts = availableReasoningEfforts,
                         pendingImages = pendingImages,
@@ -841,7 +841,6 @@ private fun AgentChatScaffold(
                                     keepBottomAnchored = keepBottomAnchored,
                                     onBottomAnchorChanged = onBottomAnchorChanged,
                                     onSuggestionClick = onSuggestionClick,
-                                    onBranchLaneOpen = onBranchLaneOpen,
                                     onRunTraceClick = onRunTraceClick,
                                     onOpenBrowser = onOpenBrowser,
                                     onEditMessage = onEditMessage,
@@ -904,7 +903,6 @@ internal fun AgentConversationMessages(
     onBranchMessage: (String) -> Unit = {},
     onSelectReplyCandidate: (String, Int) -> Unit = { _, _ -> },
     onEditGeneratedImage: ((String) -> Unit)? = null,
-    onBranchLaneOpen: (String) -> Unit = {},
     messageActionsEnabled: Boolean = false,
     editTargetMessageId: String? = null,
     currentBrowserMessageId: String? = null,
@@ -1288,7 +1286,6 @@ internal fun AgentConversationMessages(
                                     retainedStreamingState = (message as? AgentMessageUi)
                                         ?.let { streamingMarkdownStates[it.id] },
                                     onSuggestionClick = onSuggestionClick,
-                                    onBranchLaneOpen = onBranchLaneOpen,
                                     onRunTraceClick = onRunTraceClick,
                                     onOpenBrowser = onOpenBrowser,
                                     showBrowserShortcut = message is ToolActivityMessageUi &&
@@ -1665,9 +1662,8 @@ internal fun AgentChatBottomBar(
     isStreaming: Boolean,
     isStreamingReplyText: Boolean = false,
     nextStepPrompts: List<String> = emptyList(),
+    nextStepRefreshing: Boolean = false,
     onRefreshNextSteps: () -> Unit = {},
-    dualLaneEnabled: Boolean = false,
-    onDispatchToBranchLane: (String) -> Unit = {},
     reasoningEffort: ReasoningEffort,
     availableReasoningEfforts: List<ReasoningEffort>,
     pendingImages: List<PendingImageUi>,
@@ -1788,9 +1784,8 @@ internal fun AgentChatBottomBar(
                         hasMessages = hasMessages,
                         isStreaming = isStreaming,
                         nextStepPrompts = nextStepPrompts,
+                        nextStepRefreshing = nextStepRefreshing,
                         onOpenImageGenSettings = onOpenImageGenSettings,
-                        dualLaneEnabled = dualLaneEnabled,
-                        onDispatchToBranchLane = onDispatchToBranchLane,
                         onRefreshNextSteps = onRefreshNextSteps,
                         reasoningEffort = reasoningEffort,
                         availableReasoningEfforts = availableReasoningEfforts,

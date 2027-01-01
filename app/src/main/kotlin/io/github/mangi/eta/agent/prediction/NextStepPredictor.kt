@@ -31,19 +31,24 @@ internal object NextStepPredictor {
 
     private const val PREDICT_TIMEOUT_MS = 20_000L
     private const val MAX_TURNS = 4
+    /** 一行最多能排下的预测条数上限，实际条数由界面按宽度传入。 */
+    private const val MIN_ITEMS = 2
     private const val MAX_ITEMS = 3
     private const val MAX_CHARS_PER_ITEM = 12
+    /** 一行胶囊（含「换一批」）能容纳的预测文字总量，约 25 个汉字。 */
+    private const val TOTAL_CHARS_BUDGET = 25
 
     private val SYSTEM_PROMPT = """
-你是输入框的「下一步预测」引擎。根据给定的对话，预测用户接下来最可能想输入的 1~3 条极短指令。
+你是输入框的「下一步预测」引擎。根据给定的对话，预测用户接下来最可能想输入的极短指令。
 
 硬性要求：
-1. 每条**不超过 $MAX_CHARS_PER_ITEM 个汉字**，要像随手打字那样的短指令，例如「继续」「换方案」「补上测试」「看日志」「再跑一次」。
-2. 必须是用户会对助手说的祈使句或短语，不要寒暄、不要解释、不要完整句子、不要标点结尾。
-3. 紧扣上文正在做或刚做完的事；如果上一步失败或有遗漏，给出补齐它的短说法。
-4. 三条之间要有差异：分别偏向「继续推进」「查缺补漏」「换个方向」。
-5. 严禁输出与对话无关的通用问题，也不要输出「换一批」（界面已有这个按钮）。
-6. 只输出 JSON 数组，例如 ["继续","补上测试","换个方案"]，不要代码块、不要任何额外文字。
+1. 每条**不超过 $MAX_CHARS_PER_ITEM 个汉字**，像随手打字那样的短指令，例如「继续」「换方案」「补上测试」「看日志」。
+2. 所有候选的**字数总和不超过 $TOTAL_CHARS_BUDGET 个汉字**（含标点）。这是界面一行能放下的上限，超了就会被挤出屏幕。
+3. 必须输出 2 或 3 条：字数宽裕时给 3 条，偏紧时给 2 条；宁可每条写短一些，也要保证总数放得下。
+4. 必须是用户会对助手说的祈使句或短语，不要寒暄、不要解释、不要完整句子、不要标点结尾。
+5. 紧扣上文正在做或刚做完的事；若上一步失败或有遗漏，给出补齐它的短说法。
+6. 多条之间要有差异：分别偏向「继续推进」「查缺补漏」「换个方向」。不要输出「换一批」（界面已有该按钮）。
+7. 只输出 JSON 数组，例如 ["继续","补上测试","换个方案"]，不要代码块、不要任何额外文字。
 """.trimIndent()
 
     /**
@@ -128,7 +133,7 @@ internal object NextStepPredictor {
     }
 
     /** 兼容模型可能包 ```json、加前缀说明或返回对象的情况，尽量捞出字符串数组。 */
-    internal fun parsePredictions(raw: String): List<String> {
+    internal fun parsePredictions(raw: String, limit: Int = MAX_ITEMS): List<String> {
         val text = raw.trim()
         if (text.isEmpty()) return emptyList()
         val start = text.indexOf('[')
@@ -140,7 +145,7 @@ internal object NextStepPredictor {
             val item = array.optString(index).trim()
             if (item.isNotEmpty()) items += item
         }
-        return normalize(items)
+        return normalize(items, limit)
     }
 
     /** 模型返回的不是严格 JSON 时，按引号或换行兜底抽取。 */
@@ -149,7 +154,7 @@ internal object NextStepPredictor {
             .findAll(body)
             .map { it.groupValues[1].trim() }
             .toList()
-        if (quoted.isNotEmpty()) return normalize(quoted)
+        if (quoted.isNotEmpty()) return normalize(quoted, 3)
         return normalize(
             body.replace("[", "").replace("]", "")
                 .split('\n')
@@ -158,15 +163,25 @@ internal object NextStepPredictor {
         )
     }
 
-    private fun normalize(items: List<String>): List<String> = items
+    private fun normalize(items: List<String>, limit: Int): List<String> = items
         .asSequence()
         .map { it.replace("\n", " ").trim().trim('`', '"', '\'', '，', '。', ',', '.') }
         .filter { it.isNotEmpty() && it.length <= MAX_CHARS_PER_ITEM }
         .distinct()
-        // 按字数从少到多排列：短的在前，长的在后，排布时更容易凑满首行。
+        // 按字数从少到多排列：先收短的，更容易在预算内凑出更多条。
         .sortedBy { it.length }
-        .take(MAX_ITEMS)
-        .toList()
+        // 按总字数预算累加，保证整行放得下；但至少保留 2 条，只有 1 条时预测没有意义。
+        .let { sorted ->
+            val picked = mutableListOf<String>()
+            var used = 0
+            for (item in sorted) {
+                if (picked.size >= limit.coerceIn(MIN_ITEMS, MAX_ITEMS)) break
+                if (used + item.length > TOTAL_CHARS_BUDGET && picked.size >= MIN_ITEMS) continue
+                picked += item
+                used += item.length
+            }
+            picked
+        }
 
     /** 供外层判断是否需要重新预测：只看「有没有新的助手完整回复」。 */
     internal fun latestAssistantId(messages: List<AgentChatMessageUi>): String? =
