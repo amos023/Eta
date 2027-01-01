@@ -211,8 +211,8 @@ private fun NextStepLoadingChip() {
 
 
 /**
- * 单行自适应：先给「换一批」留位，再按顺序收下宽度放得下的预测项。
- * 放不下的直接不显示，保证整行始终在一屏内、无需横向滑动。
+ * 单行自适应：按实测宽度依次收下放得下的预测项，放不下的跳过继续看后面的（可能更短）。
+ * 「换一批」优先保留位置，整行始终在一屏内、无需横向滑动。
  */
 @Composable
 private fun NextStepFittedRow(
@@ -234,8 +234,6 @@ private fun NextStepFittedRow(
             val refreshPlaceable = subcompose("refresh") { NextStepRefreshChip(onClick = onRefresh) }
                 .first().measure(Constraints())
 
-            // 依次收下预测项：每加一条都要求「已用 + 间距 + 新条 + 间距 + 换一批」不超宽。
-            // 第一个放不下的位置就停止，后面的更宽更放不下。
             val kept = mutableListOf<androidx.compose.ui.layout.Placeable>()
             var used = 0
             for ((index, prompt) in prompts.withIndex()) {
@@ -243,7 +241,7 @@ private fun NextStepFittedRow(
                     NextStepChip(text = prompt, onClick = { onPick(prompt) })
                 }.first().measure(Constraints())
                 val needed = if (kept.isEmpty()) placeable.width else used + gap + placeable.width
-                if (needed + gap + refreshPlaceable.width > maxWidth) break
+                if (needed + gap + refreshPlaceable.width > maxWidth) continue
                 kept += placeable
                 used = needed
             }
