@@ -70,6 +70,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
@@ -83,6 +84,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import io.github.mangi.eta.R
 import io.github.mangi.eta.data.model.ReasoningEffort
 import io.github.mangi.eta.ui.components.localizedLabel
@@ -281,11 +283,23 @@ internal fun AgentChatInputBar(
             },
     ) {
         if (recognitionEnabled) SpeechInputFeedback(dictation, holdCancelling = holdCancelling)
+        // 长按关闭后本次清单不再挂回输入框上方；同会话新产生的清单消息 id 不同，会正常再显示。
+        var dismissedChecklistId by remember(conversationKey) { mutableStateOf<String?>(null) }
+        val visibleChecklist = taskChecklist?.takeUnless { it.first == dismissedChecklistId }
+        // 全部完成后保留 4 秒供确认结果，随后自动收起，不再一直占着输入框上方。
+        LaunchedEffect(visibleChecklist?.first, visibleChecklist?.second?.allCompleted) {
+            val pair = visibleChecklist
+            if (pair != null && pair.second.allCompleted) {
+                delay(4_000L)
+                dismissedChecklistId = pair.first
+            }
+        }
+
         // 退场动画期间保留最后一份清单内容，避免面板先变空再收起。
         val retainedChecklist = remember { mutableStateOf<Pair<String, io.github.mangi.eta.agent.model.catalog.TaskChecklistState>?>(null) }
-        if (taskChecklist != null) retainedChecklist.value = taskChecklist
+        if (visibleChecklist != null) retainedChecklist.value = visibleChecklist
         AnimatedVisibility(
-            visible = taskChecklist != null,
+            visible = visibleChecklist != null,
             enter = fadeIn(tween(170)) + expandVertically(
                 animationSpec = spring(
                     dampingRatio = Spring.DampingRatioNoBouncy,
@@ -301,10 +315,11 @@ internal fun AgentChatInputBar(
                 shrinkTowards = Alignment.Bottom,
             ),
         ) {
-            (taskChecklist ?: retainedChecklist.value)?.let { pair ->
+            (visibleChecklist ?: retainedChecklist.value)?.let { pair ->
                 AgentTaskChecklistDockCard(
                     checklist = pair.second,
                     isStreaming = isStreaming,
+                    onDismiss = { dismissedChecklistId = pair.first },
                     modifier = Modifier.padding(bottom = 8.dp),
                 )
             }
@@ -497,10 +512,16 @@ internal fun AgentChatInputBar(
                     )
                     .padding(horizontal = 10.dp, vertical = 8.dp),
             ) {
+                // 单行输入框的实测高度：占位 Text 与 BasicTextField 的字体度量略有差异，
+                // 若 minHeight 只写死 36.dp，首字输入时占位消失、单行 TextField 更高，外框就会跳动。
+                // 只在 lineCount <= 1 时记录并锁定为最小高度；多行时仍随 TextField 自然增高。
+                val density = LocalDensity.current
+                var singleLineHeightDp by remember { mutableStateOf(36.dp) }
+
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .defaultMinSize(minHeight = 36.dp)
+                        .defaultMinSize(minHeight = singleLineHeightDp)
                         .padding(horizontal = 6.dp, vertical = 5.dp),
                     contentAlignment = Alignment.TopStart,
                 ) {
@@ -571,7 +592,15 @@ internal fun AgentChatInputBar(
                         inputTransformation = composerInputTransformation,
                         outputTransformation = composerOutputTransformation,
                         scrollState = textScrollState,
-                        onTextLayout = { getResult -> textLayoutResult = getResult() },
+                        onTextLayout = { getResult ->
+                            val layout = getResult()
+                            textLayoutResult = layout
+                            if (layout != null && layout.lineCount <= 1) {
+                                val measured = with(density) { layout.size.height.toDp() }
+                                // 只向上收敛到稳定单行高度，不因软换行/字宽差异来回抖动。
+                                if (measured > singleLineHeightDp) singleLineHeightDp = measured
+                            }
+                        },
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Default),
                         textStyle = inputTextStyle.copy(color = MiuixTheme.colorScheme.onSurface),
                         cursorBrush = SolidColor(MiuixTheme.colorScheme.primary),

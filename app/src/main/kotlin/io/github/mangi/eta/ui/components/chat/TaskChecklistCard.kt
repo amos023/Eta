@@ -11,9 +11,11 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -176,11 +178,13 @@ internal fun TaskChecklistCard(
     }
 }
 
-/** 输入框上方的悬浮任务进度胶囊：左侧清单图标、单行文字、内联小进度条与折叠箭头。 */
+/** 输入框上方的悬浮任务进度胶囊：左侧清单图标、单行文字、内联小进度条与折叠箭头；长按关闭。 */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun AgentTaskChecklistDockCard(
     checklist: TaskChecklistState,
     isStreaming: Boolean,
+    onDismiss: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
@@ -238,7 +242,10 @@ internal fun AgentTaskChecklistDockCard(
                 .fillMaxWidth()
                 .height(40.dp)
                 .clip(RoundedCornerShape(ChecklistCornerRadius))
-                .clickable { expanded = !expanded }
+                .combinedClickable(
+                    onClick = { expanded = !expanded },
+                    onLongClick = onDismiss,
+                )
                 .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
