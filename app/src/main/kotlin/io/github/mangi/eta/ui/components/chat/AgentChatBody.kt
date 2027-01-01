@@ -374,6 +374,7 @@ internal fun AgentChatBody(
     }
 
     val chatTextMenuProvider = rememberChatTextContextMenuProvider(onQuoteReply)
+    val composerImagePasteMenuProvider = rememberComposerImagePasteMenuProvider(onAttachImage)
     var chatTextMenuRootCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null, policy = neverEqualPolicy()) }
 
     // 下一步预测：只在对话停下来后、按当前会话最新的助手完整回复触发一次，失败静默。
@@ -548,6 +549,10 @@ internal fun AgentChatBody(
                 anchorCoordinates = { chatTextMenuRootCoordinates },
                 modifier = Modifier.matchParentSize(),
             )
+            composerImagePasteMenuProvider.Overlay(
+                anchorCoordinates = { chatTextMenuRootCoordinates },
+                modifier = Modifier.matchParentSize(),
+            )
         }
     }
 }
@@ -659,6 +664,7 @@ private fun AgentChatScaffold(
                 bottomBar = {
                     val isStreamingReplyText = isStreaming && visibleMessages.lastOrNull() is AgentMessageUi
                     AgentChatBottomBar(
+                        composerImagePasteMenuProvider = composerImagePasteMenuProvider,
                         pendingQuotes = pendingQuotes,
                         onClearPendingQuote = onClearPendingQuote,
                         onRemovePendingQuote = onRemovePendingQuote,
@@ -716,6 +722,7 @@ private fun AgentChatScaffold(
             ) { innerPadding ->
                 CompositionLocalProvider(
                     LocalTextContextMenuToolbarProvider provides chatTextMenuProvider,
+                    LocalComposerImagePasteMenuProvider provides composerImagePasteMenuProvider,
                     LocalClipboard provides chatTextMenuProvider.copyCapture,
                     LocalClipboardManager provides chatTextMenuProvider.copyCapture,
                 ) {
@@ -1704,6 +1711,7 @@ internal fun AgentChatBottomBar(
     onOpenBrowser: () -> Unit = {},
     onOpenImageGenSettings: () -> Unit = {},
     placeholderOverride: String? = null,
+    composerImagePasteMenuProvider: ComposerImagePasteMenuProvider,
 ) {
     val surface = MiuixTheme.colorScheme.surface
     // 横向安全区统一由内层 horizontalCutoutPadding 按当前窗格归属侧消费，底部 Insets 仅取底边以避免三键横屏重复留白。
@@ -1771,6 +1779,7 @@ internal fun AgentChatBottomBar(
                         .windowInsetsPadding(bottomBarInsets)
                         .padding(top = 12.dp, start = 14.dp, end = 14.dp, bottom = 10.dp),
                 ) {
+                    CompositionLocalProvider(LocalComposerImagePasteMenuProvider provides composerImagePasteMenuProvider) {
                     AgentChatInputBar(
                         pendingQuotes = pendingQuotes,
                         onClearPendingQuote = onClearPendingQuote,
@@ -1820,6 +1829,7 @@ internal fun AgentChatBottomBar(
                         placeholderOverride = placeholderOverride,
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    }
                 }
             }
         }

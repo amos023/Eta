@@ -1247,7 +1247,8 @@
   <string name="mcp_delete_confirm">Delete %1$s? This cannot be undone.</string>
   <string name="mcp_read_only_tool">Read-only tool</string>
   <string name="mcp_may_modify_data">May modify data or call an external service</string>
-  <string name="data_backup_title">Data backup</string>
+    <string name="composer_paste_image">Paste image</string>
+<string name="data_backup_title">Data backup</string>
   <string name="data_backup_actions">Backup</string>
   <string name="data_backup_warning_title">Keep the backup file safe</string>
   <string name="data_backup_warning_summary">Includes chats, providers, and memories, along with API keys. Keep it safe.</string>

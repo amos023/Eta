@@ -1226,7 +1226,8 @@
   <string name="mcp_delete_confirm">刪除 %1$s？此操作無法復原。</string>
   <string name="mcp_read_only_tool">唯讀工具</string>
   <string name="mcp_may_modify_data">可能修改資料或存取外部服務</string>
-  <string name="data_backup_title">資料備份</string>
+    <string name="composer_paste_image">貼上圖片</string>
+<string name="data_backup_title">資料備份</string>
   <string name="data_backup_actions">備份</string>
   <string name="data_backup_warning_title">請妥善保管備份檔案</string>
   <string name="data_backup_warning_summary">包含對話、模型提供商與記憶，且含 API Key，請妥善保管。</string>
