@@ -11,8 +11,6 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,13 +19,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -76,26 +75,16 @@ internal fun NextStepChips(
         ),
         modifier = modifier,
     ) {
-        // 固定单行排列，不换行；超出屏幕宽度时左右滑动查看。
-        Row(
+        // 始终单行且不超出屏幕：按实测宽度收下放得下的预测项，「换一批」优先保留。
+        NextStepFittedRow(
+            prompts = prompts,
+            refreshing = refreshing,
+            onPick = onPick,
+            onRefresh = onRefresh,
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
                 .padding(bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (refreshing) {
-                // 加载态：占位胶囊 + 转圈，让「换一批」后有明确反馈。
-                NextStepLoadingChip()
-            } else {
-                prompts.forEach { prompt ->
-                    NextStepChip(text = prompt, onClick = { onPick(prompt) })
-                }
-                NextStepRefreshChip(onClick = onRefresh)
-            }
-            Spacer(modifier = Modifier.width(4.dp))
-        }
+        )
     }
 }
 
@@ -218,5 +207,63 @@ private fun NextStepLoadingChip() {
             color = colors.onSurfaceVariantSummary,
             maxLines = 1,
         )
+    }
+}
+
+
+/**
+ * 单行自适应：先给「换一批」留位，再按顺序收下宽度放得下的预测项。
+ * 放不下的直接不显示，保证整行始终在一屏内、无需横向滑动。
+ */
+@Composable
+private fun NextStepFittedRow(
+    prompts: List<String>,
+    refreshing: Boolean,
+    onPick: (String) -> Unit,
+    onRefresh: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    SubcomposeLayout(modifier) { constraints ->
+        val maxWidth = constraints.maxWidth
+        val gap = 8.dp.roundToPx()
+
+        if (refreshing) {
+            val placeable = subcompose("loading") { NextStepLoadingChip() }
+                .first().measure(Constraints())
+            layout(maxWidth, placeable.height) { placeable.placeRelative(0, 0) }
+            return@SubcomposeLayout
+        }
+
+        val refreshPlaceable = subcompose("refresh") { NextStepRefreshChip(onClick = onRefresh) }
+            .first().measure(Constraints())
+
+        // 依次收下预测项：每加一条都要求「已用 + 间距 + 新条 + 间距 + 换一批」不超宽。
+        // 第一个放不下的位置就停止，后面的更宽更放不下。
+        val kept = mutableListOf<androidx.compose.ui.layout.Placeable>()
+        var used = 0
+        for ((index, prompt) in prompts.withIndex()) {
+            val placeable = subcompose("p$index") {
+                NextStepChip(text = prompt, onClick = { onPick(prompt) })
+            }.first().measure(Constraints())
+            val needed = if (kept.isEmpty()) placeable.width else used + gap + placeable.width
+            if (needed + gap + refreshPlaceable.width > maxWidth) break
+            kept += placeable
+            used = needed
+        }
+
+        val showRefresh = used + gap + refreshPlaceable.width <= maxWidth
+        val totalWidth = if (showRefresh) used + gap + refreshPlaceable.width else used
+        val height = kept.maxOfOrNull { it.height } ?: refreshPlaceable.height
+
+        layout(totalWidth.coerceIn(0, maxWidth), height) {
+            var x = 0
+            kept.forEach { placeable ->
+                placeable.placeRelative(x, (height - placeable.height) / 2)
+                x += placeable.width + gap
+            }
+            if (showRefresh) {
+                refreshPlaceable.placeRelative(x, (height - refreshPlaceable.height) / 2)
+            }
+        }
     }
 }
