@@ -29,6 +29,9 @@ internal interface ConversationDao : ChunkedTextDao {
     @Query("SELECT project_id FROM conversations WHERE id = :conversationId")
     suspend fun conversationProjectId(conversationId: String): String?
 
+    @Query("SELECT title FROM conversations WHERE id = :conversationId")
+    suspend fun conversationTitle(conversationId: String): String?
+
     @Query("UPDATE conversations SET title = :title, updated_at = :updatedAt, is_pinned = :isPinned, project_id = :projectId WHERE id = :conversationId")
     suspend fun updateConversationTitle(
         conversationId: String,

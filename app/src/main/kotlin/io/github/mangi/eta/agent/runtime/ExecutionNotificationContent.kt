@@ -7,7 +7,7 @@ import io.github.mangi.eta.agent.overlay.localizedText
 
 /**
  * 执行通知的展示内容：
- * - Agent 运行（Live Update）：标题展示模型名（定时任务展示任务名），正文展示当前进展，胶囊只放状态词；
+ * - Agent 运行（Live Update）：标题展示会话名（定时任务展示任务名，查不到会话名时回退模型名），正文展示当前进展，胶囊只放状态词；
  *   不含用户提问原文，锁屏与亮屏展示一致。
  * - 后台终端命令（普通通知）：正文可能含命令内容，`public*` 字段用于锁屏脱敏。
  *

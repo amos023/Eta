@@ -43,6 +43,7 @@ import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.core.AppStrings
 import io.github.mangi.eta.core.safeLogType
+import io.github.mangi.eta.data.db.EtaDatabase
 import io.github.mangi.eta.data.repository.RuntimeConfigRepository
 import kotlin.concurrent.thread
 import kotlinx.coroutines.CoroutineScope
@@ -53,6 +54,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import io.github.mangi.eta.agent.runtime.archive.AgentExternalArchivePayload
 import io.github.mangi.eta.agent.runtime.archive.AgentRunArchiveStore
 import io.github.mangi.eta.agent.runtime.archive.AgentRuntimeResultStore
@@ -88,6 +90,11 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
     private var displayedRun: RuntimeRunRegistry.Run? = null
     private var screenWakeLock: PowerManager.WakeLock? = null
     private var localPrefsListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
+    // 流体云/Live Update 标题用的会话名缓存：按 runId 缓存本次运行的结果，每次新运行重查一次以反映最新会话名。
+    private var executionTitleCacheRunId: String = ""
+    private var executionTitleCacheValue: String = ""
+    private var executionTitleFetchJob: kotlinx.coroutines.Job? = null
+    private var executionTitleFetchKey: String = ""
 
     internal val overlayHost by lazy {
         AgentRuntimeOverlayHost(
@@ -1140,11 +1147,53 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
         )
     }
 
-    /** 定时任务用任务名；其余运行用当前模型名（优先显示名，回退模型 ID）。 */
+    /**
+     * 定时任务用任务名；其余运行优先用会话名（来自本地数据库，查不到时回退当前模型名）。
+     * 会话名为异步查询：尚未返回时先用模型名兜底，查到后若仍是当前目标运行则重新发布一次。
+     */
     private fun executionTaskTitle(request: AgentRuntimeWire.RunRequest): String {
         val scheduledName = scheduledRunContext(request)?.taskName?.let(::executionTaskSummary).orEmpty()
         if (scheduledName.isNotEmpty()) return scheduledName
+
+        val conversationId = executionConversationId(request)
+        if (conversationId.isNotEmpty()) {
+            if (executionTitleCacheRunId == request.runId && executionTitleCacheValue.isNotBlank()) {
+                return executionTitleCacheValue
+            }
+            requestConversationTitle(conversationId, request.runId)
+        }
         return executionModelLabel(request.config.modelDisplayName, request.config.model)
+    }
+
+    private fun executionConversationId(request: AgentRuntimeWire.RunRequest): String {
+        val handoff = request.handoff ?: return ""
+        return if (handoff.source == AgentRuntimeWire.AGENT_UI_HANDOFF_SOURCE) {
+            AgentUiHandoffPayload.from(handoff.payload).conversationId.trim()
+        } else {
+            ""
+        }
+    }
+
+    private fun requestConversationTitle(conversationId: String, runId: String) {
+        // 同一会话已有在跑的查询时直接复用，避免每次状态变化都起一次数据库查询。
+        if (executionTitleFetchKey == conversationId && executionTitleFetchJob?.isActive == true) return
+        executionTitleFetchKey = conversationId
+        executionTitleFetchJob = serviceScope.launch {
+            val title = runCatching {
+                withContext(Dispatchers.IO) {
+                    EtaDatabase.get(applicationContext).conversationDao().conversationTitle(conversationId)
+                }
+            }.getOrNull()
+                ?.let(::executionTaskSummary)
+                .orEmpty()
+            if (executionTitleFetchKey == conversationId) executionTitleFetchKey = ""
+            if (title.isNotEmpty()) {
+                executionTitleCacheRunId = runId
+                executionTitleCacheValue = title
+            }
+            // 查询期间目标运行可能已切换；publishExecutionState 内部只认当前 targetRun。
+            publishExecutionState()
+        }
     }
 
     private fun isSilentBackgroundRun(request: AgentRuntimeWire.RunRequest): Boolean =

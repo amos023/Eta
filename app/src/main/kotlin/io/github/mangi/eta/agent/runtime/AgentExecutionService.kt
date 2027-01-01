@@ -193,7 +193,7 @@ internal class AgentExecutionService : Service() {
             .setOngoing(true)
 
         when (content.kind) {
-            // Live Update 卡片保持极简（模型名 + 当前动作），不启用 Chronometer（ColorOS 开启后会用计时器独占正文槽位并忽略 contentText），
+            // Live Update 卡片保持极简（会话名 + 当前动作），不启用 Chronometer（ColorOS 开启后会用计时器独占正文槽位并忽略 contentText），
             // 也不放操作按钮，点按卡片直达对话，仅在状态变化时刷新。
             ExecutionNotificationContent.Kind.AGENT_RUN -> {
                 builder.setShowWhen(false)
