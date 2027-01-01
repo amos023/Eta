@@ -163,7 +163,7 @@ internal object NextStepPredictor {
         )
     }
 
-    private fun normalize(items: List<String>, limit: Int): List<String> = items
+    private fun normalize(items: List<String>, limit: Int = MAX_ITEMS): List<String> = items
         .asSequence()
         .map { it.replace("\n", " ").trim().trim('`', '"', '\'', '，', '。', ',', '.') }
         .filter { it.isNotEmpty() && it.length <= MAX_CHARS_PER_ITEM }
