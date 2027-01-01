@@ -799,15 +799,16 @@ internal fun ModelPickerSheetContent(
     val density = LocalDensity.current
     val sheetHeight = with(density) { LocalWindowInfo.current.containerSize.height.toDp() } * 0.68f
 
+    // 固定为屏高的 68%，不随内容多少伸缩（与上游原版一致）。
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(max = sheetHeight),
+            .height(sheetHeight),
     ) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(max = sheetHeight)
+            .height(sheetHeight)
             .navigationBarsPadding(),
     ) {
         InputField(
@@ -850,8 +851,9 @@ internal fun ModelPickerSheetContent(
         LazyColumn(
             state = listState,
             contentPadding = PaddingValues(top = 2.dp, bottom = 16.dp),
+            // 固定高度下让列表填满剩余空间，避免内容少时下方留白（与上游一致）。
             modifier = Modifier
-                .weight(1f, fill = false)
+                .weight(1f)
                 .fillMaxWidth(),
         ) {
             if (entries.isEmpty()) {
