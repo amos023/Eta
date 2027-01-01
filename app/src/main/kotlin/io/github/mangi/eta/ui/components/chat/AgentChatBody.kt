@@ -414,6 +414,7 @@ internal fun AgentChatBody(
             Row(modifier = Modifier.fillMaxSize()) {
             AgentChatScaffold(
                 chatTextMenuProvider = chatTextMenuProvider,
+                composerImagePasteMenuProvider = composerImagePasteMenuProvider,
                 pendingQuotes = pendingQuotes,
                 onClearPendingQuote = onClearPendingQuote,
                 onRemovePendingQuote = onRemovePendingQuote,
@@ -561,6 +562,7 @@ internal fun AgentChatBody(
 @OptIn(ExperimentalLayoutApi::class)
 private fun AgentChatScaffold(
     chatTextMenuProvider: ChatTextContextMenuProvider,
+    composerImagePasteMenuProvider: ComposerImagePasteMenuProvider,
     conversationKey: String?,
     conversationCompositionKey: String,
     startsAtTopForProactive: Boolean,
@@ -722,7 +724,6 @@ private fun AgentChatScaffold(
             ) { innerPadding ->
                 CompositionLocalProvider(
                     LocalTextContextMenuToolbarProvider provides chatTextMenuProvider,
-                    LocalComposerImagePasteMenuProvider provides composerImagePasteMenuProvider,
                     LocalClipboard provides chatTextMenuProvider.copyCapture,
                     LocalClipboardManager provides chatTextMenuProvider.copyCapture,
                 ) {
