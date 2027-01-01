@@ -265,16 +265,17 @@ internal fun DataBackupScreen(
                             busy = true
                             val temp = File(context.cacheDir, "webdav_restore_${System.currentTimeMillis()}.json")
                             try {
-                                if (!persistWebDavIfNeeded()) return@finally
-                                WebDavClient.downloadToFile(
-                                    webDavConfig,
-                                    WebDavSettingsRepository.password(context),
-                                    remote,
-                                    temp,
-                                )
-                                val input = temp.inputStream()
-                                val summary = input.use { onImport(it, options) }
-                                toast(summaryText(summary, imported = true), false)
+                                if (persistWebDavIfNeeded()) {
+                                    WebDavClient.downloadToFile(
+                                        webDavConfig,
+                                        WebDavSettingsRepository.password(context),
+                                        remote,
+                                        temp,
+                                    )
+                                    val input = temp.inputStream()
+                                    val summary = input.use { onImport(it, options) }
+                                    toast(summaryText(summary, imported = true), false)
+                                }
                             } catch (throwable: Throwable) {
                                 showFailure(throwable)
                             } finally {

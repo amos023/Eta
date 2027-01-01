@@ -399,7 +399,7 @@ internal object EtaBackupRepository {
      * - 文件里的 sections 为该备份包含的类别（旧备份 sections == null 视为全含）；
      * - 与用户勾选的 selected 取交集；文件里根本没有的类别不会因为用户勾选就清空本机数据。
      */
-    private fun resolveTargetSections(fileSections: List<String>?, selected: BackupContentOptions): BackupContentOptions {
+    private fun resolveTargetSections(fileSections: List<String>?, selected: BackupContentOptions): BackupContentOptions? {
         val fileOptions = if (fileSections == null) {
             BackupContentOptions.ALL
         } else {
@@ -416,9 +416,9 @@ internal object EtaBackupRepository {
         ).takeIf { it.anySelected }
     }
 
-    private suspend fun existingAvatarPaths(context: Context): Map<String, String?> {
+    private suspend fun existingAvatarPaths(context: Context): Map<String, String> {
         val dao = EtaDatabase.get(context).characterDao()
-        return dao.characters().associate { it.id to it.avatarPath }
+        return dao.characters().mapNotNull { row -> row.avatarPath?.let { row.id to it } }.toMap()
     }
 
     private suspend fun <T> exportRows(load: suspend (Int) -> List<T>, write: suspend (T) -> Unit) {
