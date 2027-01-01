@@ -304,6 +304,30 @@ internal fun AgentChatInputBar(
                 onInputBarHeightChanged?.invoke(size.height)
             },
     ) {
+        // 添加的图片附件始终保持在输入框上方所有浮动组件（任务清单、排队消息等）的最顶部。
+        AnimatedVisibility(
+            visible = pendingImages.isNotEmpty(),
+            enter = fadeIn(tween(180)) + expandVertically(
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMediumLow,
+                ),
+                expandFrom = Alignment.Bottom,
+            ),
+            exit = fadeOut(tween(120)) + shrinkVertically(
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMedium,
+                ),
+                shrinkTowards = Alignment.Bottom,
+            ),
+        ) {
+            PendingImageStrip(
+                images = pendingImages,
+                onRemoveImage = onRemoveImage,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+        }
         if (recognitionEnabled) SpeechInputFeedback(dictation, holdCancelling = holdCancelling)
         // 长按关闭后本次清单不再挂回输入框上方；同会话新产生的清单消息 id 不同，会正常再显示。
         var dismissedChecklistId by remember(conversationKey) { mutableStateOf<String?>(null) }
@@ -390,29 +414,6 @@ internal fun AgentChatInputBar(
             )
         }
 
-        AnimatedVisibility(
-            visible = pendingImages.isNotEmpty(),
-            enter = fadeIn(tween(180)) + expandVertically(
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMediumLow,
-                ),
-                expandFrom = Alignment.Bottom,
-            ),
-            exit = fadeOut(tween(120)) + shrinkVertically(
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMedium,
-                ),
-                shrinkTowards = Alignment.Bottom,
-            ),
-        ) {
-            PendingImageStrip(
-                images = pendingImages,
-                onRemoveImage = onRemoveImage,
-                modifier = Modifier.padding(bottom = 8.dp),
-            )
-        }
 
         AnimatedVisibility(
             visible = isEditingMessage,

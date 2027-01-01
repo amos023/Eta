@@ -335,10 +335,11 @@ internal object RemoteModelFetcher {
 
     internal val IMAGE_GENERATION_MODEL_ID_MARKERS = listOf(
         "dall-e", "gpt-image", "flux", "stable-diffusion", "sdxl",
-        "wanx", "cogview", "kolors", "seedream", "hidream",
+        "wanx", "cogview", "kolors", "seedream", "seededit", "hidream",
         "image-generation", "text-to-image", "txt2img", "imagen",
         "qwen-image", "doubao-seedream", "midjourney", "nijijourney",
         "z-image", "nano-banana", "image",
+        "ideogram", "recraft", "pixart", "auraflow", "playground",
     )
 
     /**

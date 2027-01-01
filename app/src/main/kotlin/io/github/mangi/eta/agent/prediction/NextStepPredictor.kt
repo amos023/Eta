@@ -34,7 +34,7 @@ internal object NextStepPredictor {
     /** 预测固定输出三条；一行放不下时界面再按实测宽度裁剪。 */
     private const val MIN_ITEMS = 3
     private const val MAX_ITEMS = 3
-    private const val MAX_CHARS_PER_ITEM = 20
+    private const val MAX_CHARS_PER_ITEM = 15
     /** prompt 里给模型的总字数参考上限（仅软提示，代码端不按总量裁剪），界面端会按实际宽度裁剪。 */
     private const val TOTAL_CHARS_BUDGET = 60
 
