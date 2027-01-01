@@ -11,6 +11,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -126,10 +127,14 @@ private fun NextStepChip(text: String, onClick: () -> Unit) {
     }
 }
 
+/**
+ * 只保留刷新图标：省下的宽度让给预测文案，避免「换一批」三个字挤占同一条胶囊行。
+ * 无障碍名称仍为「换一批」。
+ */
 @Composable
 private fun NextStepRefreshChip(onClick: () -> Unit) {
     val colors = MiuixTheme.colorScheme
-    Row(
+    Box(
         modifier = Modifier
             .clip(RoundedCornerShape(14.dp))
             .background(colors.surfaceContainer)
@@ -140,24 +145,14 @@ private fun NextStepRefreshChip(onClick: () -> Unit) {
             )
             .semantics { role = Role.Button }
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(horizontal = 9.dp, vertical = 7.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Icon(
             painter = rememberSymbolPainter(MiuixIcons.Symbol.Refresh),
-            contentDescription = null,
-            modifier = Modifier.size(13.dp),
+            contentDescription = "换一批",
+            modifier = Modifier.size(14.dp),
             tint = colors.onSurfaceVariantSummary,
-        )
-        Spacer(modifier = Modifier.width(6.dp))
-        Text(
-            text = "换一批",
-            style = MiuixTheme.textStyles.footnote1.copy(
-                fontSize = 12.5.sp,
-                lineHeight = 16.sp,
-            ),
-            color = colors.onSurfaceVariantSummary,
-            maxLines = 1,
         )
     }
 }
