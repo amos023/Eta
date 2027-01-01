@@ -257,11 +257,21 @@ internal fun extractOpenablePaths(
         .filter { path -> path.substringAfterLast('/').contains('.') }
         .distinct()
         .toList()
-    val existing = candidates.filter { path ->
-        val file = if (context != null) File(resolveWorkspaceHostPath(context, path)) else File(path)
-        runCatching { file.exists() }.getOrDefault(false)
+    // 按解析后的宿主真实路径去重：/workspace/... 与 /storage/... 可能指向同一文件，
+    // 同时优先保留非 /workspace 的宿主路径用于打开与长按复制。
+    val byHostPath = linkedMapOf<String, String>()
+    for (path in candidates) {
+        val hostPath = if (context != null) resolveWorkspaceHostPath(context, path) else path
+        val exists = runCatching { File(hostPath).exists() }.getOrDefault(false)
+        if (!exists) continue
+        val existingDisplay = byHostPath[hostPath]
+        val preferNew = path.startsWith("/storage/") || path.startsWith("/sdcard/")
+        val currentIsWorkspace = existingDisplay?.startsWith("/workspace/") == true
+        if (existingDisplay == null || (preferNew && currentIsWorkspace)) {
+            byHostPath[hostPath] = path
+        }
     }
-    return existing
+    return byHostPath.values.toList()
 }
 
 /** 按扩展名挑一个能一眼认出的图标。 */
