@@ -39,7 +39,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -62,9 +61,16 @@ internal class ComposerImagePasteMenuProvider(
     private val onAttachImage: (String) -> Unit,
 ) : TextContextMenuProvider {
     private val mutatorMutex = MutatorMutex()
+    /** 最近一次用户手指按下时间；非主动触摸触发的菜单（如截图返回后系统自弹）直接忽略。 */
+    @Volatile var lastUserPressAt: Long = 0L
     private var activeSession by mutableStateOf<Session?>(null)
 
     override suspend fun showTextContextMenu(dataProvider: TextContextMenuDataProvider) {
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - lastUserPressAt > 1000L) {
+            // 非用户刚按过屏幕而触发的菜单（截图返回、切后台回来、光标焦点自动恢复等），不弹出。
+            return
+        }
         val session = Session(dataProvider)
         mutatorMutex.mutate {
             try {
@@ -121,46 +127,33 @@ internal class ComposerImagePasteMenuProvider(
                     horizontalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     entries.forEach { entry ->
-                        when (entry) {
-                            is ComposerMenuEntry.Item -> {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .semantics { role = Role.Button }
-                                        .clickable { with(entry.item) { session.onClick() } }
-                                        .padding(horizontal = 11.dp, vertical = 6.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        text = entry.item.label,
-                                        style = MiuixTheme.textStyles.body2.copy(fontSize = 13.5.sp, lineHeight = 16.sp),
-                                        color = colors.onSurface,
-                                        maxLines = 1,
-                                    )
-                                }
-                            }
-                            is ComposerMenuEntry.PasteImages -> {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .semantics { role = Role.Button }
-                                        .clickable {
+                        val label = when (entry) {
+                            is ComposerMenuEntry.Item -> entry.item.label
+                            is ComposerMenuEntry.PasteImages -> pasteLabel
+                        }
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .semantics { role = Role.Button }
+                                .clickable {
+                                    when (entry) {
+                                        is ComposerMenuEntry.Item -> with(entry.item) { session.onClick() }
+                                        is ComposerMenuEntry.PasteImages -> {
                                             val uris = imageUris
                                             session.close()
                                             uris.forEach { uri -> onAttachImage(uri.toString()) }
                                         }
-                                        .padding(horizontal = 11.dp, vertical = 6.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        text = if (entry.label == "paste") pasteLabel else entry.label,
-                                        style = MiuixTheme.textStyles.body2.copy(fontSize = 13.5.sp, lineHeight = 16.sp),
-                                        color = colors.primary,
-                                        fontWeight = FontWeight.Medium,
-                                        maxLines = 1,
-                                    )
+                                    }
                                 }
-                            }
+                                .padding(horizontal = 11.dp, vertical = 6.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = label,
+                                style = MiuixTheme.textStyles.body2.copy(fontSize = 13.5.sp, lineHeight = 16.sp),
+                                color = colors.onSurface,
+                                maxLines = 1,
+                            )
                         }
                     }
                 }
@@ -195,7 +188,7 @@ internal class ComposerImagePasteMenuProvider(
 
     private sealed interface ComposerMenuEntry {
         data class Item(val item: TextContextMenuItem) : ComposerMenuEntry
-        data class PasteImages(val label: String) : ComposerMenuEntry
+        data class PasteImages(val originalLabel: String) : ComposerMenuEntry
     }
 
     private fun buildEntries(components: List<androidx.compose.foundation.text.contextmenu.data.TextContextMenuComponent>, hasImages: Boolean): List<ComposerMenuEntry> {
@@ -208,15 +201,14 @@ internal class ComposerImagePasteMenuProvider(
             if (component is TextContextMenuItem) {
                 val isPaste = isPasteLabel(component.label)
                 if (!pasteReplaced && isPaste) {
-                    // 标记 "paste" 时使用本地化的「粘贴图片」文案，也可以直接沿用原标签
-                    out += ComposerMenuEntry.PasteImages("paste")
+                    out += ComposerMenuEntry.PasteImages(component.label)
                     pasteReplaced = true
                 } else {
                     out += ComposerMenuEntry.Item(component)
                 }
             }
         }
-        if (!pasteReplaced) out.add(0, ComposerMenuEntry.PasteImages("paste"))
+        if (!pasteReplaced) out.add(0, ComposerMenuEntry.PasteImages(""))
         return out
     }
 

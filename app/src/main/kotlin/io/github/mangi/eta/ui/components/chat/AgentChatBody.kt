@@ -409,7 +409,10 @@ internal fun AgentChatBody(
         Box(
             modifier = modifier
                 .fillMaxSize()
-                .onGloballyPositioned { chatTextMenuRootCoordinates = it },
+                .onGloballyPositioned { chatTextMenuRootCoordinates = it }
+                .onPointerEvent(PointerEventType.Press, pass = PointerEventPass.Initial) {
+                    composerImagePasteMenuProvider.lastUserPressAt = android.os.SystemClock.uptimeMillis()
+                },
         ) {
             Row(modifier = Modifier.fillMaxSize()) {
             AgentChatScaffold(
