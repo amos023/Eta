@@ -16,7 +16,7 @@ internal enum class ImageGenBackend(val wireValue: String) {
 
     companion object {
         fun fromWireValue(value: String?): ImageGenBackend =
-            entries.firstOrNull { it.wireValue.equals(value?.trim(), ignoreCase = true) } ?: GEMINI
+            entries.firstOrNull { it.wireValue.equals(value?.trim(), ignoreCase = true) } ?: OPENAI_COMPATIBLE
     }
 }
 
@@ -342,7 +342,7 @@ internal data class SiliconFlowImageConfig(
 @Serializable
 internal data class ImageGenSettings(
     val enabled: Boolean = false,
-    val backend: ImageGenBackend = ImageGenBackend.GEMINI,
+    val backend: ImageGenBackend = ImageGenBackend.OPENAI_COMPATIBLE,
     val defaultAspectRatio: ImageGenAspectRatio = ImageGenAspectRatio.AUTO,
     val defaultResolution: ImageGenResolution = ImageGenResolution.R_1K,
     val gemini: GeminiImageConfig = GeminiImageConfig(),

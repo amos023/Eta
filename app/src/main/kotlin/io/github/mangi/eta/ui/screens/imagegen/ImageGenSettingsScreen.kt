@@ -146,13 +146,22 @@ internal fun ImageGenSettingsScreen(
                 saveImmediately = true,
             )
         }
-        val nextSettings = when (backend) {
-            ImageGenBackend.GEMINI -> settings.copy(gemini = settings.gemini.copy(linkedProviderId = id))
-            ImageGenBackend.OPENAI_COMPATIBLE -> settings.copy(openAi = settings.openAi.copy(linkedProviderId = id))
-            ImageGenBackend.XAI -> settings.copy(xai = settings.xai.copy(linkedProviderId = id))
-            ImageGenBackend.DOUBAO -> settings.copy(doubao = settings.doubao.copy(linkedProviderId = id))
-            ImageGenBackend.QWEN -> settings.copy(qwen = settings.qwen.copy(linkedProviderId = id))
-            ImageGenBackend.SILICONFLOW -> settings.copy(siliconFlow = settings.siliconFlow.copy(linkedProviderId = id))
+        val candidates = modelCandidatesForLink(backend, id, linkedOptions)
+        val normalizedModel = if (currentModel.trim() in candidates) currentModel else candidates.first()
+        customModelSelected = false
+        val nextSettings = withModel(
+            when (backend) {
+                ImageGenBackend.GEMINI -> settings.copy(gemini = settings.gemini.copy(linkedProviderId = id))
+                ImageGenBackend.OPENAI_COMPATIBLE -> settings.copy(openAi = settings.openAi.copy(linkedProviderId = id))
+                ImageGenBackend.XAI -> settings.copy(xai = settings.xai.copy(linkedProviderId = id))
+                ImageGenBackend.DOUBAO -> settings.copy(doubao = settings.doubao.copy(linkedProviderId = id))
+                ImageGenBackend.QWEN -> settings.copy(qwen = settings.qwen.copy(linkedProviderId = id))
+                ImageGenBackend.SILICONFLOW -> settings.copy(siliconFlow = settings.siliconFlow.copy(linkedProviderId = id))
+            },
+            normalizedModel,
+        ).let { s ->
+            val cap = ImageGenModelCapability.resolve(backend, normalizedModel)
+            s.copy(defaultResolution = cap.clampResolution(s.defaultResolution))
         }
         store.edit(nextSettings, saveImmediately = true)
     }
@@ -239,7 +248,8 @@ internal fun ImageGenSettingsScreen(
     val modelField = key(backend) { rememberDraftTextFieldState(currentModel) { onModelChange(it, false) } }
     val apiKeyField = key(backend) { rememberDraftTextFieldState(currentApiKey, onApiKeyChange) }
 
-    val linkedProviderForModels = linkedOptions.firstOrNull { it.id == currentLinkId }
+    // 模型列表来源与运行时生效的关联服务商保持一致：自动匹配取第一个有 Key 的供应商，独立填写/无匹配供应商用预设列表。
+    val linkedProviderForModels = resolvedLink?.takeIf { currentApiKey.isBlank() && it.imageModels.isNotEmpty() }
     val useProviderModels = linkedProviderForModels != null
     val providerModelList = linkedProviderForModels?.imageModels.orEmpty()
     val customModelText = stringResource(R.string.imagegen_preset_custom_model)
@@ -250,14 +260,9 @@ internal fun ImageGenSettingsScreen(
             preset.labelRes?.let { stringResource(it) } ?: preset.rawLabel
         } + customModelText
     }
+    // 不再默认落在「自定义」：只有用户手动点选「自定义」项时才展开自定义模型输入。
     var customModelSelected by remember(backend, currentLinkId) {
-        mutableStateOf(
-            if (useProviderModels) {
-                currentModel.trim() !in providerModelList
-            } else {
-                presets.none { it.id == currentModel.trim() }
-            },
-        )
+        mutableStateOf(false)
     }
     LaunchedEffect(currentModel, providerModelList, presets, useProviderModels) {
         val inList = if (useProviderModels) {
@@ -265,14 +270,26 @@ internal fun ImageGenSettingsScreen(
         } else {
             presets.any { it.id == currentModel.trim() }
         }
-        if (inList) customModelSelected = false
+        if (inList) {
+            customModelSelected = false
+        } else if (!customModelSelected) {
+            val fallback = if (useProviderModels) providerModelList.firstOrNull() else presets.firstOrNull()?.id
+            if (fallback != null) onModelChange(fallback, true)
+        }
     }
-    val selectedPresetIndex = if (customModelSelected) {
+    val inCandidateList = if (useProviderModels) {
+        currentModel.trim() in providerModelList
+    } else {
+        presets.any { it.id == currentModel.trim() }
+    }
+    // 当前模型已在候选列表中、或正在输入自定义 ID 时展示对应项；
+    // 切换供应商后若旧自定义 ID 已不在列表中，直接落回第一个候选模型（不默认停在「自定义」）。
+    val selectedPresetIndex = if (customModelSelected && (inCandidateList || currentModel.trim().isNotEmpty())) {
         presetLabels.lastIndex
     } else if (useProviderModels) {
-        providerModelList.indexOf(currentModel.trim()).let { if (it >= 0) it else presetLabels.lastIndex }
+        providerModelList.indexOf(currentModel.trim()).let { if (it >= 0) it else 0 }
     } else {
-        presets.indexOfFirst { it.id == currentModel.trim() }.let { if (it >= 0) it else presetLabels.lastIndex }
+        presets.indexOfFirst { it.id == currentModel.trim() }.let { if (it >= 0) it else 0 }
     }
     val onSelectPreset: (Int) -> Unit = { idx ->
         if (useProviderModels) {
@@ -293,7 +310,7 @@ internal fun ImageGenSettingsScreen(
             }
         }
     }
-    val showConnectionCard = !usingLinkedProvider || customModelSelected || selectedPresetIndex == presetLabels.lastIndex
+    val showConnectionCard = !usingLinkedProvider || customModelSelected
 
     val gallerySummary = if (store.galleryCount > 0) {
         pluralStringResource(
@@ -365,7 +382,7 @@ internal fun ImageGenSettingsScreen(
                         selectedIndex = backendList.indexOf(backend).coerceAtLeast(0),
                         onSelectedIndexChange = { idx ->
                             val nextBackend = backendList[idx]
-                            val nextModel = when (nextBackend) {
+                            val rawModel = when (nextBackend) {
                                 ImageGenBackend.GEMINI -> settings.gemini.model
                                 ImageGenBackend.OPENAI_COMPATIBLE -> settings.openAi.model
                                 ImageGenBackend.XAI -> settings.xai.model
@@ -373,14 +390,23 @@ internal fun ImageGenSettingsScreen(
                                 ImageGenBackend.QWEN -> settings.qwen.model
                                 ImageGenBackend.SILICONFLOW -> settings.siliconFlow.model
                             }
+                            val nextLinkId = when (nextBackend) {
+                                ImageGenBackend.GEMINI -> settings.gemini.linkedProviderId
+                                ImageGenBackend.OPENAI_COMPATIBLE -> settings.openAi.linkedProviderId
+                                ImageGenBackend.XAI -> settings.xai.linkedProviderId
+                                ImageGenBackend.DOUBAO -> settings.doubao.linkedProviderId
+                                ImageGenBackend.QWEN -> settings.qwen.linkedProviderId
+                                ImageGenBackend.SILICONFLOW -> settings.siliconFlow.linkedProviderId
+                            }
+                            val nextCandidates = modelCandidatesForLink(nextBackend, nextLinkId, store.linkedProviders[nextBackend].orEmpty())
+                            val nextModel = if (rawModel.trim() in nextCandidates) rawModel else nextCandidates.first()
                             val nextCap = ImageGenModelCapability.resolve(nextBackend, nextModel)
-                            store.edit(
-                                settings.copy(
-                                    backend = nextBackend,
-                                    defaultResolution = nextCap.clampResolution(settings.defaultResolution),
-                                ),
-                                saveImmediately = true,
+                            customModelSelected = false
+                            val withBackend = settings.copy(
+                                backend = nextBackend,
+                                defaultResolution = nextCap.clampResolution(settings.defaultResolution),
                             )
+                            store.edit(withModel(withBackend, nextModel), saveImmediately = true)
                         },
                         backdrop = currentGlassOverlayBackdrop(),
                     )
@@ -777,4 +803,35 @@ private fun ImageGenFeedbackBlock(
             }
         }
     }
+}
+
+
+private fun withModel(settings: ImageGenSettings, modelId: String): ImageGenSettings = when (settings.backend) {
+    ImageGenBackend.GEMINI -> settings.copy(gemini = settings.gemini.copy(model = modelId))
+    ImageGenBackend.OPENAI_COMPATIBLE -> settings.copy(openAi = settings.openAi.copy(model = modelId))
+    ImageGenBackend.XAI -> settings.copy(xai = settings.xai.copy(model = modelId))
+    ImageGenBackend.DOUBAO -> settings.copy(doubao = settings.doubao.copy(model = modelId))
+    ImageGenBackend.QWEN -> settings.copy(qwen = settings.qwen.copy(model = modelId))
+    ImageGenBackend.SILICONFLOW -> settings.copy(siliconFlow = settings.siliconFlow.copy(model = modelId))
+}
+
+/**
+ * 指定关联来源下用于默认落点的模型候选列表（与模型下拉列表一一对应，不含「自定义」项）：
+ * - 选定具体供应商时用该供应商的生图模型列表；为空时退回预设；
+ * - 「自动匹配」取第一个带 Key 的供应商模型列表（无则预设）；
+ * - 「独立填写」用当前渠道预设。
+ */
+private fun modelCandidatesForLink(
+    backend: ImageGenBackend,
+    linkId: String,
+    linkedOptions: List<io.github.mangi.eta.data.repository.LinkedImageProviderOption>,
+): List<String> {
+    val presets = ImageGenModelPresets.forBackend(backend).map { it.id }
+    val selected = when {
+        linkId == ImageGenSettings.STANDALONE_LINK_ID -> null
+        linkId.isNotBlank() -> linkedOptions.firstOrNull { it.id == linkId }
+        else -> linkedOptions.firstOrNull { it.hasApiKey }
+    }
+    val providerModels = selected?.imageModels.orEmpty()
+    return providerModels.ifEmpty { presets }
 }

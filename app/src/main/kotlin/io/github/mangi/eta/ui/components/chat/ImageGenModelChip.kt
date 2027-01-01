@@ -17,6 +17,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,16 +68,16 @@ internal fun ImageGenModelChip(
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
-    var settings by remember { mutableStateOf<ImageGenSettings?>(null) }
-    var choices by remember { mutableStateOf<List<ImageGenModelChoice>>(emptyList()) }
-    LaunchedEffect(Unit) {
-        val loaded = runCatching { SettingsDataStore.imageGenSettings() }.getOrNull()
-        settings = loaded
-        if (loaded != null) {
-            choices = runCatching { loadModelChoices(loaded) }.getOrDefault(emptyList())
-        }
+    // 直接订阅设置流：设置页改开关、改提供商或改模型后，输入框图标与弹窗立即同步，无需切后台重进。
+    val current by ImageGenSettingsRepository.settingsFlow()
+        .collectAsStateWithLifecycle(initialValue = runCatching { SettingsDataStore.imageGenSettings() }.getOrNull())
+    val settingsSnapshot = current
+    var choices by remember(settingsSnapshot) { mutableStateOf<List<ImageGenModelChoice>>(emptyList()) }
+    LaunchedEffect(settingsSnapshot) {
+        val loaded = settingsSnapshot ?: return@LaunchedEffect
+        choices = runCatching { loadModelChoices(loaded) }.getOrDefault(emptyList())
     }
-    val current = settings ?: return
+    val current: ImageGenSettings = settingsSnapshot ?: return
     val generatorOn = current.enabled
     val currentModel = remember(current) { current.currentModel() }
 
@@ -169,33 +170,7 @@ internal fun ImageGenModelChip(
                     }
                 },
             ) {
-                // 上半区：模型选择。
-                choices.forEach { choice ->
-                    GlassPopupItem(
-                        text = choice.label,
-                        selected = choice.id == currentModel,
-                        enabled = generatorOn,
-                        onClick = {
-                            if (!generatorOn) return@GlassPopupItem
-                            showPopup = false
-                            if (choice.id == currentModel) return@GlassPopupItem
-                            scope.launch {
-                                val latest = runCatching { SettingsDataStore.imageGenSettings() }
-                                    .getOrNull() ?: return@launch
-                                val next = latest.withModel(choice.id)
-                                runCatching { ImageGenSettingsRepository.save(next) }
-                                settings = next
-                            }
-                        },
-                    )
-                }
-                // 分隔：模型区与操作区不混在一起。
-                HorizontalDivider(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                    thickness = 0.5.dp,
-                    color = MiuixTheme.colorScheme.outline.copy(alpha = 0.35f),
-                )
-                // 下半区：开关与跳转。
+                // 顶部固定：生图开关与设置入口（关闭生图时只显示这两项，不再展示模型列表）。
                 GlassPopupItem(
                     text = if (generatorOn) "关闭生图" else "开启生图",
                     selected = false,
@@ -206,7 +181,6 @@ internal fun ImageGenModelChip(
                                 .getOrNull() ?: return@launch
                             val next = latest.copy(enabled = !latest.enabled)
                             runCatching { ImageGenSettingsRepository.save(next) }
-                            settings = next
                         }
                     },
                 )
@@ -218,6 +192,32 @@ internal fun ImageGenModelChip(
                         onOpenSettings()
                     },
                 )
+                // 仅在生图已开启时展示分隔线与模型列表，模型项放在操作项下方。
+                if (generatorOn) {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        thickness = 0.5.dp,
+                        color = MiuixTheme.colorScheme.outline.copy(alpha = 0.35f),
+                    )
+                    choices.forEach { choice ->
+                        GlassPopupItem(
+                            text = choice.label,
+                            selected = choice.id == currentModel,
+                            enabled = generatorOn,
+                            onClick = {
+                                if (!generatorOn) return@GlassPopupItem
+                                showPopup = false
+                                if (choice.id == currentModel) return@GlassPopupItem
+                                scope.launch {
+                                    val latest = runCatching { SettingsDataStore.imageGenSettings() }
+                                        .getOrNull() ?: return@launch
+                                    val next = latest.withModel(choice.id)
+                                    runCatching { ImageGenSettingsRepository.save(next) }
+                                }
+                            },
+                        )
+                    }
+                }
             }
         }
     }
@@ -227,16 +227,20 @@ internal fun ImageGenModelChip(
 private suspend fun loadModelChoices(settings: ImageGenSettings): List<ImageGenModelChoice> {
     val backend = settings.backend
     val linkedId = settings.linkedProviderId()
-    val linked = runCatching { ImageGenSettingsRepository.availableLinkedProviders(backend) }
+    val options = runCatching { ImageGenSettingsRepository.availableLinkedProviders(backend) }
         .getOrDefault(emptyList())
-        .firstOrNull { it.id == linkedId }
-    val base = if (linked != null) {
+    val linked = when {
+        linkedId == ImageGenSettings.STANDALONE_LINK_ID -> null
+        linkedId.isNotBlank() -> options.firstOrNull { it.id == linkedId }
+        else -> options.firstOrNull { it.hasApiKey }
+    }?.takeIf { it.imageModels.isNotEmpty() }
+    // 与设置页的模型下拉保持同一来源：关联了有生图模型的服务商时用其模型列表，否则用当前渠道预设；
+    // 不把不在列表中的自定义模型 ID 额外插进来。
+    return if (linked != null) {
         linked.imageModels.map { ImageGenModelChoice(it, it) }
     } else {
         ImageGenModelPresets.forBackend(backend).map { ImageGenModelChoice(it.id, it.label) }
     }
-    val current = settings.currentModel()
-    return if (base.any { it.id == current }) base else listOf(ImageGenModelChoice(current, current)) + base
 }
 
 /** 当前后端生效的模型 ID。 */
