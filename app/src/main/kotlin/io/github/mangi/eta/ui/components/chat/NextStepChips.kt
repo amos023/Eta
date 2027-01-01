@@ -37,7 +37,6 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import top.yukonga.miuix.kmp.basic.Icon
@@ -231,38 +230,37 @@ private fun NextStepFittedRow(
             val placeable = subcompose("loading") { NextStepLoadingChip() }
                 .first().measure(Constraints())
             layout(maxWidth, placeable.height) { placeable.placeRelative(0, 0) }
-            return@SubcomposeLayout
-        }
+        } else {
+            val refreshPlaceable = subcompose("refresh") { NextStepRefreshChip(onClick = onRefresh) }
+                .first().measure(Constraints())
 
-        val refreshPlaceable = subcompose("refresh") { NextStepRefreshChip(onClick = onRefresh) }
-            .first().measure(Constraints())
-
-        // 依次收下预测项：每加一条都要求「已用 + 间距 + 新条 + 间距 + 换一批」不超宽。
-        // 第一个放不下的位置就停止，后面的更宽更放不下。
-        val kept = mutableListOf<androidx.compose.ui.layout.Placeable>()
-        var used = 0
-        for ((index, prompt) in prompts.withIndex()) {
-            val placeable = subcompose("p$index") {
-                NextStepChip(text = prompt, onClick = { onPick(prompt) })
-            }.first().measure(Constraints())
-            val needed = if (kept.isEmpty()) placeable.width else used + gap + placeable.width
-            if (needed + gap + refreshPlaceable.width > maxWidth) break
-            kept += placeable
-            used = needed
-        }
-
-        val showRefresh = used + gap + refreshPlaceable.width <= maxWidth
-        val totalWidth = if (showRefresh) used + gap + refreshPlaceable.width else used
-        val height = kept.maxOfOrNull { it.height } ?: refreshPlaceable.height
-
-        layout(totalWidth.coerceIn(0, maxWidth), height) {
-            var x = 0
-            kept.forEach { placeable ->
-                placeable.placeRelative(x, (height - placeable.height) / 2)
-                x += placeable.width + gap
+            // 依次收下预测项：每加一条都要求「已用 + 间距 + 新条 + 间距 + 换一批」不超宽。
+            // 第一个放不下的位置就停止，后面的更宽更放不下。
+            val kept = mutableListOf<androidx.compose.ui.layout.Placeable>()
+            var used = 0
+            for ((index, prompt) in prompts.withIndex()) {
+                val placeable = subcompose("p$index") {
+                    NextStepChip(text = prompt, onClick = { onPick(prompt) })
+                }.first().measure(Constraints())
+                val needed = if (kept.isEmpty()) placeable.width else used + gap + placeable.width
+                if (needed + gap + refreshPlaceable.width > maxWidth) break
+                kept += placeable
+                used = needed
             }
-            if (showRefresh) {
-                refreshPlaceable.placeRelative(x, (height - refreshPlaceable.height) / 2)
+
+            val showRefresh = used + gap + refreshPlaceable.width <= maxWidth
+            val totalWidth = if (showRefresh) used + gap + refreshPlaceable.width else used
+            val height = kept.maxOfOrNull { it.height } ?: refreshPlaceable.height
+
+            layout(totalWidth.coerceIn(0, maxWidth), height) {
+                var x = 0
+                kept.forEach { placeable ->
+                    placeable.placeRelative(x, (height - placeable.height) / 2)
+                    x += placeable.width + gap
+                }
+                if (showRefresh) {
+                    refreshPlaceable.placeRelative(x, (height - refreshPlaceable.height) / 2)
+                }
             }
         }
     }
