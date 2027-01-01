@@ -69,15 +69,14 @@ internal fun ImageGenModelChip(
 ) {
     val scope = rememberCoroutineScope()
     // 直接订阅设置流：设置页改开关、改提供商或改模型后，输入框图标与弹窗立即同步，无需切后台重进。
-    val current by ImageGenSettingsRepository.settingsFlow()
-        .collectAsStateWithLifecycle(initialValue = runCatching { SettingsDataStore.imageGenSettings() }.getOrNull())
-    val settingsSnapshot = current
-    var choices by remember(settingsSnapshot) { mutableStateOf<List<ImageGenModelChoice>>(emptyList()) }
-    LaunchedEffect(settingsSnapshot) {
-        val loaded = settingsSnapshot ?: return@LaunchedEffect
+    val settingsFlowValue by ImageGenSettingsRepository.settingsFlow()
+        .collectAsStateWithLifecycle(initialValue = null)
+    var choices by remember(settingsFlowValue) { mutableStateOf<List<ImageGenModelChoice>>(emptyList()) }
+    LaunchedEffect(settingsFlowValue) {
+        val loaded = settingsFlowValue ?: return@LaunchedEffect
         choices = runCatching { loadModelChoices(loaded) }.getOrDefault(emptyList())
     }
-    val current: ImageGenSettings = settingsSnapshot ?: return
+    val current: ImageGenSettings = settingsFlowValue ?: return
     val generatorOn = current.enabled
     val currentModel = remember(current) { current.currentModel() }
 

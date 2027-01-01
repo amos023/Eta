@@ -106,6 +106,20 @@ internal fun ImageGenSettingsScreen(
     val currentApiKey = store.currentApiKey(backend)
     val usingLinkedProvider = resolvedLink != null && resolvedLink.hasApiKey && currentApiKey.isBlank()
 
+    val currentModel = when (backend) {
+        ImageGenBackend.GEMINI -> settings.gemini.model
+        ImageGenBackend.OPENAI_COMPATIBLE -> settings.openAi.model
+        ImageGenBackend.XAI -> settings.xai.model
+        ImageGenBackend.DOUBAO -> settings.doubao.model
+        ImageGenBackend.QWEN -> settings.qwen.model
+        ImageGenBackend.SILICONFLOW -> settings.siliconFlow.model
+    }
+
+    // 不再默认落在「自定义」：只有用户手动点选「自定义」项时才展开自定义模型输入。
+    var customModelSelected by remember(backend, currentLinkId) {
+        mutableStateOf(false)
+    }
+
     val linkChoiceIds = remember(linkedOptions, backend) {
         buildList {
             if (backend != ImageGenBackend.DOUBAO) add("")
@@ -188,14 +202,6 @@ internal fun ImageGenSettingsScreen(
         add(DropdownEntry(listOf(linkDropdownItem(linkChoiceLabels.lastIndex))))
     }
 
-    val currentModel = when (backend) {
-        ImageGenBackend.GEMINI -> settings.gemini.model
-        ImageGenBackend.OPENAI_COMPATIBLE -> settings.openAi.model
-        ImageGenBackend.XAI -> settings.xai.model
-        ImageGenBackend.DOUBAO -> settings.doubao.model
-        ImageGenBackend.QWEN -> settings.qwen.model
-        ImageGenBackend.SILICONFLOW -> settings.siliconFlow.model
-    }
     val effectiveBaseUrlForCapability = when {
         usingLinkedProvider -> resolvedLink.baseUrl
         backend == ImageGenBackend.OPENAI_COMPATIBLE -> settings.openAi.baseUrl
@@ -259,10 +265,6 @@ internal fun ImageGenSettingsScreen(
         presets.map { preset ->
             preset.labelRes?.let { stringResource(it) } ?: preset.rawLabel
         } + customModelText
-    }
-    // 不再默认落在「自定义」：只有用户手动点选「自定义」项时才展开自定义模型输入。
-    var customModelSelected by remember(backend, currentLinkId) {
-        mutableStateOf(false)
     }
     LaunchedEffect(currentModel, providerModelList, presets, useProviderModels) {
         val inList = if (useProviderModels) {
