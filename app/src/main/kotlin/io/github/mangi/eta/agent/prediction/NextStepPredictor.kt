@@ -35,16 +35,16 @@ internal object NextStepPredictor {
     private const val MIN_ITEMS = 2
     private const val MAX_ITEMS = 3
     private const val MAX_CHARS_PER_ITEM = 12
-    /** 一行胶囊（含「换一批」）能容纳的预测文字总量，约 25 个汉字。 */
-    private const val TOTAL_CHARS_BUDGET = 25
+    /** 一行胶囊（含「换一批」）大致能容纳的预测文字总量；略放宽，让模型更容易凑够 2~3 条，界面端会按实际宽度裁剪。 */
+    private const val TOTAL_CHARS_BUDGET = 30
 
     private val SYSTEM_PROMPT = """
 你是输入框的「下一步预测」引擎。根据给定的对话，预测用户接下来最可能想输入的极短指令。
 
 硬性要求：
 1. 每条**不超过 $MAX_CHARS_PER_ITEM 个汉字**，像随手打字那样的短指令，例如「继续」「换方案」「补上测试」「看日志」。
-2. 所有候选的**字数总和不超过 $TOTAL_CHARS_BUDGET 个汉字**（含标点）。这是界面一行能放下的上限，超了就会被挤出屏幕。
-3. 输出 2~3 条：字数宽裕时给 3 条，偏紧时给 2 条；宁可每条写短一些，也要保证总数放得下。
+2. 所有候选的**字数总和尽量控制在 $TOTAL_CHARS_BUDGET 个汉字**以内（含标点）。宁可每条更短，也要先把 2~3 条凑齐。
+3. **必须输出 2~3 条，条数优先于长度**：放不下就把每条改短，而不是减少条数。理想是「继续」「补上测试」「换个方案」这种 2~4 字的水平。
 4. 必须是用户会对助手说的祈使句或短语，不要寒暄、不要解释、不要完整句子、不要标点结尾。
 5. 紧扣上文正在做或刚做完的事；若上一步失败或有遗漏，给出补齐它的短说法。
 6. 多条之间要有差异：分别偏向「继续推进」「查缺补漏」「换个方向」。不要输出「换一批」（界面已有该按钮）。
@@ -176,6 +176,7 @@ internal object NextStepPredictor {
             var used = 0
             for (item in sorted) {
                 if (picked.size >= limit.coerceIn(MIN_ITEMS, MAX_ITEMS)) break
+                // 预算只用于「够 2 条之后」的取舍；不足 2 条时放宽，避免只剩一条。
                 if (used + item.length > TOTAL_CHARS_BUDGET && picked.size >= MIN_ITEMS) continue
                 picked += item
                 used += item.length
