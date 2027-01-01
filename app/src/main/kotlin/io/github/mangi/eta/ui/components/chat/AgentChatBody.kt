@@ -78,9 +78,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.LayerOutsets
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.onPointerEvent
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
@@ -413,8 +414,11 @@ internal fun AgentChatBody(
             modifier = modifier
                 .fillMaxSize()
                 .onGloballyPositioned { chatTextMenuRootCoordinates = it }
-                .onPointerEvent(PointerEventType.Press, pass = PointerEventPass.Initial) {
-                    composerImagePasteMenuProvider.lastUserPressAt = android.os.SystemClock.uptimeMillis()
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        composerImagePasteMenuProvider.lastUserPressAt = android.os.SystemClock.uptimeMillis()
+                    }
                 },
         ) {
             Row(modifier = Modifier.fillMaxSize()) {
