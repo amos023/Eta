@@ -25,17 +25,17 @@ import org.json.JSONArray
  *
  * - 直连 [AgentProviderClient.complete]，用途固定为 [ProviderRequestPurpose.TITLE_GENERATION]（无工具 Schema 税）；
  * - 只送最近几轮对话的纯文本摘要，不送工具记录、不送思考内容，控制 token 与延迟；
- * - 输出严格 JSON 数组，固定 2 条短指令；任何异常都退回空列表，不打断主流程。
+ * - 输出严格 JSON 数组，固定 3 条短指令；任何异常都退回空列表，不打断主流程。
  */
 internal object NextStepPredictor {
 
     private const val PREDICT_TIMEOUT_MS = 20_000L
     private const val MAX_TURNS = 4
-    /** 预测固定输出两条；一行放不下时界面再按实测宽度裁剪。 */
-    private const val MIN_ITEMS = 2
-    private const val MAX_ITEMS = 2
+    /** 预测固定输出三条；一行放不下时界面再按实测宽度裁剪。 */
+    private const val MIN_ITEMS = 3
+    private const val MAX_ITEMS = 3
     private const val MAX_CHARS_PER_ITEM = 12
-    /** 一行胶囊（含「换一批」）大致能容纳的预测文字总量；略放宽，让模型更容易凑够 2 条，界面端会按实际宽度裁剪。 */
+    /** 一行胶囊（含「换一批」）大致能容纳的预测文字总量；略放宽，让模型更容易凑够 3 条，界面端会按实际宽度裁剪。 */
     private const val TOTAL_CHARS_BUDGET = 30
 
     private val SYSTEM_PROMPT = """
@@ -43,12 +43,12 @@ internal object NextStepPredictor {
 
 硬性要求：
 1. 每条**不超过 $MAX_CHARS_PER_ITEM 个汉字**，像随手打字那样的短指令，例如「继续」「换方案」「补上测试」「看日志」。
-2. 所有候选的**字数总和尽量控制在 $TOTAL_CHARS_BUDGET 个汉字**以内（含标点）。宁可每条更短，也要保证两条都给出。
-3. **必须恰好输出 2 条**：放不下就把每条改短，而不是减少条数。理想是「继续」「补上测试」这种 2~6 字的水平。
+2. 所有候选的**字数总和尽量控制在 $TOTAL_CHARS_BUDGET 个汉字**以内（含标点）。宁可每条更短，也要保证三条都给出。
+3. **必须恰好输出 3 条**：放不下就把每条改短，而不是减少条数。理想是「继续」「补上测试」「换个方案」这种 2~4 字的水平。
 4. 必须是用户会对助手说的祈使句或短语，不要寒暄、不要解释、不要完整句子、不要标点结尾。
 5. 紧扣上文正在做或刚做完的事；若上一步失败或有遗漏，给出补齐它的短说法。
 6. 多条之间要有差异：分别偏向「继续推进」「查缺补漏」「换个方向」。不要输出「换一批」（界面已有该按钮）。
-7. 只输出 JSON 数组，例如 ["继续","补上测试"]，不要代码块、不要任何额外文字。
+7. 只输出 JSON 数组，例如 ["继续","补上测试","换个方案"]，不要代码块、不要任何额外文字。
 """.trimIndent()
 
     /**
@@ -170,13 +170,13 @@ internal object NextStepPredictor {
         .distinct()
         // 按字数从少到多排列：先收短的，更容易在预算内凑出更多条。
         .sortedBy { it.length }
-        // 按总字数预算累加，保证整行放得下；但至少保留 2 条，只有 1 条时预测没有意义。
+        // 按总字数预算累加，保证整行放得下；但至少保留够 MIN_ITEMS 条，不足时放宽预算，避免条数缩水。
         .let { sorted ->
             val picked = mutableListOf<String>()
             var used = 0
             for (item in sorted) {
                 if (picked.size >= limit.coerceIn(MIN_ITEMS, MAX_ITEMS)) break
-                // 预算只用于「够 2 条之后」的取舍；不足 2 条时放宽，避免只剩一条。
+                // 预算只用于「够 MIN_ITEMS 条之后」的取舍；不足 MIN_ITEMS 条时放宽，避免条数不够。
                 if (used + item.length > TOTAL_CHARS_BUDGET && picked.size >= MIN_ITEMS) continue
                 picked += item
                 used += item.length
