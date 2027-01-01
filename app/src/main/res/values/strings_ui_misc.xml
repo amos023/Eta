@@ -72,6 +72,12 @@
   <string name="provider_i18n_reorder">Reorder providers</string>
   <string name="provider_i18n_reorder_done">Done reordering</string>
   <string name="provider_i18n_reorder_hint">Drag handle or tap arrows to reorder</string>
+  <string name="provider_i18n_sort_menu">Sort providers</string>
+  <string name="provider_i18n_sort_manual">Drag manually to reorder</string>
+  <string name="provider_i18n_sort_name_asc">Name: A → Z</string>
+  <string name="provider_i18n_sort_name_desc">Name: Z → A</string>
+  <string name="provider_i18n_sort_models_desc">Model count: high to low</string>
+  <string name="provider_i18n_sort_models_asc">Model count: low to high</string>
   <string name="provider_i18n_move_up">Move up</string>
   <string name="provider_i18n_move_down">Move down</string>
   <string name="provider_i18n_drag_handle">Drag to reorder</string>

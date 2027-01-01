@@ -70,6 +70,12 @@
   <string name="provider_i18n_reorder">調整順序</string>
   <string name="provider_i18n_reorder_done">完成排序</string>
   <string name="provider_i18n_reorder_hint">拖曳右側手把或點擊箭頭調整順序</string>
+  <string name="provider_i18n_sort_menu">排序方式</string>
+  <string name="provider_i18n_sort_manual">手動拖動排序</string>
+  <string name="provider_i18n_sort_name_asc">按名稱 A → Z</string>
+  <string name="provider_i18n_sort_name_desc">按名稱 Z → A</string>
+  <string name="provider_i18n_sort_models_desc">按模型數量（從多到少）</string>
+  <string name="provider_i18n_sort_models_asc">按模型數量（從少到多）</string>
   <string name="provider_i18n_move_up">上移</string>
   <string name="provider_i18n_move_down">下移</string>
   <string name="provider_i18n_drag_handle">拖曳排序</string>

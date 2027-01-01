@@ -84,7 +84,9 @@ import io.github.mangi.eta.ui.components.DialogActions
 import io.github.mangi.eta.ui.components.PreferenceGroupItem
 import io.github.mangi.eta.ui.components.ScaffoldPage
 import io.github.mangi.eta.ui.components.TopBarActionButton
+import io.github.mangi.eta.ui.components.TopLayer
 import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
+import io.github.mangi.eta.ui.components.rememberSymbolVector
 import io.github.mangi.eta.ui.navigation.AppRoute
 import io.github.mangi.eta.ui.navigation.NewProviderType
 import kotlinx.coroutines.Job
@@ -97,6 +99,11 @@ import top.yukonga.miuix.kmp.basic.InputField
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassPopupItem
+import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
+import top.yukonga.miuix.kmp.glass.GlassTransformPopup
+import top.yukonga.miuix.kmp.glass.glassPopupAnchor
+import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Add
 import top.yukonga.miuix.kmp.icon.symbol.CollapseList
@@ -185,6 +192,8 @@ internal fun ModelProviderListScreen(
     var searchQuery by remember { mutableStateOf("") }
     var showDisabled by rememberSaveable { mutableStateOf(false) }
     var reordering by remember { mutableStateOf(false) }
+    var showSortMenu by remember { mutableStateOf(false) }
+    val sortMenuAnchor = rememberGlassPopupAnchor()
     var animateReorderPlacements by remember { mutableStateOf(false) }
     var orderedProviders by remember { mutableStateOf<List<ProviderSetting>>(emptyList()) }
     var draggedId by remember { mutableStateOf<String?>(null) }
@@ -346,6 +355,22 @@ internal fun ModelProviderListScreen(
                 protocol.shortLabel.contains(query, ignoreCase = true)
         }
     }
+    val applyAutoSort: (ProviderAutoSortRule) -> Unit = { rule ->
+        val target = enabledProviders
+        if (target.size > 1) {
+            val sortedIds = computeAutoSortedProviderIds(
+                allIdsInOrder = providers.map(ProviderSetting::id),
+                targetIds = target.map(ProviderSetting::id),
+                modelCounts = providers.associate { it.id to it.models.size },
+                displayNames = displayNames,
+                rule = rule,
+            )
+            scope.launch {
+                ProviderRepository.reorderProviders(sortedIds)
+                listState.scrollToItem(0)
+            }
+        }
+    }
     val showReorderButton = providers.size > 1 && (reordering || !isSearching)
     val primaryProviders = when {
         reordering -> orderedProviders
@@ -382,13 +407,24 @@ internal fun ModelProviderListScreen(
         listState = listState,
         actions = {
             if (showReorderButton) {
-                TopBarActionButton(
-                    icon = if (reordering) MiuixIcons.Symbol.Ok else MiuixIcons.Symbol.Sort1,
-                    contentDescription = stringResource(
-                        if (reordering) R.string.provider_i18n_reorder_done else R.string.provider_i18n_reorder,
-                    ),
-                    onClick = { if (reordering) exitReorder() else enterReorder() },
-                )
+                if (reordering) {
+                    TopBarActionButton(
+                        icon = MiuixIcons.Symbol.Ok,
+                        contentDescription = stringResource(R.string.provider_i18n_reorder_done),
+                        onClick = { exitReorder() },
+                    )
+                } else {
+                    TopBarActionButton(
+                        icon = MiuixIcons.Symbol.Sort1,
+                        contentDescription = stringResource(R.string.provider_i18n_sort_menu),
+                        onClick = { showSortMenu = true },
+                        modifier = Modifier.glassPopupAnchor(
+                            anchor = sortMenuAnchor,
+                            cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
+                            floating = true,
+                        ),
+                    )
+                }
             }
         },
     ) {
@@ -734,6 +770,64 @@ internal fun ModelProviderListScreen(
             onCancel = { providerToDelete = null },
             onConfirm = onConfirmDelete,
         )
+    }
+
+    TopLayer {
+        GlassTransformPopup(
+            show = showSortMenu,
+            onDismissRequest = { showSortMenu = false },
+            anchor = sortMenuAnchor,
+            backdrop = currentGlassOverlayBackdrop(),
+            anchorContent = {
+                Icon(
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Sort1),
+                    contentDescription = null,
+                    modifier = Modifier.size(28.dp),
+                    tint = MiuixTheme.colorScheme.onSurface,
+                )
+            },
+        ) {
+            GlassPopupItem(
+                text = stringResource(R.string.provider_i18n_sort_manual),
+                icon = rememberSymbolVector(MiuixIcons.Symbol.Sort1),
+                onClick = {
+                    showSortMenu = false
+                    enterReorder()
+                },
+            )
+            GlassPopupItem(
+                text = stringResource(R.string.provider_i18n_sort_name_asc),
+                icon = rememberSymbolVector(MiuixIcons.Symbol.ListView),
+                onClick = {
+                    showSortMenu = false
+                    applyAutoSort(ProviderAutoSortRule.NameAsc)
+                },
+            )
+            GlassPopupItem(
+                text = stringResource(R.string.provider_i18n_sort_name_desc),
+                icon = rememberSymbolVector(MiuixIcons.Symbol.ListView),
+                onClick = {
+                    showSortMenu = false
+                    applyAutoSort(ProviderAutoSortRule.NameDesc)
+                },
+            )
+            GlassPopupItem(
+                text = stringResource(R.string.provider_i18n_sort_models_desc),
+                icon = rememberSymbolVector(MiuixIcons.Symbol.ListView),
+                onClick = {
+                    showSortMenu = false
+                    applyAutoSort(ProviderAutoSortRule.ModelCountDesc)
+                },
+            )
+            GlassPopupItem(
+                text = stringResource(R.string.provider_i18n_sort_models_asc),
+                icon = rememberSymbolVector(MiuixIcons.Symbol.ListView),
+                onClick = {
+                    showSortMenu = false
+                    applyAutoSort(ProviderAutoSortRule.ModelCountAsc)
+                },
+            )
+        }
     }
 }
 
