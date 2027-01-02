@@ -683,6 +683,7 @@ private sealed interface ModelSheetEntry {
         val providerId: String,
         val name: String,
         val collapsed: Boolean,
+        val isCurrent: Boolean = false,
     ) : ModelSheetEntry {
         override val key: String get() = "header:$providerId"
     }
@@ -755,16 +756,6 @@ internal fun ModelPickerSheetContent(
         mutableStateOf(pickerPrefs.getStringSet(KEY_EXPANDED_PROVIDERS, emptySet()).orEmpty().toSet())
     }
     val currentProviderId = pickerState.selectedModel?.providerId
-    // 每次打开弹窗或当前会话切换了所用模型/分组，自动把当前分组展开（清除它身上的手动折叠记录），
-    // 同时清掉上一次会话留下的其他手动展开记录，避免越攒越多。用户在本次弹窗内手动折叠仍有效。
-    var lastSyncedCurrentProvider by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(currentProviderId) {
-        if (currentProviderId != null && lastSyncedCurrentProvider != currentProviderId) {
-            lastSyncedCurrentProvider = currentProviderId
-            manuallyCollapsedProviderIds = manuallyCollapsedProviderIds - currentProviderId
-            manuallyExpandedProviderIds = emptySet()
-        }
-    }
     val showFollowRow = followOption != null && query.isBlank() && providerFilter == null
     val groupSections = remember(
         pickerState.providerGroups,
@@ -773,13 +764,11 @@ internal fun ModelPickerSheetContent(
         manuallyCollapsedProviderIds,
         manuallyExpandedProviderIds,
         currentProviderId,
-        lastSyncedCurrentProvider,
     ) {
         pickerState.filterGroups(query)
             .filter { providerFilter == null || it.providerId == providerFilter }
             .map { group ->
-                val forceExpandedForCurrent = group.providerId == currentProviderId && lastSyncedCurrentProvider == currentProviderId
-                val isCollapsed = query.isBlank() && providerFilter == null && !forceExpandedForCurrent && when (group.providerId) {
+                val isCollapsed = query.isBlank() && providerFilter == null && when (group.providerId) {
                     in manuallyCollapsedProviderIds -> true
                     in manuallyExpandedProviderIds -> false
                     else -> group.providerId != currentProviderId
@@ -787,7 +776,7 @@ internal fun ModelPickerSheetContent(
                 ModelSheetGroupSection(
                     providerId = group.providerId,
                     header = if (providerFilter == null) {
-                        ModelSheetEntry.Header(group.providerId, group.providerName, isCollapsed)
+                        ModelSheetEntry.Header(group.providerId, group.providerName, isCollapsed, isCurrent = group.providerId == currentProviderId)
                     } else {
                         null
                     },
@@ -974,6 +963,7 @@ internal fun ModelPickerSheetContent(
                             ModelProviderLabel(
                                 name = header.name,
                                 collapsed = header.collapsed,
+                                isCurrent = header.isCurrent,
                                 horizontalPadding = 14.dp,
                                 isFetching = pullState?.let { header.providerId in it.fetchingProviderIds } == true,
                                 onFetch = requestGroupFetch?.let { fetch -> { fetch(header.providerId) } },
@@ -991,7 +981,38 @@ internal fun ModelPickerSheetContent(
                             )
                         }
                     }
-                    section.options.forEach { option ->
+                    val taggedOptions = section.options.map { it to modelBrandTagOf(it.model.modelId, it.model.displayName) }
+                    val distinctBrandCount = taggedOptions.map { it.second.key }.distinct().size
+                    val showBrandHeaders = section.options.size >= 4 && distinctBrandCount >= 2
+                    val orderedTagged = if (showBrandHeaders) {
+                        val orderMap = linkedMapOf<String, Int>()
+                        taggedOptions.forEach { (_, tag) -> if (tag.key !in orderMap) orderMap[tag.key] = orderMap.size }
+                        taggedOptions.sortedBy { (_, tag) -> orderMap[tag.key] ?: Int.MAX_VALUE }
+                    } else {
+                        taggedOptions
+                    }
+                    orderedTagged.forEachIndexed { index, (option, tag) ->
+                        if (showBrandHeaders && (index == 0 || orderedTagged[index - 1].second.key != tag.key)) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 14.dp, end = 14.dp, top = if (index == 0) 2.dp else 8.dp, bottom = 1.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                ModelBrandMark(
+                                    modelId = option.model.modelId,
+                                    sourceType = null,
+                                    size = 13.dp,
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = tag.label,
+                                    style = MiuixTheme.textStyles.footnote2,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
                         val model = option.model
                         val itemKey = option.key
                         Box(
@@ -1344,6 +1365,7 @@ private suspend fun fetchProviderCatalogNow(providerId: String) =
 private fun ModelProviderLabel(
     name: String,
     collapsed: Boolean,
+    isCurrent: Boolean,
     isFetching: Boolean,
     onFetch: (() -> Unit)?,
     onToggle: () -> Unit,
@@ -1382,9 +1404,26 @@ private fun ModelProviderLabel(
             .heightIn(min = 32.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // 与侧边栏一致：当前会话选中的分组显示一个 6.dp 主题蓝圆点；其他组留同样宽度的占位，标题保持左对齐。
+        Box(
+            modifier = Modifier
+                .size(14.dp)
+                .padding(start = 0.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            if (isCurrent) {
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(MiuixTheme.colorScheme.primary),
+                )
+            }
+        }
+        Spacer(Modifier.width(6.dp))
         Text(
             text = name,
-            style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
+            style = MiuixTheme.textStyles.body2,
             color = MiuixTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

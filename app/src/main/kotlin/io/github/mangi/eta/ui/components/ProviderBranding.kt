@@ -130,6 +130,46 @@ private val MODEL_BRAND_RULES = listOf(
     ModelBrandRule(R.drawable.model_logo_yi, modelFamilyPattern("yi")),
 )
 
+/**
+ * 返回模型所属品牌的唯一标识与名称（复用 MODEL_BRAND_RULES 规则顺序与图标）。
+ * 未识别品牌时返回 "other"（其他），便于在列表中聚类排列。
+ */
+internal data class ModelBrandTag(
+    val key: String,
+    val label: String,
+    @param:DrawableRes val logo: Int?,
+)
+
+private val MODEL_BRAND_LABELS = mapOf(
+    R.drawable.provider_logo_deepseek to "DeepSeek",
+    R.drawable.provider_logo_openai to "OpenAI",
+    R.drawable.model_logo_claude to "Claude",
+    R.drawable.provider_logo_kimi to "Kimi",
+    R.drawable.model_logo_qwen to "Qwen",
+    R.drawable.provider_logo_mimo to "MiMo",
+    R.drawable.provider_logo_minimax to "MiniMax",
+    R.drawable.provider_logo_stepfun to "StepFun",
+    R.drawable.model_logo_zai to "Z.ai (GLM)",
+    R.drawable.model_logo_chatglm to "ChatGLM",
+    R.drawable.model_logo_gemini to "Gemini",
+    R.drawable.model_logo_gemma to "Gemma",
+    R.drawable.model_logo_grok to "Grok",
+    R.drawable.model_logo_meta to "Llama",
+    R.drawable.model_logo_mistral to "Mistral",
+    R.drawable.model_logo_doubao to "豆包",
+    R.drawable.model_logo_hunyuan to "混元",
+    R.drawable.model_logo_yi to "Yi",
+)
+
+internal fun modelBrandTagOf(modelId: String?, displayName: String? = null): ModelBrandTag {
+    val rule = listOfNotNull(modelId, displayName).firstNotNullOfOrNull { text ->
+        MODEL_BRAND_RULES.firstOrNull { it.pattern.containsMatchIn(text.lowercase()) }
+    }
+    if (rule == null) return ModelBrandTag("other", "其他", null)
+    val label = MODEL_BRAND_LABELS[rule.logo] ?: "其他"
+    return ModelBrandTag(rule.logo.toString(), label, rule.logo)
+}
+
 private fun modelFamilyPattern(vararg names: String): Regex {
     val alternatives = names.joinToString("|") { Regex.escape(it) }
     return Regex("$LEFT_BOUNDARY(?:$alternatives)$RIGHT_BOUNDARY")
