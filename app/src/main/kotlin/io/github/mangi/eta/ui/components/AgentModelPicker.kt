@@ -1365,7 +1365,8 @@ private fun ModelProviderLabel(
                 },
             )
             .padding(horizontal = horizontalPadding)
-            .heightIn(min = 34.dp),
+            .heightIn(min = 28.dp)
+            .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
