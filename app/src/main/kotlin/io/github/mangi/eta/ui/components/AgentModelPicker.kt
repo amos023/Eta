@@ -697,6 +697,7 @@ private data class ModelSheetGroupSection(
     val providerId: String,
     val header: ModelSheetEntry.Header?,
     val options: List<ModelSheetEntry.Option>,
+    val modelCount: Int = options.size,
 )
 
 @Composable
@@ -745,15 +746,9 @@ internal fun ModelPickerSheetContent(
     val context = LocalContext.current
     // 供应商分组的折叠状态：默认全部折叠，仅当前会话所用模型所在的供应商自动展开；
     // 用户手动展开/折叠过的供应商会持久记住，之后一直按手动状态显示。
-    val pickerPrefs = remember(context) {
-        context.applicationContext.getSharedPreferences(MODEL_PICKER_PREFS, android.content.Context.MODE_PRIVATE)
-    }
-    var manuallyCollapsedProviderIds by remember {
-        mutableStateOf(pickerPrefs.getStringSet(KEY_COLLAPSED_PROVIDERS, emptySet()).orEmpty().toSet())
-    }
-    var manuallyExpandedProviderIds by remember {
-        mutableStateOf(pickerPrefs.getStringSet(KEY_EXPANDED_PROVIDERS, emptySet()).orEmpty().toSet())
-    }
+    // 折叠状态只在本次打开弹窗期间有效，不持久记忆：每次打开都以当前选中模型所在分组自动展开为准。
+    var manuallyCollapsedProviderIds by remember { mutableStateOf(emptySet<String>()) }
+    var manuallyExpandedProviderIds by remember { mutableStateOf(emptySet<String>()) }
     val currentProviderId = pickerState.selectedModel?.providerId
     val showFollowRow = followOption != null && query.isBlank()
     val groupSections = remember(
@@ -774,6 +769,7 @@ internal fun ModelPickerSheetContent(
                     providerId = group.providerId,
                     header = ModelSheetEntry.Header(group.providerId, group.providerName, isCollapsed, isCurrent = group.providerId == currentProviderId),
                     options = if (isCollapsed) emptyList() else group.models.map(ModelSheetEntry::Option),
+                    modelCount = group.models.size,
                 )
             }
     }
@@ -786,10 +782,7 @@ internal fun ModelPickerSheetContent(
             manuallyCollapsedProviderIds = manuallyCollapsedProviderIds + providerId
             manuallyExpandedProviderIds = manuallyExpandedProviderIds - providerId
         }
-        pickerPrefs.edit()
-            .putStringSet(KEY_COLLAPSED_PROVIDERS, manuallyCollapsedProviderIds)
-            .putStringSet(KEY_EXPANDED_PROVIDERS, manuallyExpandedProviderIds)
-            .apply()
+        // 不写回 SharedPreferences，关闭弹窗后下次重新打开仍自动展开当前分组。
     }
 
     val requestGroupFetch: ((String) -> Unit)? = pullState?.let { st ->
@@ -933,6 +926,7 @@ internal fun ModelPickerSheetContent(
                                 name = header.name,
                                 collapsed = header.collapsed,
                                 isCurrent = header.isCurrent,
+                                modelCount = section.modelCount,
                                 horizontalPadding = 14.dp,
                                 isFetching = pullState?.let { header.providerId in it.fetchingProviderIds } == true,
                                 onFetch = requestGroupFetch?.let { fetch -> { fetch(header.providerId) } },
@@ -1330,6 +1324,7 @@ private fun ModelProviderLabel(
     name: String,
     collapsed: Boolean,
     isCurrent: Boolean,
+    modelCount: Int,
     isFetching: Boolean,
     onFetch: (() -> Unit)?,
     onToggle: () -> Unit,
@@ -1377,6 +1372,20 @@ private fun ModelProviderLabel(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
+        Spacer(Modifier.width(8.dp))
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.05f), RoundedCornerShape(8.dp))
+                .padding(horizontal = 7.dp, vertical = 2.dp),
+        ) {
+            Text(
+                text = modelCount.toString(),
+                style = MiuixTheme.textStyles.footnote2,
+                color = contentColor,
+                maxLines = 1,
+            )
+        }
         if (onFetch != null) {
             Spacer(Modifier.width(4.dp))
             Box(
