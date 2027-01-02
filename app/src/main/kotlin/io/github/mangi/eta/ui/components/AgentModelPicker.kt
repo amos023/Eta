@@ -683,7 +683,6 @@ private sealed interface ModelSheetEntry {
         val providerId: String,
         val name: String,
         val collapsed: Boolean,
-        val selectedLabel: String? = null,
     ) : ModelSheetEntry {
         override val key: String get() = "header:$providerId"
     }
@@ -692,6 +691,12 @@ private sealed interface ModelSheetEntry {
         override val key: String get() = "model:${model.providerId}:${model.id}"
     }
 }
+
+private data class ModelSheetGroupSection(
+    val providerId: String,
+    val header: ModelSheetEntry.Header?,
+    val options: List<ModelSheetEntry.Option>,
+)
 
 @Composable
 private fun ModelSheetContent(
@@ -750,53 +755,95 @@ internal fun ModelPickerSheetContent(
         mutableStateOf(pickerPrefs.getStringSet(KEY_EXPANDED_PROVIDERS, emptySet()).orEmpty().toSet())
     }
     val currentProviderId = pickerState.selectedModel?.providerId
-    val entries = remember(
+    val showFollowRow = followOption != null && query.isBlank() && providerFilter == null
+    val groupSections = remember(
         pickerState.providerGroups,
         query,
         providerFilter,
-        followOption,
         manuallyCollapsedProviderIds,
         manuallyExpandedProviderIds,
         currentProviderId,
     ) {
-        val followEntries = if (followOption != null && query.isBlank() && providerFilter == null) {
-            listOf(ModelSheetEntry.Follow(followOption))
-        } else {
-            emptyList()
-        }
-        val groupEntries = pickerState.filterGroups(query)
+        pickerState.filterGroups(query)
             .filter { providerFilter == null || it.providerId == providerFilter }
-            .flatMap { group ->
-                // 只看一个服务商时，筛选标签已经说明了归属，分组标题只会重复。
+            .map { group ->
                 val isCollapsed = query.isBlank() && providerFilter == null && when (group.providerId) {
                     in manuallyCollapsedProviderIds -> true
                     in manuallyExpandedProviderIds -> false
                     else -> group.providerId != currentProviderId
                 }
-                val selectedInGroup = group.models.firstOrNull { it.id == selectedModelId }
-                val selectedShortLabel = if (selectedInGroup != null) {
-                    selectedInGroup.displayName.ifBlank { selectedInGroup.modelId }
-                } else {
-                    null
-                }
-                val header = if (providerFilter == null) {
-                    listOf(ModelSheetEntry.Header(group.providerId, group.providerName, isCollapsed, selectedShortLabel))
-                } else {
-                    emptyList()
-                }
-                val options = if (isCollapsed) emptyList() else group.models.map(ModelSheetEntry::Option)
-                header + options
+                ModelSheetGroupSection(
+                    providerId = group.providerId,
+                    header = if (providerFilter == null) {
+                        ModelSheetEntry.Header(group.providerId, group.providerName, isCollapsed)
+                    } else {
+                        null
+                    },
+                    options = if (isCollapsed) emptyList() else group.models.map(ModelSheetEntry::Option),
+                )
             }
-        followEntries + groupEntries
     }
-    val selectedIndex = entries.indexOfFirst { entry ->
-        when (entry) {
-            is ModelSheetEntry.Follow -> selectedModelId == null
-            is ModelSheetEntry.Option -> entry.model.id == selectedModelId
-            is ModelSheetEntry.Header -> false
+
+    fun toggleGroupCollapsed(providerId: String, currentlyCollapsed: Boolean) {
+        if (currentlyCollapsed) {
+            manuallyExpandedProviderIds = manuallyExpandedProviderIds + providerId
+            manuallyCollapsedProviderIds = manuallyCollapsedProviderIds - providerId
+        } else {
+            manuallyCollapsedProviderIds = manuallyCollapsedProviderIds + providerId
+            manuallyExpandedProviderIds = manuallyExpandedProviderIds - providerId
+        }
+        pickerPrefs.edit()
+            .putStringSet(KEY_COLLAPSED_PROVIDERS, manuallyCollapsedProviderIds)
+            .putStringSet(KEY_EXPANDED_PROVIDERS, manuallyExpandedProviderIds)
+            .apply()
+    }
+
+    val requestGroupFetch: ((String) -> Unit)? = pullState?.let { st ->
+        { providerId: String ->
+            if (providerId !in st.fetchingProviderIds) {
+                st.fetchingProviderIds = st.fetchingProviderIds + providerId
+                fetchScope.launch {
+                    try {
+                        val (_, catalog, candidates) = fetchProviderCatalogNow(providerId)
+                        if (candidates.isEmpty()) {
+                            val removedNames = withContext(Dispatchers.IO) {
+                                ModelRepository.syncRemoteCatalog(catalog, emptySet())
+                                val list = deleteStaleModelsAfterPull(providerId, catalog.models.map { it.modelId })
+                                RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
+                                list
+                            }
+                            if (removedNames.isNotEmpty()) {
+                                st.retainedDeletedNotice = "以下 ${removedNames.size} 个旧模型在本次远端拉取结果里已不存在，已删除：\n\n" +
+                                    removedNames.joinToString("\n")
+                                st.deletedNotice = st.retainedDeletedNotice
+                            } else {
+                                Toast.makeText(context, "模型已是最新，无新增模型", Toast.LENGTH_SHORT).show()
+                            }
+                        } else {
+                            st.pendingImport = RemoteModelImport(catalog, candidates)
+                        }
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (throwable: Throwable) {
+                        val detail = throwable.message?.takeIf { it.isNotBlank() } ?: "网络请求失败"
+                        Toast.makeText(context, "拉取失败：$detail", Toast.LENGTH_SHORT).show()
+                    } finally {
+                        st.fetchingProviderIds = st.fetchingProviderIds - providerId
+                    }
+                }
+            }
         }
     }
-    val listState = rememberLazyListState(initialFirstVisibleItemIndex = (selectedIndex - 2).coerceAtLeast(0))
+
+    val selectedGroupIndex = groupSections.indexOfFirst { section ->
+        section.options.any { it.model.id == selectedModelId }
+    }
+    val initialItemIndex = when {
+        selectedModelId == null && showFollowRow -> 0
+        selectedGroupIndex >= 0 -> selectedGroupIndex + if (showFollowRow) 1 else 0
+        else -> 0
+    }
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = initialItemIndex)
     LaunchedEffect(listState) {
         snapshotFlow { query to providerFilter }.drop(1).collect { listState.scrollToItem(0) }
     }
@@ -867,7 +914,20 @@ internal fun ModelPickerSheetContent(
                 .weight(1f)
                 .fillMaxWidth(),
         ) {
-            if (entries.isEmpty()) {
+            if (showFollowRow && followOption != null) {
+                item(key = "follow_primary") {
+                    ModelPickerOptionRow(
+                        title = followOption.title,
+                        subtitle = followOption.subtitle,
+                        modelId = followOption.modelId,
+                        sourceType = followOption.sourceType,
+                        selected = isFollowSelected,
+                        onClick = { select(null) },
+                        horizontalPadding = 16.dp,
+                    )
+                }
+            }
+            if (groupSections.isEmpty() && !showFollowRow) {
                 item(key = "empty") {
                     Text(
                         text = stringResource(R.string.page_no_matching_model_found_ae7e96),
@@ -880,114 +940,72 @@ internal fun ModelPickerSheetContent(
                     )
                 }
             }
-            items(entries, key = ModelSheetEntry::key, contentType = { it::class }) { entry ->
-                when (entry) {
-                    is ModelSheetEntry.Follow -> ModelPickerOptionRow(
-                        title = entry.option.title,
-                        subtitle = entry.option.subtitle,
-                        modelId = entry.option.modelId,
-                        sourceType = entry.option.sourceType,
-                        selected = isFollowSelected,
-                        onClick = { select(null) },
-                    )
-                    is ModelSheetEntry.Header -> Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .onGloballyPositioned { headerBounds[entry.providerId] = it.boundsInWindow() },
-                    ) {
-                        ModelProviderLabel(
-                            name = entry.name,
-                            collapsed = entry.collapsed,
-                            selectedLabel = if (entry.collapsed) entry.selectedLabel else null,
-                            onLongClick = onEditProvider?.let {
-                                {
-                                    val b = headerBounds[entry.providerId]
-                                    if (b != null) {
-                                        val builtIn = ProviderRepository.cachedProviders()
-                                            .firstOrNull { p -> p.id == entry.providerId }?.isBuiltIn == true
-                                        providerMenu = PickerProviderMenuTarget(entry.providerId, entry.name, builtIn, b)
-                                    }
-                                }
-                            },
-                            isFetching = pullState?.let { entry.providerId in it.fetchingProviderIds } == true,
-                            onFetch = pullState?.let { st ->
-                                {
-                                    val providerId = entry.providerId
-                                    if (providerId !in st.fetchingProviderIds) {
-                                        st.fetchingProviderIds = st.fetchingProviderIds + providerId
-                                        fetchScope.launch {
-                                            try {
-                                                val (_, catalog, candidates) = fetchProviderCatalogNow(providerId)
-                                                if (candidates.isEmpty()) {
-                                                    val removedNames = withContext(Dispatchers.IO) {
-                                                        ModelRepository.syncRemoteCatalog(catalog, emptySet())
-                                                        val list = deleteStaleModelsAfterPull(providerId, catalog.models.map { it.modelId })
-                                                        RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
-                                                        list
-                                                    }
-                                                    if (removedNames.isNotEmpty()) {
-                                                        st.retainedDeletedNotice = "以下 ${removedNames.size} 个旧模型在本次远端拉取结果里已不存在，已删除：\n\n" +
-                                                            removedNames.joinToString("\n")
-                                                        st.deletedNotice = st.retainedDeletedNotice
-                                                    } else {
-                                                        Toast.makeText(context, "模型已是最新，无新增模型", Toast.LENGTH_SHORT).show()
-                                                    }
-                                                } else {
-                                                    st.pendingImport = RemoteModelImport(catalog, candidates)
-                                                }
-                                            } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                                                throw cancelled
-                                            } catch (throwable: Throwable) {
-                                                val detail = throwable.message?.takeIf { it.isNotBlank() } ?: "网络请求失败"
-                                                Toast.makeText(context, "拉取失败：$detail", Toast.LENGTH_SHORT).show()
-                                            } finally {
-                                                st.fetchingProviderIds = st.fetchingProviderIds - providerId
-                                            }
+            items(groupSections, key = { it.providerId }) { section ->
+                val colors = MiuixTheme.colorScheme
+                val cardShape = RoundedCornerShape(16.dp)
+                val cardBg = if (colors.background.luminance() < 0.5f) colors.surfaceContainer else Color.White
+                val isCollapsed = section.header?.collapsed ?: false
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 5.dp)
+                        .squircleSurface(color = cardBg, cornerRadius = 16.dp)
+                        .clip(cardShape)
+                        .padding(bottom = if (section.options.isNotEmpty()) 4.dp else 0.dp),
+                ) {
+                    section.header?.let { header ->
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .onGloballyPositioned { headerBounds[header.providerId] = it.boundsInWindow() },
+                        ) {
+                            ModelProviderLabel(
+                                name = header.name,
+                                collapsed = header.collapsed,
+                                horizontalPadding = 14.dp,
+                                isFetching = pullState?.let { header.providerId in it.fetchingProviderIds } == true,
+                                onFetch = requestGroupFetch?.let { fetch -> { fetch(header.providerId) } },
+                                onToggle = { toggleGroupCollapsed(header.providerId, header.collapsed) },
+                                onLongClick = onEditProvider?.let {
+                                    {
+                                        val b = headerBounds[header.providerId]
+                                        if (b != null) {
+                                            val builtIn = ProviderRepository.cachedProviders()
+                                                .firstOrNull { p -> p.id == header.providerId }?.isBuiltIn == true
+                                            providerMenu = PickerProviderMenuTarget(header.providerId, header.name, builtIn, b)
                                         }
                                     }
-                                }
-                            },
-                            onToggle = {
-                                val providerId = entry.providerId
-                                if (entry.collapsed) {
-                                    manuallyExpandedProviderIds = manuallyExpandedProviderIds + providerId
-                                    manuallyCollapsedProviderIds = manuallyCollapsedProviderIds - providerId
-                                } else {
-                                    manuallyCollapsedProviderIds = manuallyCollapsedProviderIds + providerId
-                                    manuallyExpandedProviderIds = manuallyExpandedProviderIds - providerId
-                                }
-                                pickerPrefs.edit()
-                                    .putStringSet(KEY_COLLAPSED_PROVIDERS, manuallyCollapsedProviderIds)
-                                    .putStringSet(KEY_EXPANDED_PROVIDERS, manuallyExpandedProviderIds)
-                                    .apply()
-                            },
-                        )
+                                },
+                            )
+                        }
                     }
-                    is ModelSheetEntry.Option -> Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .onGloballyPositioned { modelBounds[entry.key] = it.boundsInWindow() },
-                    ) {
-                        ModelPickerOptionRow(
-                            title = entry.model.displayName,
-                            contextWindow = entry.model.contextWindow,
-                            subtitle = entry.model.modelId.takeIf {
-                                !it.equals(entry.model.displayName, ignoreCase = true)
-                            },
-                            modelId = entry.model.modelId,
-                            sourceType = entry.model.providerSourceType,
-                            selected = entry.model.id == effectiveSelectedId,
-                            horizontalPadding = 22.dp,
-                            onClick = { select(entry.model.id) },
-                            onLongClick = onEditModel?.let {
-                                {
-                                    val b = modelBounds[entry.key]
-                                    if (b != null) {
-                                        modelMenu = PickerModelMenuTarget(entry.model.providerId, entry.model.id, entry.model.displayName, b)
+                    section.options.forEach { option ->
+                        val model = option.model
+                        val itemKey = option.key
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .onGloballyPositioned { modelBounds[itemKey] = it.boundsInWindow() },
+                        ) {
+                            ModelPickerOptionRow(
+                                title = model.displayName,
+                                contextWindow = model.contextWindow,
+                                subtitle = model.modelId.takeIf { !it.equals(model.displayName, ignoreCase = true) },
+                                modelId = model.modelId,
+                                sourceType = model.providerSourceType,
+                                selected = model.id == effectiveSelectedId,
+                                horizontalPadding = 8.dp,
+                                onClick = { select(model.id) },
+                                onLongClick = onEditModel?.let {
+                                    {
+                                        val b = modelBounds[itemKey]
+                                        if (b != null) {
+                                            modelMenu = PickerModelMenuTarget(model.providerId, model.id, model.displayName, b)
+                                        }
                                     }
-                                }
-                            },
-                        )
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -1314,7 +1332,6 @@ private suspend fun fetchProviderCatalogNow(providerId: String) =
 private fun ModelProviderLabel(
     name: String,
     collapsed: Boolean,
-    selectedLabel: String?,
     isFetching: Boolean,
     onFetch: (() -> Unit)?,
     onToggle: () -> Unit,
@@ -1349,42 +1366,18 @@ private fun ModelProviderLabel(
                 },
             )
             .padding(horizontal = horizontalPadding)
-            .padding(top = 8.dp, bottom = 2.dp)
-            .heightIn(min = 28.dp),
+            .padding(top = 8.dp, bottom = if (collapsed) 8.dp else 2.dp)
+            .heightIn(min = 32.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier = Modifier
-                .size(6.dp)
-                .background(MiuixTheme.colorScheme.primary, CircleShape),
-        )
-        Spacer(Modifier.width(8.dp))
         Text(
             text = name,
-            style = MiuixTheme.textStyles.footnote1.copy(fontWeight = FontWeight.Medium),
+            style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
             color = MiuixTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        if (!selectedLabel.isNullOrBlank()) {
-            Spacer(Modifier.width(8.dp))
-            Box(
-                modifier = Modifier
-                    .widthIn(max = 116.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(MiuixTheme.colorScheme.surfaceContainer, RoundedCornerShape(8.dp))
-                    .padding(horizontal = 7.dp, vertical = 2.dp),
-            ) {
-                Text(
-                    text = selectedLabel,
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
         if (onFetch != null) {
             Spacer(Modifier.width(4.dp))
             Box(
