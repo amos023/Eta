@@ -1,5 +1,6 @@
 package io.github.mangi.eta.ui.screens.memory
 
+import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
@@ -9,6 +10,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -56,6 +58,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -230,7 +233,11 @@ internal fun AgentMemoryScreen(
     val activeVolumeState = remember(state, activeVolume) {
         resolveVolumeUiState(state, activeVolume)
     }
-    // 按章节折叠，默认收起；仅本次页面停留期间记住展开状态，不写回记忆文件。
+    // 按章节折叠：长期记忆默认收起，主动跟进/提醒偏好默认展开；展开状态本地持久化，离开页面或重新打开都保持。
+    val appContext = LocalContext.current.applicationContext
+    val sectionCollapsePrefs = remember(appContext) {
+        appContext.getSharedPreferences("eta_mind_section_collapse", Context.MODE_PRIVATE)
+    }
     val expandedSections = remember { mutableStateMapOf<String, Boolean>() }
 
     var showMoreMenu by remember { mutableStateOf(false) }
@@ -758,15 +765,23 @@ internal fun AgentMemoryScreen(
                     } else {
                         pageVolumeState.sections.forEach { section ->
                             val sectionKey = "${pageVolume.wireName}_${section.title}"
-                            val expanded = expandedSections[sectionKey] == true
+                            // 长期记忆默认收起，主动跟进/提醒偏好默认展开；状态写进 SharedPreferences，离开页面不还原。
+                            val defaultExpanded = pageVolume != MindVolume.MEMORY
+                            val expanded = expandedSections[sectionKey]
+                                ?: sectionCollapsePrefs.getBoolean(sectionKey, defaultExpanded)
                             item(key = "${pageVolume.wireName}_header_${section.title}") {
                                 SectionHeaderWithAdd(
                                     title = localizedSectionTitle(section.title),
                                     enabled = !state.isSaving,
                                     expanded = expanded,
-                                    onToggleClick = { expandedSections[sectionKey] = !expanded },
+                                    onToggleClick = {
+                                        val next = !expanded
+                                        expandedSections[sectionKey] = next
+                                        sectionCollapsePrefs.edit().putBoolean(sectionKey, next).apply()
+                                    },
                                     onAddClick = {
                                         expandedSections[sectionKey] = true
+                                        sectionCollapsePrefs.edit().putBoolean(sectionKey, true).apply()
                                         openItemEditor(
                                             PendingItemEditorRequest(
                                                 volume = pageVolume,
@@ -1014,6 +1029,7 @@ private fun SectionHeaderWithAdd(
     val toggleLabel = stringResource(
         if (expanded) R.string.speech_collapse else R.string.speech_expand,
     )
+    val toggleInteractionSource = remember { MutableInteractionSource() }
     val chevronRotation by animateFloatAsState(
         targetValue = if (expanded) 0f else -90f,
         label = "memorySectionChevron",
@@ -1028,6 +1044,8 @@ private fun SectionHeaderWithAdd(
             Modifier
                 .weight(1f)
                 .clickable(
+                    interactionSource = toggleInteractionSource,
+                    indication = null,
                     role = Role.Button,
                     onClickLabel = toggleLabel,
                     onClick = onToggleClick,
