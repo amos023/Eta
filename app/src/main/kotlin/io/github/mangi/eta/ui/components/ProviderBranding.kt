@@ -140,25 +140,28 @@ internal data class ModelBrandTag(
     @param:DrawableRes val logo: Int?,
 )
 
-private val MODEL_BRAND_LABELS = mapOf(
-    R.drawable.provider_logo_deepseek to "DeepSeek",
-    R.drawable.provider_logo_openai to "OpenAI",
-    R.drawable.model_logo_claude to "Claude",
-    R.drawable.provider_logo_kimi to "Kimi",
-    R.drawable.model_logo_qwen to "Qwen",
-    R.drawable.provider_logo_mimo to "MiMo",
-    R.drawable.provider_logo_minimax to "MiniMax",
-    R.drawable.provider_logo_stepfun to "StepFun",
-    R.drawable.model_logo_zai to "Z.ai (GLM)",
-    R.drawable.model_logo_chatglm to "ChatGLM",
-    R.drawable.model_logo_gemini to "Gemini",
-    R.drawable.model_logo_gemma to "Gemma",
-    R.drawable.model_logo_grok to "Grok",
-    R.drawable.model_logo_meta to "Llama",
-    R.drawable.model_logo_mistral to "Mistral",
-    R.drawable.model_logo_doubao to "豆包",
-    R.drawable.model_logo_hunyuan to "混元",
-    R.drawable.model_logo_yi to "Yi",
+private data class ModelBrandGroupInfo(val key: String, val label: String)
+
+private val MODEL_BRAND_GROUP_INFO = mapOf(
+    R.drawable.provider_logo_deepseek to ModelBrandGroupInfo("deepseek", "DeepSeek"),
+    R.drawable.provider_logo_openai to ModelBrandGroupInfo("openai", "OpenAI"),
+    R.drawable.model_logo_claude to ModelBrandGroupInfo("claude", "Claude"),
+    R.drawable.provider_logo_kimi to ModelBrandGroupInfo("kimi", "Kimi"),
+    R.drawable.model_logo_qwen to ModelBrandGroupInfo("qwen", "通义千问"),
+    R.drawable.provider_logo_mimo to ModelBrandGroupInfo("mimo", "小米 MiMo"),
+    R.drawable.provider_logo_minimax to ModelBrandGroupInfo("minimax", "MiniMax"),
+    R.drawable.provider_logo_stepfun to ModelBrandGroupInfo("stepfun", "阶跃星辰"),
+    // 智谱 Z.ai 系（GLM-4/5…）与早期 ChatGLM 统一归为「智谱（GLM）」，key 相同合到同一组。
+    R.drawable.model_logo_zai to ModelBrandGroupInfo("zhipu_glm", "智谱（GLM）"),
+    R.drawable.model_logo_chatglm to ModelBrandGroupInfo("zhipu_glm", "智谱（GLM）"),
+    R.drawable.model_logo_gemini to ModelBrandGroupInfo("gemini", "Gemini"),
+    R.drawable.model_logo_gemma to ModelBrandGroupInfo("gemma", "Gemma"),
+    R.drawable.model_logo_grok to ModelBrandGroupInfo("grok", "Grok"),
+    R.drawable.model_logo_meta to ModelBrandGroupInfo("meta", "Llama"),
+    R.drawable.model_logo_mistral to ModelBrandGroupInfo("mistral", "Mistral"),
+    R.drawable.model_logo_doubao to ModelBrandGroupInfo("doubao", "豆包"),
+    R.drawable.model_logo_hunyuan to ModelBrandGroupInfo("hunyuan", "混元"),
+    R.drawable.model_logo_yi to ModelBrandGroupInfo("yi", "零一万物"),
 )
 
 internal fun modelBrandTagOf(modelId: String?, displayName: String? = null): ModelBrandTag {
@@ -166,8 +169,8 @@ internal fun modelBrandTagOf(modelId: String?, displayName: String? = null): Mod
         MODEL_BRAND_RULES.firstOrNull { it.pattern.containsMatchIn(text.lowercase()) }
     }
     if (rule == null) return ModelBrandTag("other", "其他", null)
-    val label = MODEL_BRAND_LABELS[rule.logo] ?: "其他"
-    return ModelBrandTag(rule.logo.toString(), label, rule.logo)
+    val info = MODEL_BRAND_GROUP_INFO[rule.logo] ?: ModelBrandGroupInfo("other", "其他")
+    return ModelBrandTag(info.key, info.label, rule.logo)
 }
 
 private fun modelFamilyPattern(vararg names: String): Regex {

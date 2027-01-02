@@ -996,15 +996,9 @@ internal fun ModelPickerSheetContent(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(start = 14.dp, end = 14.dp, top = if (index == 0) 2.dp else 8.dp, bottom = 1.dp),
+                                    .padding(start = 20.dp, end = 14.dp, top = if (index == 0) 2.dp else 8.dp, bottom = 1.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                ModelBrandMark(
-                                    modelId = option.model.modelId,
-                                    sourceType = null,
-                                    size = 13.dp,
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = tag.label,
                                     style = MiuixTheme.textStyles.footnote2,
@@ -1028,6 +1022,7 @@ internal fun ModelPickerSheetContent(
                                 sourceType = model.providerSourceType,
                                 selected = model.id == effectiveSelectedId,
                                 horizontalPadding = 8.dp,
+                                showIcon = true,
                                 onClick = { select(model.id) },
                                 onLongClick = onEditModel?.let {
                                     {
@@ -1378,6 +1373,7 @@ private fun ModelProviderLabel(
         label = "ModelProviderChevron",
     )
     val contentColor = MiuixTheme.colorScheme.onSurfaceVariantSummary
+    Box(modifier = Modifier.fillMaxWidth()) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1404,23 +1400,6 @@ private fun ModelProviderLabel(
             .heightIn(min = 32.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // 与侧边栏一致：当前会话选中的分组显示一个 6.dp 主题蓝圆点；其他组留同样宽度的占位，标题保持左对齐。
-        Box(
-            modifier = Modifier
-                .size(14.dp)
-                .padding(start = 0.dp),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            if (isCurrent) {
-                Box(
-                    modifier = Modifier
-                        .size(6.dp)
-                        .clip(CircleShape)
-                        .background(MiuixTheme.colorScheme.primary),
-                )
-            }
-        }
-        Spacer(Modifier.width(6.dp))
         Text(
             text = name,
             style = MiuixTheme.textStyles.body2,
@@ -1462,6 +1441,17 @@ private fun ModelProviderLabel(
             tint = contentColor,
         )
     }
+    if (isCurrent) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .padding(start = 4.dp)
+                .size(6.dp)
+                .clip(CircleShape)
+                .background(MiuixTheme.colorScheme.primary),
+        )
+    }
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -1475,6 +1465,7 @@ private fun ModelPickerOptionRow(
     selected: Boolean,
     onClick: () -> Unit,
     horizontalPadding: Dp = 12.dp,
+    showIcon: Boolean = true,
     onLongClick: (() -> Unit)? = null,
 ) {
     val isDark = MiuixTheme.colorScheme.background.luminance() < 0.5f
@@ -1511,13 +1502,15 @@ private fun ModelPickerOptionRow(
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ModelBrandMark(
-            modelId = modelId,
-            displayName = title,
-            sourceType = sourceType,
-            size = 20.dp,
-        )
-        Spacer(modifier = Modifier.width(12.dp))
+        if (showIcon) {
+            ModelBrandMark(
+                modelId = modelId,
+                displayName = title,
+                sourceType = sourceType,
+                size = 20.dp,
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+        }
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
