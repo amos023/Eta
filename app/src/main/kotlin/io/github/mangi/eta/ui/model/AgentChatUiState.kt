@@ -27,6 +27,8 @@ internal data class AgentChatUiState(
     val queuedMessages: List<QueuedMessageUi> = emptyList(),
     val inputSyncVersion: Int = 0,
     val focusInputOnSync: Boolean = true,
+    /** 模型选择等弹层收起后，要求聊天输入框重新获取焦点并弹起键盘的版本号。 */
+    val composerFocusRequestVersion: Int = 0,
     val appliedRuntimeRunIds: List<String> = emptyList(),
     val messageEdit: MessageEditUiState? = null,
     val roleplay: RoleplayBinding? = null,

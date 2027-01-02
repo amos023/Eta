@@ -65,6 +65,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -173,6 +174,7 @@ internal fun AgentTopBarChatHeader(
     val resolvedBackdrop = backdrop ?: LocalGlassPageBackdrop.current
 
     val keyboardController = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
     var restoreKeyboardOnSheetDone by remember { mutableStateOf(false) }
     val popupScope = rememberCoroutineScope()
     val restoreKeyboardAfterPopup = {
@@ -183,6 +185,8 @@ internal fun AgentTopBarChatHeader(
     }
     val triggerModelPicker: () -> Unit = {
         if (canTriggerPicker) {
+            // 先清掉输入框焦点，避免其光标手柄残留在模型选择弹层之上。
+            focusManager.clearFocus()
             keyboardController?.hide()
             if (state.modelCount <= ModelPopupLimit) {
                 showPopup = true

@@ -1,6 +1,7 @@
 package io.github.mangi.eta.ui.screens.memory
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -36,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -43,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Rect
@@ -126,6 +129,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Copy
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.Document
 import top.yukonga.miuix.kmp.icon.symbol.Edit
+import top.yukonga.miuix.kmp.icon.symbol.ExpandList
 import top.yukonga.miuix.kmp.icon.symbol.ListView
 import top.yukonga.miuix.kmp.icon.symbol.More
 import top.yukonga.miuix.kmp.icon.symbol.Notes
@@ -226,6 +230,8 @@ internal fun AgentMemoryScreen(
     val activeVolumeState = remember(state, activeVolume) {
         resolveVolumeUiState(state, activeVolume)
     }
+    // 按章节折叠，默认收起；仅本次页面停留期间记住展开状态，不写回记忆文件。
+    val expandedSections = remember { mutableStateMapOf<String, Boolean>() }
 
     var showMoreMenu by remember { mutableStateOf(false) }
     var showClearDialog by remember { mutableStateOf(false) }
@@ -751,11 +757,16 @@ internal fun AgentMemoryScreen(
                         }
                     } else {
                         pageVolumeState.sections.forEach { section ->
+                            val sectionKey = "${pageVolume.wireName}_${section.title}"
+                            val expanded = expandedSections[sectionKey] == true
                             item(key = "${pageVolume.wireName}_header_${section.title}") {
                                 SectionHeaderWithAdd(
                                     title = localizedSectionTitle(section.title),
                                     enabled = !state.isSaving,
+                                    expanded = expanded,
+                                    onToggleClick = { expandedSections[sectionKey] = !expanded },
                                     onAddClick = {
+                                        expandedSections[sectionKey] = true
                                         openItemEditor(
                                             PendingItemEditorRequest(
                                                 volume = pageVolume,
@@ -766,56 +777,58 @@ internal fun AgentMemoryScreen(
                                     },
                                 )
                             }
-                            val sectionItems = section.items
-                            if (sectionItems.isEmpty()) {
-                                item(key = "${pageVolume.wireName}_empty_${section.title}") {
-                                    PreferenceGroupItem(
-                                        isFirst = true,
-                                        isLast = true,
-                                    ) {
-                                        EmptySectionPlaceholderRow(
-                                            sectionTitle = section.title,
-                                            enabled = !state.isSaving,
-                                            onClick = {
-                                                openItemEditor(
-                                                    PendingItemEditorRequest(
-                                                        volume = pageVolume,
-                                                        sectionTitle = section.title,
-                                                        existingItem = null,
-                                                    ),
-                                                )
-                                            },
-                                        )
-                                    }
-                                }
-                            } else {
-                                sectionItems.forEachIndexed { idx, item ->
-                                    item(key = item.key) {
+                            if (expanded) {
+                                val sectionItems = section.items
+                                if (sectionItems.isEmpty()) {
+                                    item(key = "${pageVolume.wireName}_empty_${section.title}") {
                                         PreferenceGroupItem(
-                                            isFirst = idx == 0,
-                                            isLast = idx == sectionItems.lastIndex,
+                                            isFirst = true,
+                                            isLast = true,
                                         ) {
-                                            StructuredItemRow(
-                                                item = item,
+                                            EmptySectionPlaceholderRow(
+                                                sectionTitle = section.title,
                                                 enabled = !state.isSaving,
-                                                onEdit = {
+                                                onClick = {
                                                     openItemEditor(
                                                         PendingItemEditorRequest(
                                                             volume = pageVolume,
                                                             sectionTitle = section.title,
-                                                            existingItem = item,
+                                                            existingItem = null,
                                                         ),
                                                     )
                                                 },
-                                                onOpenMenu = { bounds ->
-                                                    activeItemMenu = ActiveItemContextMenu(
-                                                        volume = pageVolume,
-                                                        sectionTitle = section.title,
-                                                        item = item,
-                                                        anchorBounds = bounds,
-                                                    )
-                                                },
                                             )
+                                        }
+                                    }
+                                } else {
+                                    sectionItems.forEachIndexed { idx, item ->
+                                        item(key = item.key) {
+                                            PreferenceGroupItem(
+                                                isFirst = idx == 0,
+                                                isLast = idx == sectionItems.lastIndex,
+                                            ) {
+                                                StructuredItemRow(
+                                                    item = item,
+                                                    enabled = !state.isSaving,
+                                                    onEdit = {
+                                                        openItemEditor(
+                                                            PendingItemEditorRequest(
+                                                                volume = pageVolume,
+                                                                sectionTitle = section.title,
+                                                                existingItem = item,
+                                                            ),
+                                                        )
+                                                    },
+                                                    onOpenMenu = { bounds ->
+                                                        activeItemMenu = ActiveItemContextMenu(
+                                                            volume = pageVolume,
+                                                            sectionTitle = section.title,
+                                                            item = item,
+                                                            anchorBounds = bounds,
+                                                        )
+                                                    },
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -993,17 +1006,53 @@ private fun localizedSectionTitle(rawTitle: String): String =
 private fun SectionHeaderWithAdd(
     title: String,
     enabled: Boolean,
+    expanded: Boolean = true,
+    onToggleClick: (() -> Unit)? = null,
     onAddClick: () -> Unit,
 ) {
     val addLabel = stringResource(R.string.mind_item_add_to_section_desc, title)
+    val toggleLabel = stringResource(
+        if (expanded) R.string.speech_collapse else R.string.speech_expand,
+    )
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (expanded) 0f else -90f,
+        label = "memorySectionChevron",
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(end = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(modifier = Modifier.weight(1f)) {
-            SmallTitle(title)
+        val titleRowModifier = if (onToggleClick != null) {
+            Modifier
+                .weight(1f)
+                .clickable(
+                    role = Role.Button,
+                    onClickLabel = toggleLabel,
+                    onClick = onToggleClick,
+                )
+        } else {
+            Modifier.weight(1f)
+        }
+        Row(
+            modifier = titleRowModifier,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(modifier = Modifier.weight(1f)) {
+                SmallTitle(title)
+            }
+            if (onToggleClick != null) {
+                Icon(
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.ExpandList),
+                    contentDescription = null,
+                    modifier = Modifier
+                        .padding(start = 4.dp)
+                        .size(16.dp)
+                        .rotate(chevronRotation),
+                    tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                )
+            }
         }
         Box(
             modifier = Modifier

@@ -8,9 +8,11 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -49,7 +51,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * 输入框上方的下一步预测胶囊：点击后把文字填进输入框并唤起键盘，不直接发送。
+ * 输入框上方的下一步预测胶囊：点击后把文字填进输入框并唤起键盘；长按直接发送该条预测。
  */
 @Composable
 internal fun NextStepChips(
@@ -57,6 +59,7 @@ internal fun NextStepChips(
     enabled: Boolean,
     refreshing: Boolean = false,
     onPick: (String) -> Unit,
+    onLongPress: (String) -> Unit,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -80,6 +83,7 @@ internal fun NextStepChips(
             prompts = prompts,
             refreshing = refreshing,
             onPick = onPick,
+            onLongPress = onLongPress,
             onRefresh = onRefresh,
             modifier = Modifier
                 .fillMaxWidth()
@@ -88,8 +92,13 @@ internal fun NextStepChips(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun NextStepChip(text: String, onClick: () -> Unit) {
+private fun NextStepChip(
+    text: String,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
     val colors = MiuixTheme.colorScheme
     Row(
         modifier = Modifier
@@ -101,7 +110,7 @@ private fun NextStepChip(text: String, onClick: () -> Unit) {
                 shape = RoundedCornerShape(14.dp),
             )
             .semantics { role = Role.Button }
-            .clickable(onClick = onClick)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .widthIn(max = 248.dp)
             .padding(horizontal = 8.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -214,6 +223,7 @@ private fun NextStepFittedRow(
     prompts: List<String>,
     refreshing: Boolean,
     onPick: (String) -> Unit,
+    onLongPress: (String) -> Unit,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -235,7 +245,11 @@ private fun NextStepFittedRow(
             var used = 0
             for ((index, prompt) in prompts.withIndex()) {
                 val placeable = subcompose("p$index") {
-                    NextStepChip(text = prompt, onClick = { onPick(prompt) })
+                    NextStepChip(
+                        text = prompt,
+                        onClick = { onPick(prompt) },
+                        onLongClick = { onLongPress(prompt) },
+                    )
                 }.first().measure(Constraints())
                 val needed = if (kept.isEmpty()) placeable.width else used + gap + placeable.width
                 if (needed + gap + refreshPlaceable.width > maxWidth) continue

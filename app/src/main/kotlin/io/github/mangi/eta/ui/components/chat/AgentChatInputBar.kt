@@ -175,6 +175,7 @@ internal fun AgentChatInputBar(
     onRemovePendingQuote: (Int) -> Unit = {},
     inputSyncVersion: Int = 0,
     focusInputOnSync: Boolean = true,
+    composerFocusRequestVersion: Int = 0,
     isEditingMessage: Boolean,
     editHasLaterTurns: Boolean,
     preserveFollowingMessages: Boolean,
@@ -272,6 +273,16 @@ internal fun AgentChatInputBar(
     LaunchedEffect(isEditingMessage, recognitionEnabled) { dictation.cancel() }
     var wasEditingMessage by remember { mutableStateOf(isEditingMessage) }
     var syncedVersion by remember { mutableIntStateOf(inputSyncVersion) }
+    // 模型选择等弹层关闭后恢复输入焦点与键盘（弹层打开时已主动清焦点，避免光标手柄残留）。
+    var syncedFocusRequestVersion by remember { mutableIntStateOf(composerFocusRequestVersion) }
+    LaunchedEffect(composerFocusRequestVersion) {
+        if (composerFocusRequestVersion != syncedFocusRequestVersion) {
+            syncedFocusRequestVersion = composerFocusRequestVersion
+            delay(320)
+            focusRequester.requestFocus()
+            keyboard?.show()
+        }
+    }
     val canSend = textFieldState.text.isNotBlank() ||
         pendingImages.isNotEmpty() ||
         pendingFileReferences.isNotEmpty()
@@ -466,6 +477,13 @@ internal fun AgentChatInputBar(
                 textFieldState.setTextAndPlaceCursorAtEnd(prompt)
                 focusRequester.requestFocus()
                 keyboard?.show()
+            },
+            onLongPress = { prompt ->
+                dictation.cancel()
+                if (composerState.isPopupVisible) {
+                    composerCallbacks.onDismissPopup()
+                }
+                onSubmit(prompt)
             },
             onRefresh = onRefreshNextSteps,
         )

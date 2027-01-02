@@ -87,6 +87,7 @@ internal fun AgentHomeScreen(
                 queuedMessages = state.queuedMessages,
                 inputSyncVersion = state.inputSyncVersion,
                 focusInputOnSync = state.focusInputOnSync,
+                composerFocusRequestVersion = state.composerFocusRequestVersion,
                 messageEdit = state.messageEdit,
                 onReasoningEffortChange = { onAction(AgentHomeAction.ReasoningEffortChanged(it)) },
                 onCompactContext = { onAction(AgentHomeAction.CompactContext) },

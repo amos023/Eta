@@ -1286,6 +1286,10 @@ internal class AgentAppState(
 
     /** 聊天内切换同时改当前会话绑定与默认模型；默认模型供新会话和系统助手入口使用。 */
     fun selectModel(modelId: String) {
+        // 模型弹层打开时清过焦点，这里请求输入框重新聚焦并恢复键盘（放在提前返回之前）。
+        homeState = homeState.copy(
+            composerFocusRequestVersion = homeState.composerFocusRequestVersion + 1,
+        )
         if (
             !homeState.isConversationLoaded ||
             homeState.isStreaming ||
