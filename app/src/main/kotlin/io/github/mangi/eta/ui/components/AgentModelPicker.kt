@@ -679,7 +679,12 @@ private sealed interface ModelSheetEntry {
         override val key: String get() = "follow_primary"
     }
 
-    data class Header(val providerId: String, val name: String, val collapsed: Boolean) : ModelSheetEntry {
+    data class Header(
+        val providerId: String,
+        val name: String,
+        val collapsed: Boolean,
+        val selectedLabel: String? = null,
+    ) : ModelSheetEntry {
         override val key: String get() = "header:$providerId"
     }
 
@@ -768,8 +773,14 @@ internal fun ModelPickerSheetContent(
                     in manuallyExpandedProviderIds -> false
                     else -> group.providerId != currentProviderId
                 }
+                val selectedInGroup = group.models.firstOrNull { it.id == selectedModelId }
+                val selectedShortLabel = if (selectedInGroup != null) {
+                    selectedInGroup.displayName.ifBlank { selectedInGroup.modelId }
+                } else {
+                    null
+                }
                 val header = if (providerFilter == null) {
-                    listOf(ModelSheetEntry.Header(group.providerId, group.providerName, isCollapsed))
+                    listOf(ModelSheetEntry.Header(group.providerId, group.providerName, isCollapsed, selectedShortLabel))
                 } else {
                     emptyList()
                 }
@@ -887,6 +898,7 @@ internal fun ModelPickerSheetContent(
                         ModelProviderLabel(
                             name = entry.name,
                             collapsed = entry.collapsed,
+                            selectedLabel = if (entry.collapsed) entry.selectedLabel else null,
                             onLongClick = onEditProvider?.let {
                                 {
                                     val b = headerBounds[entry.providerId]
@@ -965,6 +977,7 @@ internal fun ModelPickerSheetContent(
                             modelId = entry.model.modelId,
                             sourceType = entry.model.providerSourceType,
                             selected = entry.model.id == effectiveSelectedId,
+                            horizontalPadding = 22.dp,
                             onClick = { select(entry.model.id) },
                             onLongClick = onEditModel?.let {
                                 {
@@ -1301,6 +1314,7 @@ private suspend fun fetchProviderCatalogNow(providerId: String) =
 private fun ModelProviderLabel(
     name: String,
     collapsed: Boolean,
+    selectedLabel: String?,
     isFetching: Boolean,
     onFetch: (() -> Unit)?,
     onToggle: () -> Unit,
@@ -1339,14 +1353,38 @@ private fun ModelProviderLabel(
             .heightIn(min = 28.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        Box(
+            modifier = Modifier
+                .size(6.dp)
+                .background(MiuixTheme.colorScheme.primary, CircleShape),
+        )
+        Spacer(Modifier.width(8.dp))
         Text(
             text = name,
-            style = MiuixTheme.textStyles.footnote1,
-            color = contentColor,
+            style = MiuixTheme.textStyles.footnote1.copy(fontWeight = FontWeight.Medium),
+            color = MiuixTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
+        if (!selectedLabel.isNullOrBlank()) {
+            Spacer(Modifier.width(8.dp))
+            Box(
+                modifier = Modifier
+                    .widthIn(max = 116.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(MiuixTheme.colorScheme.surfaceContainer, RoundedCornerShape(8.dp))
+                    .padding(horizontal = 7.dp, vertical = 2.dp),
+            ) {
+                Text(
+                    text = selectedLabel,
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
         if (onFetch != null) {
             Spacer(Modifier.width(4.dp))
             Box(
