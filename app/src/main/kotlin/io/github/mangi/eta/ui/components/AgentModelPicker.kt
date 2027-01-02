@@ -755,6 +755,16 @@ internal fun ModelPickerSheetContent(
         mutableStateOf(pickerPrefs.getStringSet(KEY_EXPANDED_PROVIDERS, emptySet()).orEmpty().toSet())
     }
     val currentProviderId = pickerState.selectedModel?.providerId
+    // 每次打开弹窗或当前会话切换了所用模型/分组，自动把当前分组展开（清除它身上的手动折叠记录），
+    // 同时清掉上一次会话留下的其他手动展开记录，避免越攒越多。用户在本次弹窗内手动折叠仍有效。
+    var lastSyncedCurrentProvider by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(currentProviderId) {
+        if (currentProviderId != null && lastSyncedCurrentProvider != currentProviderId) {
+            lastSyncedCurrentProvider = currentProviderId
+            manuallyCollapsedProviderIds = manuallyCollapsedProviderIds - currentProviderId
+            manuallyExpandedProviderIds = emptySet()
+        }
+    }
     val showFollowRow = followOption != null && query.isBlank() && providerFilter == null
     val groupSections = remember(
         pickerState.providerGroups,
@@ -763,11 +773,13 @@ internal fun ModelPickerSheetContent(
         manuallyCollapsedProviderIds,
         manuallyExpandedProviderIds,
         currentProviderId,
+        lastSyncedCurrentProvider,
     ) {
         pickerState.filterGroups(query)
             .filter { providerFilter == null || it.providerId == providerFilter }
             .map { group ->
-                val isCollapsed = query.isBlank() && providerFilter == null && when (group.providerId) {
+                val forceExpandedForCurrent = group.providerId == currentProviderId && lastSyncedCurrentProvider == currentProviderId
+                val isCollapsed = query.isBlank() && providerFilter == null && !forceExpandedForCurrent && when (group.providerId) {
                     in manuallyCollapsedProviderIds -> true
                     in manuallyExpandedProviderIds -> false
                     else -> group.providerId != currentProviderId
