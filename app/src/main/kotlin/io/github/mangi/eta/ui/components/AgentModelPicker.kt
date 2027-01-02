@@ -731,7 +731,6 @@ internal fun ModelPickerSheetContent(
     onEditModel: ((String, String) -> Unit)? = null,
 ) {
     var query by remember { mutableStateOf("") }
-    var providerFilter by remember { mutableStateOf<String?>(null) }
     var providerMenu by remember { mutableStateOf<PickerProviderMenuTarget?>(null) }
     var modelMenu by remember { mutableStateOf<PickerModelMenuTarget?>(null) }
     val headerBounds = remember { mutableMapOf<String, Rect>() }
@@ -756,30 +755,24 @@ internal fun ModelPickerSheetContent(
         mutableStateOf(pickerPrefs.getStringSet(KEY_EXPANDED_PROVIDERS, emptySet()).orEmpty().toSet())
     }
     val currentProviderId = pickerState.selectedModel?.providerId
-    val showFollowRow = followOption != null && query.isBlank() && providerFilter == null
+    val showFollowRow = followOption != null && query.isBlank()
     val groupSections = remember(
         pickerState.providerGroups,
         query,
-        providerFilter,
         manuallyCollapsedProviderIds,
         manuallyExpandedProviderIds,
         currentProviderId,
     ) {
         pickerState.filterGroups(query)
-            .filter { providerFilter == null || it.providerId == providerFilter }
             .map { group ->
-                val isCollapsed = query.isBlank() && providerFilter == null && when (group.providerId) {
+                val isCollapsed = query.isBlank() && when (group.providerId) {
                     in manuallyCollapsedProviderIds -> true
                     in manuallyExpandedProviderIds -> false
                     else -> group.providerId != currentProviderId
                 }
                 ModelSheetGroupSection(
                     providerId = group.providerId,
-                    header = if (providerFilter == null) {
-                        ModelSheetEntry.Header(group.providerId, group.providerName, isCollapsed, isCurrent = group.providerId == currentProviderId)
-                    } else {
-                        null
-                    },
+                    header = ModelSheetEntry.Header(group.providerId, group.providerName, isCollapsed, isCurrent = group.providerId == currentProviderId),
                     options = if (isCollapsed) emptyList() else group.models.map(ModelSheetEntry::Option),
                 )
             }
@@ -846,7 +839,7 @@ internal fun ModelPickerSheetContent(
     }
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = initialItemIndex)
     LaunchedEffect(listState) {
-        snapshotFlow { query to providerFilter }.drop(1).collect { listState.scrollToItem(0) }
+        snapshotFlow { query }.drop(1).collect { listState.scrollToItem(0) }
     }
     val select = rememberConfirmedSelection(onSelectModel)
     val effectiveSelectedId = select.pending?.let { it.modelId } ?: selectedModelId
@@ -883,30 +876,6 @@ internal fun ModelPickerSheetContent(
                 .padding(horizontal = 16.dp)
                 .padding(top = 4.dp, bottom = 8.dp),
         )
-        if (pickerState.providerGroups.size > 1) {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(bottom = 8.dp),
-            ) {
-                item(key = "all") {
-                    ChoiceChip(
-                        text = stringResource(R.string.model_picker_filter_all),
-                        selected = providerFilter == null,
-                        onClick = { providerFilter = null },
-                    )
-                }
-                items(pickerState.providerGroups, key = { it.providerId }) { group ->
-                    ChoiceChip(
-                        text = group.providerName,
-                        selected = providerFilter == group.providerId,
-                        onClick = {
-                            providerFilter = if (providerFilter == group.providerId) null else group.providerId
-                        },
-                    )
-                }
-            }
-        }
         LazyColumn(
             state = listState,
             contentPadding = PaddingValues(top = 2.dp, bottom = 16.dp),
@@ -952,7 +921,7 @@ internal fun ModelPickerSheetContent(
                         .padding(horizontal = 12.dp, vertical = 5.dp)
                         .squircleSurface(color = cardBg, cornerRadius = 16.dp)
                         .clip(cardShape)
-                        .padding(bottom = if (section.options.isNotEmpty()) 4.dp else 0.dp),
+                        .padding(bottom = if (section.options.isNotEmpty()) 2.dp else 0.dp),
                 ) {
                     section.header?.let { header ->
                         Box(
@@ -1396,8 +1365,7 @@ private fun ModelProviderLabel(
                 },
             )
             .padding(horizontal = horizontalPadding)
-            .padding(top = 8.dp, bottom = if (collapsed) 8.dp else 2.dp)
-            .heightIn(min = 32.dp),
+            .heightIn(min = 34.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
